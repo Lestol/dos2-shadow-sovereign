@@ -122,20 +122,7 @@ function Commands.trader()
 end
 
 -- ===== Stage 0 experiments =====
--- look N: put test look status SM_LOOK_N on every live shadow and test unit (removes the others).
 local testUnits = {}   -- { guid, kind }
-function Commands.look(args)
-    local targets = {}
-    for _, g in ipairs(SM.LiveShadows(Host())) do targets[#targets + 1] = g end
-    for _, u in ipairs(testUnits) do targets[#targets + 1] = u.guid end
-    for _, g in ipairs(targets) do
-        if SM.IsAlive(g) then
-            for i = 1, 6 do Osi.RemoveStatus(g, "SM_LOOK_" .. i) end
-            if args[1] ~= "0" then Osi.ApplyStatus(g, "SM_LOOK_" .. args[1], -1.0, 1, Host()) end
-        end
-    end
-    return "look " .. tostring(args[1]) .. " on " .. #targets
-end
 
 local function FirstTemplate()
     local roster = SM.Vars().Shadows[Host()] or {}

@@ -40,6 +40,7 @@ const BOOK_LIST = [
   ['Target_SM_Arise', 'Извлечение тени', 'Summoning 1', 1],
   ['Shout_SM_ShadowArmy', 'Теневое войско', 'Summoning 1', 1],
   ['Shout_SM_Recall', 'Возвращение', 'Summoning 1', 1],
+  ['Shout_SM_Dismiss', 'Вернуться в тень', 'Summoning 1', 1],
   ['Target_SM_ShadowExchange', 'Теневой обмен', 'Summoning 1', 2],
   ['Shout_SM_Command', 'Приказ: «В атаку!»', 'Summoning 2', 2],
   ['Target_SM_Sacrifice', 'Жертва тени', 'Summoning 2', 2],
@@ -137,6 +138,7 @@ const strings = []; // { handle, text } for the localization XML
 // ---------- start ----------
 execFileSync(process.execPath, [path.join(__dirname, 'genstatus.js')], { stdio: 'inherit' });
 lintStats();
+execFileSync(process.execPath, [path.join(ROOT, 'tests', 'run.js')], { stdio: 'inherit' });
 fs.rmSync(path.join(ROOT, 'build'), { recursive: true, force: true });
 fs.mkdirSync(STAGE, { recursive: true });
 
@@ -184,7 +186,7 @@ for (const b of BOOKS) {
   const nameH = handleFrom('bookname:' + b.skill), descH = handleFrom('bookdesc:' + b.skill);
   const title = `Книга навыков: ${b.name}`;
   const desc = 'Книга из арсенала Монарха Теней. Прочтите, чтобы выучить навык.';
-  strings.push({ handle: nameH, text: title }, { handle: descH, text: desc });
+  strings.push({ handle: nameH, text: title, key: 'book:' + b.skill }, { handle: descH, text: desc, key: 'bookdesc' });
   n = setAttr(n, 'MapKey', uuidFrom('book:' + b.skill));
   n = setAttr(n, 'Name', bookStat(b).replace('SKILLBOOK_', 'BOOK_Skill_'));
   n = setAttr(n, 'Stats', bookStat(b));
@@ -241,7 +243,7 @@ for (const f of fs.readdirSync(dataDir)) {
       if (key && ref) {
         const handle = handleFrom('stat:' + key[1]);
         (keyGroups[`${group}_${field}`] ||= []).push({ key: key[1], handle, text: ref[1] });
-        strings.push({ handle, text: ref[1] });
+        strings.push({ handle, text: ref[1], key: key[1] });
       }
     }
   }
@@ -271,10 +273,27 @@ ${nodes}
   divine('-a', 'convert-resource', '-s', tmp, '-d', path.join(STAGE, PUB, 'Localization', 'Stats', `${group}.lsb`));
 }
 
-// 6. Translation XML (same Russian text for both languages so it shows up in either).
-const xml = '<?xml version="1.0" encoding="utf-8"?>\n<contentList>\n' +
-  strings.map((s) => `\t<content contentuid="${s.handle}">${xmlEsc(s.text)}</content>`).join('\n') + '\n</contentList>\n';
-for (const lang of ['Russian', 'English']) write(`${MODS}/Localization/${lang}/${MOD.name}.xml`, xml);
+// 6. Translation XML: Russian from the stats/books, English from src/i18n/en.json (falls back to Russian).
+const EN_FILE = path.join(SRC, 'i18n', 'en.json');
+const en = fs.existsSync(EN_FILE) ? JSON.parse(fs.readFileSync(EN_FILE, 'utf8')) : {};
+// Tooltip colours (Odinblade-style): effect names purple, physical gold, magic blue, numbers green.
+const C = { name: '#B57DFF', phys: '#D9B15C', magic: '#6FA8FF', num: '#7FD97F' };
+const font = (c, s) => `<font color='${c}'>${s}</font>`;
+function colorize(text) {
+  return text
+    .replace(/(^|[\s(+−-])(\d+(?:[.,]\d+)?\s?(?:%|м)?)(?=[\s.,;:)!]|$)/g, (m, pre, n) => pre + font(C.num, n))
+    .replace(/«[^»]+»/g, (m) => font(C.name, m))
+    .replace(/(физическ[а-яё]*(?:\s(?:брон[а-яё]*|урон[а-яё]*|сопротивлени[а-яё]*))?)/gi, (m) => font(C.phys, m))
+    .replace(/(магическ[а-яё]*(?:\s(?:брон[а-яё]*))?)/gi, (m) => font(C.magic, m));
+}
+const colored = (s) => (s.key && /_(Description|StatsDescription)$/.test(s.key) ? colorize(s.text) : s.text);
+const toXml = (pick) => '<?xml version="1.0" encoding="utf-8"?>\n<contentList>\n' +
+  strings.map((s) => `\t<content contentuid="${s.handle}">${xmlEsc(pick(s))}</content>`).join('\n') + '\n</contentList>\n';
+write(`${MODS}/Localization/Russian/${MOD.name}.xml`, toXml(colored));
+write(`${MODS}/Localization/English/${MOD.name}.xml`, toXml((s) => (s.key && en[s.key]) || colored(s)));
+const missing = strings.filter((s) => s.key && !en[s.key]).map((s) => s.key);
+fs.writeFileSync(path.join(ROOT, 'build', 'strings_ru.json'), JSON.stringify(Object.fromEntries(strings.filter((s) => s.key).map((s) => [s.key, s.text])), null, 1));
+if (missing.length) console.log(`english: ${missing.length} strings untranslated (see build/strings_ru.json)`);
 
 // 7. Class preset, Script Extender config, Lua.
 write(`${MODS}/CharacterCreation/ClassPresets/ShadowMonarch.lsx`, fs.readFileSync(path.join(SRC, 'ClassPresets', 'ShadowMonarch.lsx'), 'utf8'));

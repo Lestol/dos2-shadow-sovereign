@@ -1,4 +1,5 @@
 new skillset "Class_ShadowMonarch"
 add skill "Target_SM_Arise"
 add skill "Shout_SM_ShadowArmy"
+add skill "Shout_SM_Dismiss"
 add skill "Target_SM_CrushingGrip"

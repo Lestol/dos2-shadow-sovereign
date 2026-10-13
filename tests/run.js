@@ -1,0 +1,87 @@
+// Quick regression checks for the bugs we already hit. Run: node tests/run.js
+// Needs the vanilla reference unpacked to C:/Users/Daniil/DOS2-ref (see MODLOG).
+const fs = require('fs');
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const DATA = path.join(ROOT, 'src', 'Public', 'Stats', 'Generated', 'Data');
+const LUA = path.join(ROOT, 'src', 'Lua');
+const MODIFIERS = 'C:/Users/Daniil/DOS2-ref/Patch8/Public/Shared/Stats/Generated/Structure/Modifiers.txt';
+
+let failed = 0;
+const check = (name, problems) => {
+  if (problems.length) { failed++; console.log(`FAIL ${name}\n  ` + problems.slice(0, 15).join('\n  ')); }
+  else console.log(`ok   ${name}`);
+};
+
+// Stats entries: { name: { type, fields: {k: v} } }
+const entries = {};
+for (const f of fs.readdirSync(DATA).filter((f) => f.endsWith('.txt'))) {
+  for (const b of fs.readFileSync(path.join(DATA, f), 'utf8').split(/\r?\n(?=new entry )/)) {
+    const m = b.match(/^new entry "([^"]+)"\s*\r?\ntype "([^"]+)"/);
+    if (!m) continue;
+    const fields = {};
+    for (const [, k, v] of b.matchAll(/data "([^"]+)" "([^"]*)"/g)) fields[k] = v;
+    entries[m[1]] = { type: m[2], fields, file: f, using: (b.match(/^using "([^"]+)"/m) || [])[1] };
+  }
+}
+const lua = fs.readdirSync(path.join(LUA, 'Server')).map((f) => fs.readFileSync(path.join(LUA, 'Server', f), 'utf8')).join('\n');
+
+// 1. Every field exists in the game's Modifiers.txt (bug: "ShadowResistance" on a Potion crashed nothing but did nothing).
+{
+  const mods = {};
+  let cur = null;
+  for (const line of fs.readFileSync(MODIFIERS, 'utf8').split(/\r?\n/)) {
+    const t = line.match(/^modifier type "([^"]+)"/);
+    if (t) { cur = (mods[t[1]] = new Set()); continue; }
+    const f = line.match(/^modifier "([^"]+)"/);
+    if (f && cur) f && cur.add(f[1]);
+  }
+  const typeOf = { SkillData: 'SkillData', StatusData: 'StatusData', Potion: 'Potion', Weapon: 'Weapon', Armor: 'Armor', Object: 'Object' };
+  const problems = [];
+  for (const [n, e] of Object.entries(entries)) {
+    const set = mods[typeOf[e.type]];
+    if (!set) continue;
+    for (const k of Object.keys(e.fields)) if (!set.has(k) && k !== 'SkillType' && k !== 'StatusType') problems.push(`${n}: unknown field "${k}" for ${e.type}`);
+  }
+  check('stats fields exist in Modifiers.txt', problems);
+}
+
+// 2. Every Monarch/shadow skill has an icon and visuals (cast animation + at least one effect).
+check('every skill has icon, animation and an effect', Object.entries(entries)
+  .filter(([n, e]) => e.type === 'SkillData' && /_SMS?_/.test(n) && !e.using)
+  .flatMap(([n, e]) => {
+    const p = [];
+    if (!e.fields.Icon) p.push(`${n}: no Icon`);
+    if (!e.fields.CastAnimation && !n.startsWith('Shout_SM_Stealth')) p.push(`${n}: no CastAnimation`);
+    if (!['CastEffect', 'TargetEffect', 'PrepareEffect', 'SkillProperties'].some((k) => e.fields[k])) p.push(`${n}: no effect`);
+    return p;
+  }));
+
+// 3. Names/statuses used by Lua exist (bug: renamed stats id left a stale status in old saves).
+{
+  const problems = [];
+  for (const [, s] of lua.matchAll(/"((?:Target|Shout|Rush)_SMS?_[A-Za-z]+)"/g)) if (!entries[s]) problems.push(`Lua skill ${s} missing`);
+  for (const [, s] of lua.matchAll(/ApplyStatus\([^,]+,\s*"([A-Z_]+)"/g)) if (!entries[s]) problems.push(`Lua status ${s} missing`);
+  check('Lua references existing skills/statuses', problems);
+}
+
+// 4. Lua must not change case of Russian text (bug: string.lower cut UTF-8 bytes).
+check('no byte-level case changes in Lua', [...lua.matchAll(/string\.(lower|upper)\(/g)].map((m) => `string.${m[1]} used`));
+
+// 5. Item names have no literal pipes (bug: "|Name|" showed the pipes in game).
+check('item names without pipes', fs.readFileSync(path.join(DATA, 'ItemProgressionNames.txt'), 'utf8')
+  .split(/\r?\n/).filter((l) => /add name "\|/.test(l)));
+
+// 6. PublishVersion stays a DE value (bug: the game marked the mod as Classic Edition).
+{
+  const build = fs.readFileSync(path.join(ROOT, 'tools', 'build.js'), 'utf8');
+  const v = +((build.match(/PUBLISH_VERSION = (\d+)/) || [])[1] || 0);
+  check('meta PublishVersion >= 3.6', v >= 909321303 ? [] : [`PublishVersion ${v}`]);
+}
+
+// 7. Unique items never regenerate for traders (bug: gear vanished from shops).
+check('class gear is not Unique', Object.entries(entries)
+  .filter(([n, e]) => /^(WPN|ARM)_SM_/.test(n) && e.fields.Unique === '1').map(([n]) => `${n}: Unique 1`));
+
+console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
+process.exit(failed ? 1 : 0);

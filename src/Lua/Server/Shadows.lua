@@ -7,6 +7,7 @@ local SKILL_ARISE = "Target_SM_Arise"
 local SKILL_ARMY = "Shout_SM_ShadowArmy"
 local SKILL_RECALL = "Shout_SM_Recall"
 local SKILL_SACRIFICE = "Target_SM_Sacrifice"
+local SKILL_DISMISS = "Shout_SM_Dismiss"
 
 local MAX_ROSTER = 16        -- shadows kept in the army
 local MAX_FAILS = 3          -- failed attempts before a corpse is lost
@@ -105,8 +106,21 @@ local function RecKey(rec)
     return rec.Key
 end
 
+-- A shadow is a puppet, not the NPC it was made from: no crime reports, no dialogs, no grudges,
+-- same side as its Monarch, and it walks after him out of combat.
+local function Bind(summon, owner)
+    Osi.CharacterDisableAllCrimes(summon)
+    Osi.CharacterEnableCrimeWarnings(summon, 0)
+    Osi.SetFaction(summon, Osi.GetFaction(owner))
+    Osi.CharacterSetRelationIndivFactionToIndivFaction(summon, owner, 100)
+    Osi.CharacterSetRelationIndivFactionToIndivFaction(owner, summon, 100)
+    Osi.CharacterFollowCharacter(summon, owner)
+end
+SM.Bind = Bind
+
 local function Dress(summon, owner, rec)
     Osi.CharacterMakeNPC(summon)
+    Bind(summon, owner)
     Osi.SetTag(summon, "SM_SHADOW")
     Osi.ApplyStatus(summon, rec.Elite and "SM_SHADOW_ELITE" or "SM_SHADOW", -1.0, 1, owner)
     Osi.ApplyStatus(summon, TYPE_STATUS[rec.Type or "KNIGHT"] or "SMT_KNIGHT", -1.0, 1, owner)
@@ -218,6 +232,24 @@ local function SummonFromRoster(caster, count, x, y, z)
     return placed
 end
 
+-- Shadows left behind (another floor, far away, stuck) are pulled back before new ones rise.
+local function GatherStragglers(caster)
+    local x, y, z = Osi.GetPosition(caster)
+    local moved = 0
+    for i, g in ipairs(LiveShadows(caster)) do
+        local sx, sy, sz = Osi.GetPosition(g)
+        local far = sx == nil or (sx - x) ^ 2 + (sz - z) ^ 2 > 15 * 15 or math.abs(sy - y) > 2.5
+        if far then
+            local angle = (i / 8) * 2 * math.pi
+            local vx, vy, vz = Osi.FindValidPosition(x + math.cos(angle) * 2, y, z + math.sin(angle) * 2, 3.0, g)
+            Osi.TeleportToPosition(g, vx or x, vy or y, vz or z, "", 0, 0)
+            moved = moved + 1
+        end
+        Bind(g, caster)
+    end
+    return moved
+end
+
 local function OnArmy(caster)
     EnsureMonarch(caster)
     local roster = SM.Vars().Shadows[caster] or {}
@@ -225,10 +257,22 @@ local function OnArmy(caster)
         Osi.CharacterStatusText(caster, "Войско пусто")
         return
     end
+    local moved = GatherStragglers(caster)
     local free = ArmyCap(caster) - #LiveShadows(caster)
     local x, y, z = Osi.GetPosition(caster)
     local placed = SummonFromRoster(caster, free, x, y, z)
-    Osi.CharacterStatusText(caster, placed == 0 and "Все тени уже здесь" or "Восстаньте!")
+    Osi.CharacterStatusText(caster, (placed + moved) == 0 and "Все тени уже здесь" or "Восстаньте!")
+end
+
+-- "Return to my shadow": every shadow on the field dissolves; the army keeps them all.
+local function OnDismiss(caster)
+    local live = LiveShadows(caster)
+    for _, g in ipairs(live) do
+        Osi.PlayEffect(g, FX_RISE, "")
+        ActiveMap(caster)[g] = nil
+        Osi.CharacterDie(g, 0, "Physical", caster)
+    end
+    Osi.CharacterStatusText(caster, #live > 0 and "Вернитесь в мою тень" or "Войско уже в тени")
 end
 
 local function OnRecall(caster)
@@ -264,6 +308,7 @@ local function RestoreArmies()
             local live = LiveShadows(owner)
             for _, g in ipairs(live) do
                 Free(g)
+                Bind(g, owner)
             end
             local missing = math.min(before, ArmyCap(owner)) - #live
             if missing > 0 then
@@ -278,6 +323,16 @@ end
 
 -- Lifetimes tick down in seconds even out of combat; keep topping them up.
 local REFRESH_TIMER = "SM_ShadowRefresh"
+local FOLLOW_TIMER = "SM_ShadowFollow"
+
+-- Out of combat, shadows that fell behind (ladders, teleports, other floors) jump back to their Monarch.
+local function FollowWatch()
+    for owner, _ in pairs(SM.Vars().Active) do
+        if SM.IsAlive(owner) and Osi.CharacterIsInCombat(owner) == 0 then
+            GatherStragglers(owner)
+        end
+    end
+end
 local RESTORE_TIMER = "SM_ShadowRestore"
 
 local function RefreshLifetimes()
@@ -295,6 +350,10 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     if timer == REFRESH_TIMER then
         pcall(RefreshLifetimes)
         Osi.TimerLaunch(REFRESH_TIMER, 60000)
+    elseif timer == FOLLOW_TIMER then
+        local ok, err = pcall(FollowWatch)
+        if not ok then SM.Log("follow error:", err) end
+        Osi.TimerLaunch(FOLLOW_TIMER, 4000)
     elseif timer == RESTORE_TIMER then
         local ok, err = pcall(RestoreArmies)
         if not ok then SM.Log("restore error:", err) end
@@ -304,6 +363,7 @@ end)
 Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
     Osi.TimerLaunch(REFRESH_TIMER, 60000)
     Osi.TimerLaunch(RESTORE_TIMER, 2000)
+    Osi.TimerLaunch(FOLLOW_TIMER, 4000)
     for _, g in pairs(Ext.GetAllCharacters()) do
         local ch = Ext.GetCharacter(g)
         if ch ~= nil and ch.IsPlayer and Osi.CharacterHasSkill(g, SKILL_ARISE) == 1 then
@@ -343,8 +403,25 @@ Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
         Guarded("Army", OnArmy, SM.Guid(char))
     elseif skill == SKILL_RECALL then
         Guarded("Recall", OnRecall, SM.Guid(char))
+    elseif skill == SKILL_DISMISS then
+        Guarded("Dismiss", OnDismiss, SM.Guid(char))
     end
 end)
+
+-- Which Monarch owns this shadow and what type it is (for ShadowAI).
+function SM.ShadowRole(g)
+    local vars = SM.Vars()
+    for owner, map in pairs(vars.Active) do
+        local key = map[g]
+        if key ~= nil then
+            for _, rec in ipairs(vars.Shadows[owner] or {}) do
+                if rec.Key == key then return { Type = rec.Type or "KNIGHT", Owner = owner } end
+            end
+            return { Type = "KNIGHT", Owner = owner }
+        end
+    end
+    return nil
+end
 
 SM.DebugArise = OnArise
 SM.DebugArmy = OnArmy

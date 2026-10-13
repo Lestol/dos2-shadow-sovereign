@@ -58,6 +58,10 @@ $crops = @()
 foreach ($s in $Skills) {
   Run "$H local x,y,z=Osi.GetPosition(h) local vx,vy,vz=Osi.FindValidPosition(x+2.5,y,z+0.5,3.0,h) DT=Osi.CharacterCreateAtPosition(vx or x+2.5,vy or y,vz or z,'7212fd4c-a5ec-42ef-b637-9b1d72da5656',0) return 'dummy $s'" "dummy $s"
   Start-Sleep -Milliseconds 1200
+  if ($s -eq 'Target_SM_Arise') {  # needs a corpse
+    Run "Osi.CharacterDie(DT,0,'Physical','NULL_00000000-0000-0000-0000-000000000000') return 'kill $s'" "kill $s"
+    Start-Sleep -Milliseconds 1500
+  }
   $tgt = if ($s -like 'Shout_*') { 'h' } else { 'DT' }
   Run "$H Osi.CharacterResetCooldowns(h) Osi.CharacterUseSkill(h,'$s',$tgt,1,1,1) return 'cast $s'" "cast $s"
   $crops += Burst $s

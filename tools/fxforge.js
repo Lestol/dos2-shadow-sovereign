@@ -15,6 +15,7 @@ const PALETTES = {
   deep: [0.45, 0.1, 0.9],    // darker violet, for hands and auras (additive: too dark disappears)
   ghost: [0.72, 0.6, 1.0],   // pale spirits
   blood: [0.75, 0.08, 0.45], // magenta for debuffs
+  dusk: [0.16, 0.05, 0.28],  // near-black violet: smoke textures are brownish, a dark tint turns them into shadow smoke
 };
 
 const EFFECTS = [
@@ -107,7 +108,7 @@ function vanillaLooping() {
 const COMPOSITES = [
   // «Пленение тени»: the corpse sinks into dark smoke, a void splash bursts out of the ground, souls rise.
   ['SM_FX_Rise', [
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0.1, ['Sound']],
     ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.35, ['OverlayMaterial', 'Decal']],
   ]],
@@ -115,19 +116,22 @@ const COMPOSITES = [
   ['SM_FX_Gate', [
     ['RS3_FX_Environment_Portal_02', 'keep', 0, ['Sound']],
     ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0.1],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.5],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.5],
   ]],
-  // «Теневые когти»: rending strikes of shadow on the target.
+  // «Теневые когти»: three rending strikes of shadow on the target (single bursts last 0.1 s and read as nothing).
+  // Warrior weapon impacts came out red-orange: their textures are coloured, the tint cannot change them.
   ['SM_FX_Claws', [
-    ['RS3_FX_Skills_Warrior_Impact_Weapon_02', 'void', 0, ['Sound']],
-    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.05],
-    ['RS3_FX_GP_Combat_Hit_Void_01_Large', 'void', 0.12],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0, ['Sound', 'CameraShake']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0.22, ['Sound', 'CameraShake']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0.44, ['Sound']],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.44],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.5],
   ]],
   // «Казнь Повелителя»: a reaping blade, then the victim bursts into shadow.
   ['SM_FX_Reap', [
     ['RS3_FX_Skills_Soul_LivingEdge_Impact_01', 'void', 0],
     ['RS3_FX_GP_Combat_CorpseExplosion_Void_01_Medium', 'void', 0.2, ['Sound']],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.3],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.3],
   ]],
 ];
 

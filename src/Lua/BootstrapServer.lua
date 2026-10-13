@@ -1,4 +1,4 @@
--- Shadow Monarch: server bootstrap (Script Extender)
+-- Shadow Sovereign: server bootstrap (Script Extender)
 PersistentVars = {}
 
 Ext.Require("Server/Common.lua")

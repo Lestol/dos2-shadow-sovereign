@@ -4,11 +4,11 @@
     <version major="1" minor="3" revision="0" build="0" />
     <region id="CharacterCreationClass">
         <node id="root">
-            <attribute id="ClassDescription" value="Повелитель теней. Вырывает тени из павших врагов, и те навсегда встают в его войско и сражаются сами. Сам Монарх ломает вражескую броню силой тьмы, а войско довершает начатое." handle="ls::TranslatedStringRepository::s_HandleUnknown" type="28" />
+            <attribute id="ClassDescription" value="Повелитель теней. Вырывает тени из павших врагов, и те навсегда встают в его войско и сражаются сами. Сам Повелитель ломает вражескую броню силой тьмы, а войско довершает начатое." handle="ls::TranslatedStringRepository::s_HandleUnknown" type="28" />
             <attribute id="ClassLongDescription" value="Unused" handle="ls::TranslatedStringRepository::s_HandleUnknown" type="28" />
-            <attribute id="ClassName" value="Монарх Теней" handle="ls::TranslatedStringRepository::s_HandleUnknown" type="28" />
-            <attribute id="ClassType" value="ShadowMonarch" type="22" />
-            <attribute id="SkillSet" value="Class_ShadowMonarch" type="22" />
+            <attribute id="ClassName" value="Повелитель Теней" handle="ls::TranslatedStringRepository::s_HandleUnknown" type="28" />
+            <attribute id="ClassType" value="ShadowSovereign" type="22" />
+            <attribute id="SkillSet" value="Class_ShadowSovereign" type="22" />
             <attribute id="Voice" value="0" type="5" />
             <attribute id="Icon" value="8" type="5" />
 

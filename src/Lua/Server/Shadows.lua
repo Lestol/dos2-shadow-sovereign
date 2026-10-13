@@ -222,7 +222,7 @@ local function OnArise(caster, corpse)
         Elite = diff >= ELITE_LEVELS or Osi.IsBoss(corpse) == 1,
     }
     AddToRoster(caster, rec)
-    Osi.CharacterStatusText(caster, "Восстань!")
+    Osi.CharacterStatusText(caster, "Поднимись!")
 
     if #LiveShadows(caster) < ArmyCap(caster) then
         local x, y, z = Osi.GetPosition(corpse)
@@ -277,7 +277,7 @@ local function OnArmy(caster)
     local free = ArmyCap(caster) - #LiveShadows(caster)
     local x, y, z = Osi.GetPosition(caster)
     local placed = SummonFromRoster(caster, free, x, y, z)
-    Osi.CharacterStatusText(caster, (placed + moved) == 0 and "Все тени уже здесь" or "Восстаньте!")
+    Osi.CharacterStatusText(caster, (placed + moved) == 0 and "Все тени уже здесь" or "Поднимитесь!")
 end
 
 -- "Return to my shadow": every shadow on the field dissolves; the army keeps them all.

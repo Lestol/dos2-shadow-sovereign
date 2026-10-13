@@ -8,14 +8,14 @@ function SM.Log(...)
     for i = 1, select("#", ...) do
         parts[#parts + 1] = tostring(select(i, ...))
     end
-    local line = "[ShadowMonarch] " .. table.concat(parts, " ")
+    local line = "[ShadowSovereign] " .. table.concat(parts, " ")
     Ext.Print(line)
     logLines[#logLines + 1] = line
     if #logLines > 300 then
         table.remove(logLines, 1)
     end
     -- Saved to Documents\Larian Studios\Divinity Original Sin 2 Definitive Edition\Osiris Data\
-    pcall(Ext.SaveFile, "ShadowMonarch_log.txt", table.concat(logLines, "\n"))
+    pcall(Ext.SaveFile, "ShadowSovereign_log.txt", table.concat(logLines, "\n"))
 end
 
 function SM.Vars()
@@ -53,7 +53,7 @@ function SM.DisplayName(char)
     return ref or "Тень"
 end
 
--- The Monarch: the player character who knows "Извлечение тени".
+-- The Monarch: the player character who knows "Пленение тени".
 function SM.Monarch()
     for _, g in pairs(Ext.GetAllCharacters()) do
         local ch = Ext.GetCharacter(g)

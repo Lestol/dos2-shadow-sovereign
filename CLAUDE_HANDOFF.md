@@ -39,8 +39,8 @@ _Обновлено: 2026-10-14 (сессия с нового аккаунта)_
 (шаблоны, диалог, таблицы `ST_SM_Books|Gear|Shop_T1..4`), `tools/gengear.js` (`TIER_LEVEL`), `Skill_Shout.txt`.
 
 ## Состояние
-- Мод собирается (`node tools/build.js`), тесты зелёные, установлен в `Documents\...\Mods\ShadowMonarch.pak`.
-- Репозиторий: https://github.com/Lestol/dos2-shadow-monarch (приватный). Коммиты — от
+- Мод собирается (`node tools/build.js`), тесты зелёные, установлен в `Documents\...\Mods\ShadowSovereign.pak`.
+- Репозиторий: https://github.com/Lestol/dos2-shadow-sovereign (приватный). Коммиты — от
   `100094002+Lestol@users.noreply.github.com` (GitHub блокирует push с личной почтой).
 - Этапы дорожной карты (MODLOG.md): 0 ✅, 1 ✅, 2 ✅, 3 (свой арт) — отложен, 4 (визуал из ванили) ✅, 5 (английский) — начат,
   публикация — только GitHub (Nexus отменён).
@@ -124,7 +124,7 @@ _Обновлено: 2026-10-14 (сессия с нового аккаунта)_
   (см. CLAUDE.md, раздел «Divinity Engine 2»). Пока ни разу не использовался.
 
 ## Как тестировать
-1. `graphicSettings.lsx` → окно 1600x900 (см. MODLOG «Управление игрой»), `Osiris Data\ShadowMonarch_dev.txt` создать.
+1. `graphicSettings.lsx` → окно 1600x900 (см. MODLOG «Управление игрой»), `Osiris Data\ShadowSovereign_dev.txt` создать.
 2. Запустить `DefEd\bin\EoCApp.exe`, профиль SMTest, «Продолжить».
 3. `powershell -File tools\ingame_test.ps1 -Phase setup|bugs|skills|shadows`.
 4. После: вернуть `graphicSettings.lsx` из `backups\20261013-0314`, удалить dev-файл, закрыть игру.

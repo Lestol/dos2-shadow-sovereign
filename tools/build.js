@@ -1,4 +1,4 @@
-// Builds the Shadow Monarch mod: src/ -> build/stage -> ShadowMonarch.pak in the game's Mods folder.
+// Builds the Shadow Sovereign mod: src/ -> build/stage -> ShadowSovereign.pak in the game's Mods folder.
 //   node tools/build.js            build + install
 //   node tools/build.js --no-install
 // Needs: LSLib (tools/lslib), vanilla root templates converted to XML in C:/Users/Daniil/DOS2-ref/RT.
@@ -10,18 +10,18 @@ const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const SRC = path.join(ROOT, 'src');
 const STAGE = path.join(ROOT, 'build', 'stage');
-const OUT_PAK = path.join(ROOT, 'build', 'ShadowMonarch.pak');
+const OUT_PAK = path.join(ROOT, 'build', 'ShadowSovereign.pak');
 const DIVINE = path.join(ROOT, 'tools', 'lslib', 'Packed', 'Tools', 'Divine.exe');
 const VANILLA_RT = 'C:/Users/Daniil/DOS2-ref/RT/shared_merged.lsx';
 const GAME_MODS = path.join(process.env.USERPROFILE, 'Documents', 'Larian Studios', 'Divinity Original Sin 2 Definitive Edition', 'Mods');
 
 const MOD = {
-  name: 'ShadowMonarch',
-  title: 'Монарх Теней (Shadow Monarch)',
+  name: 'ShadowSovereign',
+  title: 'Повелитель Теней (Shadow Sovereign)',
   uuid: '320052ae-10fa-432a-8ac5-c8fd97c20fe8',
   author: 'Daniil',
   version: 268435456 + 1, // 1.0.0.1 in Larian's packed format
-  description: 'Класс «Монарх Теней» по мотивам Solo Leveling: извлечение теней из павших врагов, теневое войско, навыки и предметы класса у торговцев каждого акта. Требует Script Extender.',
+  description: 'Класс-призыватель «Повелитель Теней»: пленяйте тени павших врагов, собирайте теневое войско до 10 бойцов, которое сражается само. 25 навыков, 4 комплекта брони с бонусами, теневые торговцы. Требует Script Extender.',
 };
 MOD.folder = `${MOD.name}_${MOD.uuid}`;
 // PublishVersion is the editor build the mod was published with; anything below 3.6 is rejected as a Classic mod.
@@ -37,28 +37,28 @@ const BOOK_BASE = {
 // [skill, book name, memorization requirement, act]
 const BOOK_LIST = [
   // Повелитель
-  ['Target_SM_Arise', 'Извлечение тени', 'Summoning 1', 1],
+  ['Target_SM_Arise', 'Пленение тени', 'Summoning 1', 1],
   ['Shout_SM_ShadowArmy', 'Теневое войско', 'Summoning 1', 1],
   ['Shout_SM_Recall', 'Возвращение', 'Summoning 1', 1],
   ['Shout_SM_Dismiss', 'Вернуться в тень', 'Summoning 1', 1],
-  ['Target_SM_ShadowExchange', 'Теневой обмен', 'Summoning 1', 2],
+  ['Target_SM_ShadowExchange', 'Теневой перенос', 'Summoning 1', 2],
   ['Shout_SM_Command', 'Приказ: «В атаку!»', 'Summoning 2', 2],
   ['Target_SM_Sacrifice', 'Жертва тени', 'Summoning 2', 2],
   ['Shout_SM_DarkRestoration', 'Теневое восстановление', 'Summoning 2', 2],
-  ['Shout_SM_MonarchDomain', 'Владения Монарха', 'Summoning 3', 3],
+  ['Shout_SM_MonarchDomain', 'Царство теней', 'Summoning 3', 3],
   ['Shout_SM_Awakening', 'Пробуждение войска', 'Summoning 4', 4],
   // Сокрушитель (физический урон, ломание брони)
   ['Target_SM_CrushingGrip', 'Сокрушающая длань', 'Summoning 1', 1],
-  ['Target_SM_RulersAuthority', 'Власть Правителя', 'Summoning 1', 1],
+  ['Target_SM_RulersAuthority', 'Незримая длань', 'Summoning 1', 1],
   ['Target_SM_Repulse', 'Отбрасывание', 'Summoning 1', 1],
   ['Rush_SM_ShadowRush', 'Теневой рывок', 'Summoning 1', 1],
   ['Target_SM_ShadowClaws', 'Теневые когти', 'Summoning 1', 1],
   ['Target_SM_ArmorBreak', 'Раскол брони', 'Summoning 2', 2],
   ['Shout_SM_ShadowBurst', 'Теневой взрыв', 'Summoning 2', 2],
   ['Shout_SM_KillingIntent', 'Жажда убийства', 'Summoning 2', 2],
-  ['Target_SM_Execute', 'Казнь Монарха', 'Summoning 3', 3],
+  ['Target_SM_Execute', 'Казнь Повелителя', 'Summoning 3', 3],
   // Владыка тьмы (поддержка)
-  ['Target_SM_MarkOfMonarch', 'Метка Монарха', 'Summoning 1', 1],
+  ['Target_SM_MarkOfMonarch', 'Метка Повелителя', 'Summoning 1', 1],
   ['Shout_SM_Stealth', 'Покров тени', 'Summoning 1', 1],
   ['Shout_SM_ShadowArmor', 'Теневая броня', 'Summoning 1', 1],
   ['Shout_SM_Devotion', 'Вечная преданность', 'Summoning 3', 3],
@@ -154,7 +154,7 @@ const statsSrc = path.join(SRC, 'Public', 'Stats', 'Generated');
   }
 })(statsSrc, '');
 
-// 1b. Shadow Monarch effects: recoloured copies of vanilla effects; swap their names into our stats.
+// 1b. Shadow Sovereign effects: recoloured copies of vanilla effects; swap their names into our stats.
 const forge = require('./fxforge.js');
 forge(STAGE, MOD.folder);
 require('./matforge.js')(STAGE, MOD.folder);
@@ -203,7 +203,7 @@ for (const b of BOOKS) {
   let n = cutNode(vanillaNode(base.template));
   const nameH = handleFrom('bookname:' + b.skill), descH = handleFrom('bookdesc:' + b.skill);
   const title = `Книга навыков: ${b.name}`;
-  const desc = 'Книга из арсенала Монарха Теней. Прочтите, чтобы выучить навык.';
+  const desc = 'Книга из арсенала Повелителя Теней. Прочтите, чтобы выучить навык.';
   strings.push({ handle: nameH, text: title, key: 'book:' + b.skill }, { handle: descH, text: desc, key: 'bookdesc' });
   n = setAttr(n, 'MapKey', uuidFrom('book:' + b.skill));
   n = setAttr(n, 'Name', bookStat(b).replace('SKILLBOOK_', 'BOOK_Skill_'));
@@ -261,9 +261,9 @@ for (let act = 1; act <= 4; act++) {
           nodes: [{
             RootNodes: [{ RootNodes: T(22, uuidFrom('dlgnode:greet')) }],
             node: [
-              node('greet', 'TagGreeting', 0, '*Тень склоняет голову.* Мой Монарх. Всё, что добыто во тьме, принадлежит вам.', ['ask', 'leave']),
+              node('greet', 'TagGreeting', 0, '*Тень склоняет голову.* Мой Повелитель. Всё, что добыто во тьме, принадлежит вам.', ['ask', 'leave']),
               node('ask', 'TagQuestion', 1, 'Покажи, что у тебя есть.', ['trade']),
-              node('trade', 'TagAnswer', 0, 'Выбирайте, мой Монарх.', [], true, true),
+              node('trade', 'TagAnswer', 0, 'Выбирайте, мой Повелитель.', [], true, true),
               node('leave', 'TagQuestion', 1, '*Уйти.*', [], true),
             ],
           }],
@@ -373,7 +373,7 @@ fs.writeFileSync(path.join(ROOT, 'build', 'strings_ru.json'), JSON.stringify(Obj
 if (missing.length) console.log(`english: ${missing.length} strings untranslated (see build/strings_ru.json)`);
 
 // 7. Class preset, Script Extender config, Lua.
-write(`${MODS}/CharacterCreation/ClassPresets/ShadowMonarch.lsx`, fs.readFileSync(path.join(SRC, 'ClassPresets', 'ShadowMonarch.lsx'), 'utf8'));
+write(`${MODS}/CharacterCreation/ClassPresets/ShadowSovereign.lsx`, fs.readFileSync(path.join(SRC, 'ClassPresets', 'ShadowSovereign.lsx'), 'utf8'));
 write(`${MODS}/OsiToolsConfig.json`, JSON.stringify({ RequiredExtensionVersion: 55, ModTable: MOD.name, FeatureFlags: ['OsirisExtensions', 'Lua'] }, null, 2));
 (function copyLua(dir, rel) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -456,5 +456,8 @@ console.log('built', OUT_PAK, (fs.statSync(OUT_PAK).size / 1024).toFixed(1) + ' 
 if (!process.argv.includes('--no-install')) {
   const dest = path.join(GAME_MODS, `${MOD.name}.pak`);
   fs.copyFileSync(OUT_PAK, dest);
+  // The mod was called ShadowMonarch before 2026-10-14; the old pak has the same UUID and must not stay next to it.
+  const old = path.join(GAME_MODS, 'ShadowMonarch.pak');
+  if (fs.existsSync(old)) { fs.rmSync(old); console.log('removed old', old); }
   console.log('installed', dest);
 }

@@ -1,8 +1,8 @@
--- Developer bridge, off unless "Osiris Data\ShadowMonarch_dev.txt" exists.
--- Every second it reads "Osiris Data\ShadowMonarch_cmd.txt", runs each line as a command,
--- clears the file and writes results to ShadowMonarch_log.txt.
+-- Developer bridge, off unless "Osiris Data\ShadowSovereign_dev.txt" exists.
+-- Every second it reads "Osiris Data\ShadowSovereign_cmd.txt", runs each line as a command,
+-- clears the file and writes results to ShadowSovereign_log.txt.
 local TIMER = "SM_DevPoll"
-local CMD_FILE = "ShadowMonarch_cmd.txt"
+local CMD_FILE = "ShadowSovereign_cmd.txt"
 local SKELETON = "05077899-85fa-4b30-97f6-4cd312b434bc"   -- Lizards_Female_Skeleton_Mage_A (Undead_Skeleton_Melee)
 local NULL = "NULL_00000000-0000-0000-0000-000000000000"
 
@@ -276,7 +276,7 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
 end)
 
 Ext.RegisterOsirisListener("GameStarted", 2, "after", function(level, editor)
-    enabled = Load("ShadowMonarch_dev.txt") ~= nil
+    enabled = Load("ShadowSovereign_dev.txt") ~= nil
     if enabled then
         SM.Log("dev bridge on, level", level)
         Osi.TimerLaunch(TIMER, 1000)

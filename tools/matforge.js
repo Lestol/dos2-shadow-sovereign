@@ -1,4 +1,4 @@
-// Shadow Monarch materials: clones vanilla FX materials with new parameters (colours) into a MaterialBank of the mod.
+// Shadow Sovereign materials: clones vanilla FX materials with new parameters (colours) into a MaterialBank of the mod.
 //   require('./matforge.js')(stageDir, modFolder)   (called by build.js)
 //   require('./matforge.js').id('SM_Mat_ShadowSkin') -> deterministic GUID (genstatus uses it for statuses)
 // Each material: name, vanilla source GUID, { ParameterName: value } (setting a parameter also enables it).

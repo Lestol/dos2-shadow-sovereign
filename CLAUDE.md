@@ -1,4 +1,4 @@
-# CLAUDE.md — Shadow Monarch (мод для Divinity: Original Sin 2 DE)
+# CLAUDE.md — Shadow Sovereign (мод для Divinity: Original Sin 2 DE)
 
 Постоянная инструкция для Claude. Текущее состояние работы — в `CLAUDE_HANDOFF.md`, история — в `CHANGELOG.md`,
 подробный журнал находок и граблей — в `MODLOG.md`.
@@ -11,7 +11,7 @@
 ## Архитектура
 ```
 src/
-  ClassPresets/ShadowMonarch.lsx        пресет класса (экран создания персонажа)
+  ClassPresets/ShadowSovereign.lsx        пресет класса (экран создания персонажа)
   Public/Stats/Generated/Data/*.txt     навыки (Skill_*.txt) — пишутся руками
                                         Status_CONSUME/Potion — ГЕНЕРИРУЕТ tools/genstatus.js
                                         Weapon/Armor/ItemProgression* — ГЕНЕРИРУЕТ tools/gengear.js
@@ -20,7 +20,7 @@ src/
   Lua/Server/Shadows.lua                извлечение, войско, типы теней, привязка к Монарху
   Lua/Server/ShadowAI.lua               тактика теней в начале хода
   Lua/Server/Traders.lua                товары класса у торговцев (TradeGenerationEnded)
-  Lua/Server/Debug.lua                  тест-мост (файлы в Osiris Data), только при ShadowMonarch_dev.txt
+  Lua/Server/Debug.lua                  тест-мост (файлы в Osiris Data), только при ShadowSovereign_dev.txt
   i18n/en.json                          английские строки (ключ → текст), пока пусто
 tools/build.js     генерация → lint → tests → stage → .pak → копия в Documents\...\Mods
 tests/run.js       быстрые регрессионные проверки (запускаются из build.js)
@@ -86,6 +86,6 @@ The Divinity Engine 2\DivinityEngine2.exe` (Steam appid 664400). До 2026-10-14
 - `um` CLI требует Python (не установлен) — используем свои скрипты: `tools/drive.ps1` (клики/клавиши через
   WinDrive.ps1 плагина), `tools/shot.ps1` (скриншот окна).
 - fal (генерация арта/звука) подключён, но **без кредитов** — по решению пользователя работаем без fal.
-- Тест-мост: создать `Documents\...\Osiris Data\ShadowMonarch_dev.txt`, писать команды в `ShadowMonarch_cmd.txt`,
-  читать `ShadowMonarch_log.txt` (команды: learn, corpse, arise, army, dump, pos, fight, units, trader, reward, inv, lua).
+- Тест-мост: создать `Documents\...\Osiris Data\ShadowSovereign_dev.txt`, писать команды в `ShadowSovereign_cmd.txt`,
+  читать `ShadowSovereign_log.txt` (команды: learn, corpse, arise, army, dump, pos, fight, units, trader, reward, inv, lua).
 - Игра для теста: окно 1600x900 (graphicSettings.lsx), после теста вернуть полноэкранный из бэкапа и удалить dev-файл.

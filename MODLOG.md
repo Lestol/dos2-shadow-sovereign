@@ -1,4 +1,4 @@
-# MODLOG — Shadow Monarch (DOS2 DE)
+# MODLOG — Shadow Sovereign (DOS2 DE)
 
 Класс «Монарх Теней» по мотивам Solo Leveling: навыки, извлечение теней из убитых врагов и их призыв, предметы класса у торговцев каждого акта.
 
@@ -49,7 +49,7 @@
 4. ТЕСТОВЫЕ СОХРАНЕНИЯ ВЫТЕСНЯЮТ СТАРЫЕ: игра держит ограниченное число QuickSave_N/AutoSave_N и сдвигает их.
    За сессию сдвинулось 18 слотов пользователя. Восстановлено из бэкапа; тестовые — в `backups\after-test-saves`.
    В следующий раз тестировать в ОТДЕЛЬНОМ профиле игры.
-5. Окружение после теста возвращено: graphicSettings.lsx (полный экран 1920x1080), удалены ShadowMonarch_dev.txt и
+5. Окружение после теста возвращено: graphicSettings.lsx (полный экран 1920x1080), удалены ShadowSovereign_dev.txt и
    ScriptExtenderSettings.json/OsirisExtenderSettings.json. Мод остался включён в профиле Mistres.
 6. СВОИ ЭФФЕКТЫ (.lsfx) НЕ ИГРАЮТ без EffectBank-ресурса: на каждый эффект нужен
    `Public/<мод>/Content/Assets/Effects/[PAK]_<папка>/<uuid>.lsf` (регион EffectBank → Resource: ID, EffectName, Name,
@@ -63,8 +63,8 @@
 - Окно модов: чекбокс строки 12 ≈ (970,532) после прокрутки вниз; «Отмена» (800,758), «Подтвердить» (800,682).
 
 ## Тестовый мост (Lua, src/Lua/Server/Debug.lua)
-- Включается файлом `Documents\...\Osiris Data\ShadowMonarch_dev.txt` (проверяется на GameStarted).
-- Команды пишем в `Osiris Data\ShadowMonarch_cmd.txt` (по строке), результат — в `ShadowMonarch_log.txt`.
+- Включается файлом `Documents\...\Osiris Data\ShadowSovereign_dev.txt` (проверяется на GameStarted).
+- Команды пишем в `Osiris Data\ShadowSovereign_cmd.txt` (по строке), результат — в `ShadowSovereign_log.txt`.
 - Команды: `corpse [template] [lvl]`, `learn`, `reward <ST_...>`, `level N`, `arise`, `army`, `dump`, `inv`.
 
 ## Проверено в игре
@@ -95,7 +95,7 @@
   LOOT_Pouch_A (244deb74-…) → `ItemToInventory` торговцу → мешочек удалить. У вещей "Act part" 1 + "MinLevel" яруса.
 - [x] Теневой торговец: создаётся (`merchant 1`), имя «Теневой торговец», капюшон Чёрного Круга с тёмным свечением,
   фракция Good NPC, диалог «Мой Монарх…» → «Покажи, что у тебя есть» открывает торговлю. У него 0 золота.
-- Dev: `sh tools/cmd.sh "<команда>" [сек]` — команда мосту + новые строки лога. В `lua` код мода: `Mods.ShadowMonarch.SM`.
+- Dev: `sh tools/cmd.sh "<команда>" [сек]` — команда мосту + новые строки лога. В `lua` код мода: `Mods.ShadowSovereign.SM`.
 - [x] `TradeGenerationEnded` срабатывает и для нашего торговца при первом открытии торговли → Restock сам выдаёт товар.
 - [!] Торговец (Good NPC) втягивался в бой, если рядом враждебный NPC (скелет из `fight` бил его, торговец ходил).
   Лечится `SetCanJoinCombat(m,0)` + `SetCanFight(m,0)`, плюс `CharacterSetImmortal(m,1)` — в `Dress()`.
@@ -132,7 +132,7 @@
 | 2 | Снаряжение Монарха: полный комплект + бонусы сета на тени | нет |
 | 3 | ОТЛОЖЕН (решение 2026-10-14: без fal). Пока иконки — ванильные; позже, возможно, свои через fal | — |
 | 4 | Визуал навыков из ванильных эффектов (свои частицы — только через редактор DE2) | нет |
-| 5 | Английский перевод, баланс, видео, GitHub, Nexus («Shadow Monarch», «по мотивам») | нет |
+| 5 | Английский перевод, баланс, видео, GitHub, Nexus («Shadow Sovereign», «по мотивам») | нет |
 
 Модели теней = оверлей-материал на модели врага, не новые 3D-модели (их сотни, не встроить в скелеты).
 
@@ -179,14 +179,14 @@
 ## Журнал
 - 2026-10-13: разведка, установка инструментов, бэкап. Следующий шаг — вертикальный срез: класс + «Извлечение тени» + «Теневое войско» + 1 книга у торговца.
 - 2026-10-13: собран первый вариант целиком (9 навыков, 2 статуса, 9 книг, 8 предметов, 8 таблиц торговцев, Lua).
-  `node tools/build.js` → `build/ShadowMonarch.pak` → копия в Documents\...\Mods. 38 КБ.
+  `node tools/build.js` → `build/ShadowSovereign.pak` → копия в Documents\...\Mods. 38 КБ.
   - StatParser из LSLib 1.20 падает на DOS2-перечислениях (FormatException в LoadEnumerations) — валидировать в игре.
   - SE-логи: `DefEd\bin\ScriptExtenderSettings.json` (+ OsirisExtenderSettings.json на случай старого имени), LogDirectory = `logs\`.
-    Свой лог мода: `Documents\...\Osiris Data\ShadowMonarch_log.txt` (Ext.SaveFile).
+    Свой лог мода: `Documents\...\Osiris Data\ShadowSovereign_log.txt` (Ext.SaveFile).
   - НЕ ПРОВЕРЕНО в игре: отображение имён (ключи lsb), NRD_Summon lifetime/лимит призывов, MySummon у теней,
     CharacterGiveReward на торговца, GetInventoryItems, уникальные предметы через ItemProgression*.
 
-- 2026-10-13: ЭТАП 0 начат. Собрано, но не проверено в игре: тестовые статусы SM_LOOK_1..6 (Void, VoidWoken, Ghost, DjinnGhost, Necrofire, Chameleon), dev-команды look N / totem / ally / enemy / units. Находка: статус может давать навыки (Skills) и WeaponOverride — так делать типы теней. СЛЕДУЮЩИЙ ШАГ: профиль SMTest в меню игры, туда сейв из backups\after-test-saves, затем look 1..6 и totem/ally/enemy. ВНИМАНИЕ: Osiris Data\ShadowMonarch_dev.txt ещё лежит (мост включён) — удалить, если не тестируем.
+- 2026-10-13: ЭТАП 0 начат. Собрано, но не проверено в игре: тестовые статусы SM_LOOK_1..6 (Void, VoidWoken, Ghost, DjinnGhost, Necrofire, Chameleon), dev-команды look N / totem / ally / enemy / units. Находка: статус может давать навыки (Skills) и WeaponOverride — так делать типы теней. СЛЕДУЮЩИЙ ШАГ: профиль SMTest в меню игры, туда сейв из backups\after-test-saves, затем look 1..6 и totem/ally/enemy. ВНИМАНИЕ: Osiris Data\ShadowSovereign_dev.txt ещё лежит (мост включён) — удалить, если не тестируем.
 - 2026-10-14: свои теневые эффекты заработали (EffectBank-ресурсы). Проверено скриншотами `tools\fxshots.ps1` все 17:
   фиолетовые Arise/Army/Execute/Absorb/Shout/SoulImpact/Prepare_Hand, тёмные Impact/Shattered; элита — Void_01 вместо мятного призрака.
 
@@ -230,3 +230,12 @@
   (враг с 0 физ. брони: 4 кровотечения и 0 отравлений — маг. броня осталась). Это поведение оставлено.
 - В профиле SMTest отключены подсказки обучения (Параметры → Игра → Подсказки: «Нет») — окна обучения блокировали
   «Конец хода» в автотестах (замечание пользователя 2026-10-14).
+
+## Переименование мода (2026-10-14)
+- Решение пользователя: без отсылок к первоисточнику. Мод «Повелитель Теней (Shadow Sovereign)», папка/pak/ModTable
+  `ShadowSovereign` (UUID прежний 320052ae-…). build.js удаляет старый `Mods\ShadowMonarch.pak` при установке.
+- В `PlayerProfiles\{Mistres,SMTest}\modsettings.lsx` Folder/Name обновлены вручную (бэкап — backups\modsettings-20261014).
+- Переименованы ID новых вещей и ключи сетов (DUSK/CRIMSON/SWARM/SOVEREIGN) и три старых ID: WPN_SM_BarukaStaff→FrostStaff,
+  WPN_SM_KamishStaff→DragonStaff, ARM_SM_DemonKingAmulet→DemonAmulet (в старых сейвах эти вещи пропадут).
+  Внутренние SM_*/SM.Monarch() и ID ARM_SM_Monarch* оставлены. Скрипт замен — однократный, не в репозитории.
+- Dev: в `lua` теперь `Mods.ShadowSovereign.SM`; файлы моста `ShadowSovereign_{dev,cmd,log}.txt`.

@@ -14,7 +14,7 @@ if ($Fx.Count -eq 0 -and $Status.Count -eq 0) {
     Where-Object { $_ -notmatch 'Shattered|Marked|Command|Fortified|Devotion|Domain|ShadowAura' }
   $Status = @('SM_SHADOW_ELITE','SM_SHATTERED','SM_MARKED','SM_COMMAND','SM_MONARCH_DOMAIN','SM_SHADOW_ARMOR','SM_DEVOTION')
 }
-function Cmd($t) { [IO.File]::WriteAllText("$od\ShadowMonarch_cmd.txt", $t + "`n") }
+function Cmd($t) { [IO.File]::WriteAllText("$od\ShadowSovereign_cmd.txt", $t + "`n") }
 Add-Type -AssemblyName System.Drawing
 $dir = Join-Path $root "shots\fxshots"
 New-Item -ItemType Directory -Force $dir | Out-Null

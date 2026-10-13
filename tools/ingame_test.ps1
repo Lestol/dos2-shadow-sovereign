@@ -1,9 +1,9 @@
-# In-game check through the dev bridge (game running, save loaded, ShadowMonarch_dev.txt present).
+# In-game check through the dev bridge (game running, save loaded, ShadowSovereign_dev.txt present).
 #   powershell -File tools\ingame_test.ps1 -Phase setup|bugs|skills|shadows
 param([string]$Phase = "setup")
 $od = "$env:USERPROFILE\Documents\Larian Studios\Divinity Original Sin 2 Definitive Edition\Osiris Data"
 $root = Split-Path $PSScriptRoot -Parent
-function Cmd($t, $ms = 2500) { [IO.File]::WriteAllText("$od\ShadowMonarch_cmd.txt", $t + "`n"); Start-Sleep -Milliseconds $ms }
+function Cmd($t, $ms = 2500) { [IO.File]::WriteAllText("$od\ShadowSovereign_cmd.txt", $t + "`n"); Start-Sleep -Milliseconds $ms }
 function Shot($name) {
   $p = "$root\shots\v\$name.png"
   powershell -NoProfile -ExecutionPolicy Bypass -File "$root\tools\shot.ps1" $p -Scale 0.5 | Out-Null
@@ -75,10 +75,10 @@ switch ($Phase) {
     Cmd "lua $H for i=1,3 do Osi.CharacterLevelUpTo(EN[i],6) Osi.SetFaction(EN[i],'Evil NPC') end Osi.EnterCombat(EN[1],h) return 'FIGHT start'" 3000
     $t0 = Get-Date
     while (((Get-Date) - $t0).TotalSeconds -lt 180) {
-      $last = (Get-Content "$od\ShadowMonarch_log.txt" -Encoding UTF8 | Select-String '\] TURN START' -CaseSensitive | Select -Last 1).Line
+      $last = (Get-Content "$od\ShadowSovereign_log.txt" -Encoding UTF8 | Select-String '\] TURN START' -CaseSensitive | Select -Last 1).Line
       if ($last -match 'Красный') { powershell -NoProfile -File "$root\tools\drive.ps1" focus "click 800 686" "sleep 300" "click 540 240" "sleep 300" "click 1110 816" "sleep 2500" | Out-Null } else { Start-Sleep -Milliseconds 2500 }
-      [IO.File]::WriteAllText("$od\ShadowMonarch_cmd.txt", "lua local n=0 for i=1,3 do if Osi.CharacterIsDead(EN[i])==0 then n=n+1 end end return 'FIGHTSTATE alive enemies '..n`n"); Start-Sleep -Milliseconds 1500
-      if ((Get-Content "$od\ShadowMonarch_log.txt" -Encoding UTF8 | Select -Last 1) -match 'alive enemies 0') { break }
+      [IO.File]::WriteAllText("$od\ShadowSovereign_cmd.txt", "lua local n=0 for i=1,3 do if Osi.CharacterIsDead(EN[i])==0 then n=n+1 end end return 'FIGHTSTATE alive enemies '..n`n"); Start-Sleep -Milliseconds 1500
+      if ((Get-Content "$od\ShadowSovereign_log.txt" -Encoding UTF8 | Select -Last 1) -match 'alive enemies 0') { break }
     }
     Cmd "lua local hp={} for i=1,3 do local c=Ext.GetCharacter(EN[i]) hp[#hp+1]=tostring(c and c.Stats.CurrentVitality) end local h=Ext.GetCharacter(Osi.CharacterGetHostCharacter()) return 'FIGHT RESULT enemies '..table.concat(hp,'/')..' host '..h.Stats.CurrentVitality..'/'..h.Stats.MaxVitality..' incombat '..Osi.CharacterIsInCombat(h.MyGuid)..' casts:'..tostring(SHADOWCASTS)" 2500
   }  'bugs' {
@@ -93,4 +93,4 @@ switch ($Phase) {
     Cmd "lua $H local out={} for _,g in pairs(Ext.GetAllCharacters()) do if Osi.IsTagged(g,'SM_SHADOW')==1 and Osi.CharacterIsDead(g)==0 then out[#out+1]=string.sub(g,1,8)..' faction='..tostring(Osi.GetFaction(g))..' crimeAssault='..tostring(Osi.CharacterIsCrimeEnabled(g,'Assault'))..' enemyToHost='..Osi.CharacterIsEnemy(g,h)..' attitude='..tostring(Osi.CharacterGetAttitudeTowardsPlayer(g,h)) end end return 'BUG shadows: '..table.concat(out,' | ')..' hostFaction='..tostring(Osi.GetFaction(h))" 2500
   }
 }
-Get-Content "$od\ShadowMonarch_log.txt" -Encoding UTF8 | Select-String '\] (SETUP|BUG|SKILL|SHADOW|FIGHT|summoned|Arise |AI |TURN|.*error)' -CaseSensitive | Select -Last 60 | ForEach-Object { $_.Line }
+Get-Content "$od\ShadowSovereign_log.txt" -Encoding UTF8 | Select-String '\] (SETUP|BUG|SKILL|SHADOW|FIGHT|summoned|Arise |AI |TURN|.*error)' -CaseSensitive | Select -Last 60 | ForEach-Object { $_.Line }

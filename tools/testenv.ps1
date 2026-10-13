@@ -3,7 +3,7 @@
 param([ValidateSet('on', 'off')][string]$Mode = 'on')
 $d = "$env:USERPROFILE\Documents\Larian Studios\Divinity Original Sin 2 Definitive Edition"
 $gs = "$d\graphicSettings.lsx"
-$dev = "$d\Osiris Data\ShadowMonarch_dev.txt"
+$dev = "$d\Osiris Data\ShadowSovereign_dev.txt"
 $backup = Join-Path (Split-Path $PSScriptRoot) "backups\20261013-0314\graphicSettings.lsx"
 if ($Mode -eq 'on') {
   $x = [IO.File]::ReadAllText($gs)

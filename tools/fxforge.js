@@ -1,4 +1,4 @@
-// Shadow Monarch effects: recolours vanilla .lsfx effects into the Monarch palette and writes them into the stage.
+// Shadow Sovereign effects: recolours vanilla .lsfx effects into the Monarch palette and writes them into the stage.
 //   require('./fxforge.js')(stageDir, modFolder)   (called by build.js)
 // Each effect: [new name, vanilla source, palette]. Stats/statuses reference the new names.
 const fs = require('fs');

@@ -1,16 +1,50 @@
--- Shadow Extraction ("Arise!") and the Shadow Army.
+-- Shadow Extraction ("Arise!") and the autonomous Shadow Army.
+--
+-- How shadows fight on their own: NRD_Summon(..., IsTotem=1) makes an AI-controlled summon (a "totem"),
+-- then clearing Character.Totem lets it walk. Verified in game 2026-10-14 (see MODLOG, stage 0).
 local SKILL_ARISE = "Target_SM_Arise"
 local SKILL_ARMY = "Shout_SM_ShadowArmy"
+local SKILL_RECALL = "Shout_SM_Recall"
+local SKILL_SACRIFICE = "Target_SM_Sacrifice"
 
-local MAX_ROSTER = 12        -- shadows kept in the army
+local MAX_ROSTER = 16        -- shadows kept in the army
 local MAX_FAILS = 3          -- failed attempts before a corpse is lost
 local FAIL_PER_LEVEL = 20    -- % lost per level the corpse had above the caster
-local LIFETIME = 9999.0      -- NRD_Summon lifetime; 9999 keeps them until killed or dismissed
+local ELITE_LEVELS = 2       -- corpse this many levels above the caster (or a boss) gives an elite shadow
+local LIFETIME = 9999.0      -- seconds; topped up every minute
 
 local FX_RISE = "RS3_FX_Skills_Voodoo_Curse_Impact_01"
 
--- The game keeps one summon per character (MaxSummons 1) and dismisses the old one on a new summon.
--- SM_MONARCH (permanent) adds MaxSummons +7; the army size itself is limited by ArmyCap below.
+-- Shadow types: status (look of the role + its skills), checked in this order.
+local TYPES = {
+    { id = "SPAWN",    status = "SMT_SPAWN",    tags = { "VOIDWOKEN", "VOIDTAINTED" }, names = { "Voidwoken" } },
+    { id = "NECRO",    status = "SMT_NECRO",    tags = { "UNDEAD", "UNDEAD_BEAST" },   names = { "Undead", "Skeleton", "Zombie", "Ghost" } },
+    { id = "BEAST",    status = "SMT_BEAST",    tags = { "ANIMAL", "WILD", "LIVESTOCK" }, names = { "Animals_" } },
+    { id = "HUNTER",   status = "SMT_HUNTER",   tags = { "ELF", "ELVES" },             names = { "Elves_" } },
+    { id = "GUARDIAN", status = "SMT_GUARDIAN", tags = { "DWARF" },                    names = { "Dwarves_" } },
+    { id = "WARLOCK",  status = "SMT_WARLOCK",  tags = { "LIZARD", "LIZARDS" },        names = { "Lizards_" } },
+    { id = "WARRIOR",  status = "SMT_WARRIOR",  tags = { "HUMAN", "HUMANS" },          names = { "Humans_" } },
+}
+local TYPE_NAMES = {
+    SPAWN = "Теневое отродье", NECRO = "Теневой некромант", BEAST = "Теневой зверь", HUNTER = "Теневой охотник",
+    GUARDIAN = "Теневой страж", WARLOCK = "Теневой чернокнижник", WARRIOR = "Теневой воин", KNIGHT = "Теневой рыцарь",
+}
+local TYPE_STATUS = { KNIGHT = "SMT_KNIGHT" }
+for _, t in ipairs(TYPES) do TYPE_STATUS[t.id] = t.status end
+
+local function Classify(corpse, templateName)
+    for _, t in ipairs(TYPES) do
+        for _, tag in ipairs(t.tags) do
+            if Osi.IsTagged(corpse, tag) == 1 then return t.id end
+        end
+        for _, n in ipairs(t.names) do
+            if templateName and string.find(templateName, n, 1, true) then return t.id end
+        end
+    end
+    return "KNIGHT"
+end
+
+-- The game allows one summon; SM_MONARCH lifts MaxSummons by 7. The army size is limited by ArmyCap.
 local function EnsureMonarch(char)
     if Osi.HasActiveStatus(char, "SM_MONARCH") == 0 then
         Osi.ApplyStatus(char, "SM_MONARCH", -1.0, 1, char)
@@ -27,45 +61,83 @@ local function ArmyCap(owner)
     return math.min(2 + summoning, 8)
 end
 
--- Drops dead or vanished summons from the active list; returns the live ones.
-local function LiveShadows(owner)
+-- Active[owner] = { [summonGuid] = rosterKey }
+local function ActiveMap(owner)
     local vars = SM.Vars()
+    local map = vars.Active[owner]
+    if map == nil or map[1] ~= nil then  -- old saves stored a plain list
+        local old = map or {}
+        map = {}
+        for _, g in ipairs(old) do map[g] = "?" end
+        vars.Active[owner] = map
+    end
+    return map
+end
+
+local function LiveShadows(owner)
+    local map = ActiveMap(owner)
     local live = {}
-    for _, g in ipairs(vars.Active[owner] or {}) do
+    for g, key in pairs(map) do
         if SM.IsAlive(g) then
             live[#live + 1] = g
+        else
+            map[g] = nil
         end
     end
-    vars.Active[owner] = live
     return live
+end
+
+-- Makes a summoned shadow AI-controlled and able to walk; safe to call repeatedly.
+local function Free(g)
+    local ch = Ext.GetCharacter(g)
+    if ch ~= nil and ch.Totem then
+        pcall(function() ch.Totem = false end)
+    end
+end
+
+local function RecKey(rec)
+    rec.Key = rec.Key or (tostring(rec.Template) .. "#" .. tostring(math.random(100000, 999999)))
+    return rec.Key
+end
+
+local function Dress(summon, owner, rec)
+    Free(summon)
+    Osi.SetTag(summon, "SM_SHADOW")
+    Osi.ApplyStatus(summon, rec.Elite and "SM_SHADOW_ELITE" or "SM_SHADOW", -1.0, 1, owner)
+    Osi.ApplyStatus(summon, TYPE_STATUS[rec.Type or "KNIGHT"] or "SMT_KNIGHT", -1.0, 1, owner)
+    local title = TYPE_NAMES[rec.Type or "KNIGHT"] or "Тень"
+    if rec.Elite then title = "Элита: " .. title end  -- no case changes: Lua strings are bytes, not UTF-8 letters
+    pcall(Osi.CharacterSetCustomName, summon, title .. " (" .. tostring(rec.Name) .. ")")
 end
 
 local function Summon(owner, rec, x, y, z)
     local lvl = SM.Level(owner)
-    local summon = Osi.NRD_Summon(owner, rec.Template, x, y, z, LIFETIME, lvl, 0, 1)
+    local summon = Osi.NRD_Summon(owner, rec.Template, x, y, z, LIFETIME, lvl, 1, 1)
     if summon == nil then
         SM.Log("NRD_Summon failed for", rec.Name, rec.Template)
         return nil
     end
     summon = SM.Guid(summon)
-    -- NRD_Summon ignores the position (summons appear at the map origin), so move it ourselves.
+    -- NRD_Summon may place the summon at the map origin; move it ourselves.
     local vx, vy, vz = Osi.FindValidPosition(x, y, z, 3.0, summon)
     Osi.TeleportToPosition(summon, vx or x, vy or y, vz or z, "", 0, 0)
-    Osi.SetTag(summon, "SM_SHADOW")
-    Osi.ApplyStatus(summon, "SM_SHADOW", -1.0, 1, owner)
-    Osi.PlayEffectAtPosition(FX_RISE, x, y, z)
-    local vars = SM.Vars()
-    vars.Active[owner] = vars.Active[owner] or {}
-    table.insert(vars.Active[owner], summon)
-    SM.Log("summoned", rec.Name, "lvl", lvl, "->", summon)
+    Dress(summon, owner, rec)
+    Osi.PlayEffectAtPosition(FX_RISE, vx or x, vy or y, vz or z)
+    ActiveMap(owner)[summon] = RecKey(rec)
+    SM.Log("summoned", rec.Type, rec.Name, "lvl", lvl, "elite", tostring(rec.Elite), "->", summon)
     return summon
 end
 
 local function AddToRoster(owner, rec)
     local vars = SM.Vars()
     local roster = vars.Shadows[owner] or {}
+    RecKey(rec)
     roster[#roster + 1] = rec
-    table.sort(roster, function(a, b) return (a.Level or 0) > (b.Level or 0) end)
+    table.sort(roster, function(a, b)
+        local sa = (a.Level or 0) + (a.Elite and 5 or 0)
+        local sb = (b.Level or 0) + (b.Elite and 5 or 0)
+        return sa > sb
+    end)
     while #roster > MAX_ROSTER do
         table.remove(roster)  -- the weakest leaves the army
     end
@@ -80,7 +152,8 @@ local function OnArise(caster, corpse)
         return
     end
 
-    local template = SM.Guid(Osi.GetTemplate(corpse))
+    local fullTemplate = Osi.GetTemplate(corpse) or ""
+    local template = SM.Guid(fullTemplate)
     local name = SM.DisplayName(corpse)
     local corpseLevel = SM.Level(corpse)
     local diff = corpseLevel - SM.Level(caster)
@@ -90,7 +163,7 @@ local function OnArise(caster, corpse)
     end
 
     local roll = math.random(1, 100)
-    SM.Log("Arise", name, "lvl", corpseLevel, "template", template, "chance", chance, "roll", roll)
+    SM.Log("Arise", name, "lvl", corpseLevel, "template", fullTemplate, "chance", chance, "roll", roll)
 
     if roll > chance then
         local fails = (vars.Fails[corpse] or 0) + 1
@@ -106,64 +179,108 @@ local function OnArise(caster, corpse)
 
     Osi.SetTag(corpse, "SM_EXTRACTED")
     vars.Fails[corpse] = nil
-    local rec = { Template = template, Name = name, Level = corpseLevel }
+    local rec = {
+        Template = template,
+        Name = name,
+        Level = corpseLevel,
+        Type = Classify(corpse, fullTemplate),
+        Elite = diff >= ELITE_LEVELS or Osi.IsBoss(corpse) == 1,
+    }
     AddToRoster(caster, rec)
     Osi.CharacterStatusText(caster, "Восстань!")
 
-    -- The fresh shadow rises right away if the army has room.
     if #LiveShadows(caster) < ArmyCap(caster) then
         local x, y, z = Osi.GetPosition(corpse)
         Summon(caster, rec, x, y, z)
     else
-        Osi.ShowNotification(caster, "Тень " .. name .. " вступила в войско")
+        Osi.ShowNotification(caster, (TYPE_NAMES[rec.Type] or "Тень") .. " вступает в войско")
     end
 end
 
-local function OnArmy(caster)
-    local vars = SM.Vars()
-    EnsureMonarch(caster)
-    local roster = vars.Shadows[caster] or {}
-    if #roster == 0 then
-        Osi.CharacterStatusText(caster, "Войско пусто")
-        return
-    end
-
-    local live = LiveShadows(caster)
-    local busy = {}
-    for _, g in ipairs(live) do
-        busy[SM.Guid(Osi.GetTemplate(g))] = (busy[SM.Guid(Osi.GetTemplate(g))] or 0) + 1
-    end
-
-    local free = ArmyCap(caster) - #live
-    local x, y, z = Osi.GetPosition(caster)
+local function SummonFromRoster(caster, count, x, y, z)
+    local roster = SM.Vars().Shadows[caster] or {}
+    local onField = {}
+    for g, key in pairs(ActiveMap(caster)) do onField[key] = true end
     local placed = 0
     for _, rec in ipairs(roster) do
-        if placed >= free then break end
-        if (busy[rec.Template] or 0) > 0 then
-            busy[rec.Template] = busy[rec.Template] - 1  -- this one is already on the field
-        else
-            local angle = (placed / math.max(free, 1)) * 2 * math.pi
+        if placed >= count then break end
+        if not onField[RecKey(rec)] then
+            local angle = (placed / math.max(count, 1)) * 2 * math.pi
             Summon(caster, rec, x + math.cos(angle) * 2.5, y, z + math.sin(angle) * 2.5)
             placed = placed + 1
         end
     end
-    if placed == 0 then
-        Osi.CharacterStatusText(caster, "Все тени уже здесь")
-    else
-        Osi.CharacterStatusText(caster, "Восстаньте!")
+    return placed
+end
+
+local function OnArmy(caster)
+    EnsureMonarch(caster)
+    local roster = SM.Vars().Shadows[caster] or {}
+    if #roster == 0 then
+        Osi.CharacterStatusText(caster, "Войско пусто")
+        return
+    end
+    local free = ArmyCap(caster) - #LiveShadows(caster)
+    local x, y, z = Osi.GetPosition(caster)
+    local placed = SummonFromRoster(caster, free, x, y, z)
+    Osi.CharacterStatusText(caster, placed == 0 and "Все тени уже здесь" or "Восстаньте!")
+end
+
+local function OnRecall(caster)
+    local x, y, z = Osi.GetPosition(caster)
+    for i, g in ipairs(LiveShadows(caster)) do
+        local angle = (i / 8) * 2 * math.pi
+        local vx, vy, vz = Osi.FindValidPosition(x + math.cos(angle) * 2, y, z + math.sin(angle) * 2, 3.0, g)
+        Osi.TeleportToPosition(g, vx or x, vy or y, vz or z, "", 0, 0)
+        Osi.PlayEffect(g, FX_RISE, "")
     end
 end
 
--- NRD_Summon lifetimes tick down in seconds even out of combat; keep topping them up so shadows stay.
+local function OnSacrifice(caster, shadow)
+    if ActiveMap(caster)[shadow] == nil then return end
+    ActiveMap(caster)[shadow] = nil
+    Osi.CharacterDie(shadow, 0, "Physical", caster)
+    local ch = Ext.GetCharacter(caster)
+    if ch ~= nil and ch.Stats ~= nil then
+        local pct = (ch.Stats.CurrentVitality / math.max(ch.Stats.MaxVitality, 1)) * 100
+        Osi.CharacterSetHitpointsPercentage(caster, math.min(100, pct + 40))
+    end
+    Osi.CharacterAddSourcePoints(caster, 1)
+    Osi.CharacterStatusText(caster, "Тень поглощена")
+end
+
+-- After a map change summons are gone: raise the same number of shadows again next to their Monarch.
+local function RestoreArmies()
+    local vars = SM.Vars()
+    for owner, map in pairs(vars.Active) do
+        if SM.IsAlive(owner) then
+            local before = 0
+            for _ in pairs(map) do before = before + 1 end
+            local live = LiveShadows(owner)
+            for _, g in ipairs(live) do
+                Free(g)
+            end
+            local missing = math.min(before, ArmyCap(owner)) - #live
+            if missing > 0 then
+                local x, y, z = Osi.GetPosition(owner)
+                SummonFromRoster(owner, missing, x, y, z)
+                SM.Log("restored", missing, "shadows for", owner)
+            end
+            EnsureMonarch(owner)
+        end
+    end
+end
+
+-- Lifetimes tick down in seconds even out of combat; keep topping them up.
 local REFRESH_TIMER = "SM_ShadowRefresh"
+local RESTORE_TIMER = "SM_ShadowRestore"
 
 local function RefreshLifetimes()
     for owner, _ in pairs(SM.Vars().Active) do
         for _, g in ipairs(LiveShadows(owner)) do
             local ch = Ext.GetCharacter(g)
             if ch ~= nil then
-                local ok, err = pcall(function() ch.LifeTime = LIFETIME end)
-                if not ok then SM.Log("LifeTime not writable:", err) return end
+                pcall(function() ch.LifeTime = LIFETIME end)
             end
         end
     end
@@ -173,12 +290,15 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     if timer == REFRESH_TIMER then
         pcall(RefreshLifetimes)
         Osi.TimerLaunch(REFRESH_TIMER, 60000)
+    elseif timer == RESTORE_TIMER then
+        local ok, err = pcall(RestoreArmies)
+        if not ok then SM.Log("restore error:", err) end
     end
 end)
 
 Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
     Osi.TimerLaunch(REFRESH_TIMER, 60000)
-    -- Players who already know Arise get the Monarch status (old saves, respecs).
+    Osi.TimerLaunch(RESTORE_TIMER, 2000)
     for _, g in pairs(Ext.GetAllCharacters()) do
         local ch = Ext.GetCharacter(g)
         if ch ~= nil and ch.IsPlayer and Osi.CharacterHasSkill(g, SKILL_ARISE) == 1 then
@@ -187,33 +307,39 @@ Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
     end
 end)
 
+-- A shadow's turn: make sure it is still free to act and walk (the flag may come back after a reload).
+Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "before", function(obj)
+    local g = SM.Guid(obj)
+    if Osi.IsTagged(g, "SM_SHADOW") == 1 then Free(g) end
+end)
+
 Ext.RegisterOsirisListener("CharacterLearnedSkill", 2, "after", function(char, skill)
     if skill == SKILL_ARISE then EnsureMonarch(SM.Guid(char)) end
 end)
 
+local function Guarded(name, fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then SM.Log(name .. " error:", err) end
+end
+
+Ext.RegisterOsirisListener("CharacterUsedSkillOnTarget", 5, "after", function(char, target, skill)
+    if skill == SKILL_ARISE then
+        Guarded("Arise", OnArise, SM.Guid(char), SM.Guid(target))
+    elseif skill == SKILL_SACRIFICE then
+        Guarded("Sacrifice", OnSacrifice, SM.Guid(char), SM.Guid(target))
+    end
+end)
+
+Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
+    if skill == SKILL_ARMY then
+        Guarded("Army", OnArmy, SM.Guid(char))
+    elseif skill == SKILL_RECALL then
+        Guarded("Recall", OnRecall, SM.Guid(char))
+    end
+end)
+
 SM.DebugArise = OnArise
 SM.DebugArmy = OnArmy
-
-Ext.RegisterOsirisListener("CharacterUsedSkillOnTarget", 5, "after", function(char, target, skill, skillType, element)
-    if skill == SKILL_ARISE then
-        local ok, err = pcall(OnArise, SM.Guid(char), SM.Guid(target))
-        if not ok then SM.Log("Arise error:", err) end
-    end
-end)
-
-Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill, skillType, element)
-    if skill == SKILL_ARMY then
-        local ok, err = pcall(OnArmy, SM.Guid(char))
-        if not ok then SM.Log("Army error:", err) end
-    end
-end)
-
--- Debug console commands (Script Extender console): !sm_roster, !sm_clear
-Ext.RegisterConsoleCommand("sm_roster", function()
-    for owner, roster in pairs(SM.Vars().Shadows) do
-        SM.Log("owner", owner, "shadows", #roster)
-        for i, r in ipairs(roster) do
-            SM.Log("  ", i, r.Name, "lvl", r.Level, r.Template)
-        end
-    end
-end)
+SM.DebugRecall = OnRecall
+SM.LiveShadows = LiveShadows
+SM.Classify = Classify

@@ -34,17 +34,37 @@ const BOOK_BASE = {
 };
 
 // Class skillbooks; `act` = first act whose traders sell it.
-const BOOKS = [
-  { skill: 'Target_SM_Arise', name: 'Извлечение тени', school: 'Summoning', req: 'Summoning 1', act: 1, value: 150 },
-  { skill: 'Shout_SM_ShadowArmy', name: 'Теневое войско', school: 'Summoning', req: 'Summoning 1', act: 1, value: 150 },
-  { skill: 'Rush_SM_ShadowRush', name: 'Теневой рывок', school: 'Rogue', req: 'RogueLore 1', act: 1, value: 120 },
-  { skill: 'Target_SM_Mutilation', name: 'Расчленение', school: 'Rogue', req: 'RogueLore 1', act: 1, value: 150 },
-  { skill: 'Shout_SM_Stealth', name: 'Скрытность', school: 'Rogue', req: 'RogueLore 1', act: 1, value: 150 },
-  { skill: 'Target_SM_ShadowExchange', name: 'Теневой обмен', school: 'Summoning', req: 'Summoning 2', act: 2, value: 600 },
-  { skill: 'Target_SM_RulersAuthority', name: 'Власть Правителя', school: 'Summoning', req: 'Summoning 2', act: 2, value: 600 },
-  { skill: 'Shout_SM_KillingIntent', name: 'Жажда убийства', school: 'Rogue', req: 'RogueLore 2', act: 2, value: 600 },
-  { skill: 'Shout_SM_MonarchDomain', name: 'Владения Монарха', school: 'Summoning', req: 'Summoning 3', act: 3, value: 2000 },
+// [skill, book name, memorization requirement, act]
+const BOOK_LIST = [
+  // Повелитель
+  ['Target_SM_Arise', 'Извлечение тени', 'Summoning 1', 1],
+  ['Shout_SM_ShadowArmy', 'Теневое войско', 'Summoning 1', 1],
+  ['Shout_SM_Recall', 'Возвращение', 'Summoning 1', 1],
+  ['Target_SM_ShadowExchange', 'Теневой обмен', 'Summoning 1', 2],
+  ['Shout_SM_Command', 'Приказ: «В атаку!»', 'Summoning 2', 2],
+  ['Target_SM_Sacrifice', 'Жертва тени', 'Summoning 2', 2],
+  ['Shout_SM_DarkRestoration', 'Теневое восстановление', 'Summoning 2', 2],
+  ['Shout_SM_MonarchDomain', 'Владения Монарха', 'Summoning 3', 3],
+  ['Shout_SM_Awakening', 'Пробуждение войска', 'Summoning 4', 4],
+  // Сокрушитель (физический урон, ломание брони)
+  ['Target_SM_CrushingGrip', 'Сокрушающая длань', 'Summoning 1', 1],
+  ['Target_SM_RulersAuthority', 'Власть Правителя', 'Summoning 1', 1],
+  ['Target_SM_Repulse', 'Отбрасывание', 'Summoning 1', 1],
+  ['Rush_SM_ShadowRush', 'Теневой рывок', 'Summoning 1', 1],
+  ['Target_SM_ShadowClaws', 'Теневые когти', 'Summoning 1', 1],
+  ['Target_SM_ArmorBreak', 'Раскол брони', 'Summoning 2', 2],
+  ['Shout_SM_ShadowBurst', 'Теневой взрыв', 'Summoning 2', 2],
+  ['Shout_SM_KillingIntent', 'Жажда убийства', 'Summoning 2', 2],
+  ['Target_SM_Execute', 'Казнь Монарха', 'Summoning 3', 3],
+  // Владыка тьмы (поддержка)
+  ['Target_SM_MarkOfMonarch', 'Метка Монарха', 'Summoning 1', 1],
+  ['Shout_SM_Stealth', 'Покров тени', 'Summoning 1', 1],
+  ['Shout_SM_ShadowArmor', 'Теневая броня', 'Summoning 1', 1],
+  ['Shout_SM_Devotion', 'Вечная преданность', 'Summoning 3', 3],
+  ['Shout_SM_DarkVeil', 'Теневая завеса', 'Summoning 3', 3],
 ];
+const BOOK_VALUE = { 1: 150, 2: 600, 3: 1500, 4: 3000 };
+const BOOKS = BOOK_LIST.map(([skill, name, req, act]) => ({ skill, name, school: 'Summoning', req, act, value: BOOK_VALUE[act] }));
 
 // Class gear per act (stats entries in src/Public/Stats/Generated/Data).
 const GEAR = {
@@ -53,6 +73,58 @@ const GEAR = {
   3: ['WPN_SM_BarukaDagger', 'ARM_SM_DemonKingAmulet'],
   4: ['WPN_SM_KamishWrath', 'ARM_SM_MonarchRing'],
 };
+
+// ---------- lint: every referenced skill/status/icon must exist (ours or vanilla) ----------
+function lintStats() {
+  const readEntries = (dir) => {
+    const out = {};
+    if (!fs.existsSync(dir)) return out;
+    (function walk(d) {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (e.name.endsWith('.txt')) {
+          for (const b of fs.readFileSync(p, 'utf8').split(/\r?\n(?=new entry )/)) {
+            const m = b.match(/^new entry "([^"]+)"/);
+            if (m) out[m[1]] = b;
+          }
+        }
+      }
+    })(dir);
+    return out;
+  };
+  const ours = readEntries(path.join(SRC, 'Public', 'Stats', 'Generated', 'Data'));
+  const vanilla = readEntries('C:/Users/Daniil/DOS2-ref/Shared/Public/Shared/Stats/Generated/Data');
+  Object.assign(vanilla, readEntries('C:/Users/Daniil/DOS2-ref/Patch8/Public/Shared/Stats/Generated/Data'));
+  const has = (n) => ours[n] || vanilla[n];
+  const icons = new Set();
+  for (const b of Object.values(vanilla)) { const m = b.match(/data "Icon" "([^"]+)"/); if (m) icons.add(m[1]); }
+  const errors = [];
+  const special = new Set(['SwapPlaces', 'Force', 'CanBackstab', 'HEAL', 'EXPLODE', 'CreateSurface']);
+  for (const [name, b] of Object.entries(ours)) {
+    const props = (b.match(/data "SkillProperties" "([^"]*)"/) || [])[1];
+    if (props) for (const part of props.split(';')) {
+      const st = part.split(',')[0].replace(/^(SELF|TARGET):/, '').trim();
+      if (st && !special.has(st) && !/^IF\(/.test(st) && !has(st)) errors.push(`${name}: unknown status ${st}`);
+    }
+    const skills = (b.match(/data "Skills" "([^"]*)"/) || [])[1];
+    if (skills) for (const s of skills.split(';')) if (s && !has(s)) errors.push(`${name}: unknown skill ${s}`);
+    const using = (b.match(/^using "([^"]+)"/m) || [])[1];
+    if (using && !has(using)) errors.push(`${name}: unknown base ${using}`);
+    const stId = (b.match(/data "StatsId" "([^"]+)"/) || [])[1];
+    if (stId && !has(stId)) errors.push(`${name}: unknown StatsId ${stId}`);
+    const icon = (b.match(/data "Icon" "([^"]+)"/) || [])[1];
+    if (icon && !icons.has(icon)) errors.push(`${name}: unknown icon ${icon}`);
+  }
+  for (const b of BOOKS) if (!ours[b.skill]) errors.push(`book: unknown skill ${b.skill}`);
+  for (const line of fs.readFileSync(path.join(SRC, 'Public', 'Stats', 'Generated', 'SkillSet.txt'), 'utf8').split(/\r?\n/)) {
+    const m = line.match(/add skill "([^"]+)"/);
+    if (m && !has(m[1])) errors.push(`skillset: unknown skill ${m[1]}`);
+  }
+  for (const list of Object.values(GEAR)) for (const g of list) if (!ours[g]) errors.push(`gear: unknown item ${g}`);
+  if (errors.length) { console.error('LINT FAILED:\n  ' + errors.join('\n  ')); process.exit(1); }
+  console.log(`lint ok: ${Object.keys(ours).length} entries`);
+}
 
 // ---------- helpers ----------
 const md5 = (s) => crypto.createHash('md5').update(s).digest('hex');
@@ -68,6 +140,8 @@ const MODS = `Mods/${MOD.folder}`;
 const strings = []; // { handle, text } for the localization XML
 
 // ---------- start ----------
+execFileSync(process.execPath, [path.join(__dirname, 'genstatus.js')], { stdio: 'inherit' });
+lintStats();
 fs.rmSync(path.join(ROOT, 'build'), { recursive: true, force: true });
 fs.mkdirSync(STAGE, { recursive: true });
 

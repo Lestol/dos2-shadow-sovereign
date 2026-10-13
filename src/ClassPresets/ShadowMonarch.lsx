@@ -4,7 +4,7 @@
     <version major="1" minor="3" revision="0" build="0" />
     <region id="CharacterCreationClass">
         <node id="root">
-            <attribute id="ClassDescription" value="Охотник, переживший Двойное подземелье и получивший силу Системы. Сражается парными кинжалами, извлекает тени из павших врагов и ведёт за собой теневое войско." handle="ls::TranslatedStringRepository::s_HandleUnknown" type="28" />
+            <attribute id="ClassDescription" value="Повелитель теней. Вырывает тени из павших врагов, и те навсегда встают в его войско и сражаются сами. Сам Монарх ломает вражескую броню силой тьмы, а войско довершает начатое." handle="ls::TranslatedStringRepository::s_HandleUnknown" type="28" />
             <attribute id="ClassLongDescription" value="Unused" handle="ls::TranslatedStringRepository::s_HandleUnknown" type="28" />
             <attribute id="ClassName" value="Монарх Теней" handle="ls::TranslatedStringRepository::s_HandleUnknown" type="28" />
             <attribute id="ClassType" value="ShadowMonarch" type="22" />
@@ -23,43 +23,43 @@
                     <children>
                         <node id="EquipmentProperty">
                             <attribute id="RaceName" value="Human" type="22" />
-                            <attribute id="PreviewEquipmentSet" value="Class_Rogue_Humans" type="22" />
-                            <attribute id="StartingEquipmentSet" value="Class_Rogue_Start" type="22" />
+                            <attribute id="PreviewEquipmentSet" value="Class_Conjurer_Humans" type="22" />
+                            <attribute id="StartingEquipmentSet" value="Class_Conjurer_Start" type="22" />
                         </node>
                         <node id="EquipmentProperty">
                             <attribute id="RaceName" value="Dwarf" type="22" />
-                            <attribute id="PreviewEquipmentSet" value="Class_Rogue_Dwarves" type="22" />
-                            <attribute id="StartingEquipmentSet" value="Class_Rogue_Start" type="22" />
+                            <attribute id="PreviewEquipmentSet" value="Class_Conjurer_Dwarves" type="22" />
+                            <attribute id="StartingEquipmentSet" value="Class_Conjurer_Start" type="22" />
                         </node>
                         <node id="EquipmentProperty">
                             <attribute id="RaceName" value="Elf" type="22" />
-                            <attribute id="PreviewEquipmentSet" value="Class_Rogue_Elves" type="22" />
-                            <attribute id="StartingEquipmentSet" value="Class_Rogue_Start" type="22" />
+                            <attribute id="PreviewEquipmentSet" value="Class_Conjurer_Elves" type="22" />
+                            <attribute id="StartingEquipmentSet" value="Class_Conjurer_Start" type="22" />
                         </node>
                         <node id="EquipmentProperty">
                             <attribute id="RaceName" value="Lizard" type="22" />
-                            <attribute id="PreviewEquipmentSet" value="Class_Rogue_Lizards" type="22" />
-                            <attribute id="StartingEquipmentSet" value="Class_Rogue_Start" type="22" />
+                            <attribute id="PreviewEquipmentSet" value="Class_Conjurer_Lizards" type="22" />
+                            <attribute id="StartingEquipmentSet" value="Class_Conjurer_Start" type="22" />
                         </node>
                         <node id="EquipmentProperty">
                             <attribute id="RaceName" value="Undead_Human" type="22" />
-                            <attribute id="PreviewEquipmentSet" value="Class_Rogue_Humans" type="22" />
-                            <attribute id="StartingEquipmentSet" value="Class_Rogue_Start_Undead" type="22" />
+                            <attribute id="PreviewEquipmentSet" value="Class_Conjurer_Humans" type="22" />
+                            <attribute id="StartingEquipmentSet" value="Class_Conjurer_Start_Undead" type="22" />
                         </node>
                         <node id="EquipmentProperty">
                             <attribute id="RaceName" value="Undead_Dwarf" type="22" />
-                            <attribute id="PreviewEquipmentSet" value="Class_Rogue_Dwarves" type="22" />
-                            <attribute id="StartingEquipmentSet" value="Class_Rogue_Start_Undead" type="22" />
+                            <attribute id="PreviewEquipmentSet" value="Class_Conjurer_Dwarves" type="22" />
+                            <attribute id="StartingEquipmentSet" value="Class_Conjurer_Start_Undead" type="22" />
                         </node>
                         <node id="EquipmentProperty">
                             <attribute id="RaceName" value="Undead_Elf" type="22" />
-                            <attribute id="PreviewEquipmentSet" value="Class_Rogue_Elves" type="22" />
-                            <attribute id="StartingEquipmentSet" value="Class_Rogue_Start_Undead" type="22" />
+                            <attribute id="PreviewEquipmentSet" value="Class_Conjurer_Elves" type="22" />
+                            <attribute id="StartingEquipmentSet" value="Class_Conjurer_Start_Undead" type="22" />
                         </node>
                         <node id="EquipmentProperty">
                             <attribute id="RaceName" value="Undead_Lizard" type="22" />
-                            <attribute id="PreviewEquipmentSet" value="Class_Rogue_Lizards" type="22" />
-                            <attribute id="StartingEquipmentSet" value="Class_Rogue_Start_Undead" type="22" />
+                            <attribute id="PreviewEquipmentSet" value="Class_Conjurer_Lizards" type="22" />
+                            <attribute id="StartingEquipmentSet" value="Class_Conjurer_Start_Undead" type="22" />
                         </node>
                     </children>
                 </node>
@@ -67,14 +67,10 @@
                     <children>
                         <node id="AbilityChange">
                             <attribute id="Ability" value="Summoning" type="23" />
-                            <attribute id="AmountIncreased" value="1" type="4" />
+                            <attribute id="AmountIncreased" value="2" type="4" />
                         </node>
                         <node id="AbilityChange">
-                            <attribute id="Ability" value="RogueLore" type="23" />
-                            <attribute id="AmountIncreased" value="1" type="4" />
-                        </node>
-                        <node id="AbilityChange">
-                            <attribute id="Ability" value="Sneaking" type="23" />
+                            <attribute id="Ability" value="Loremaster" type="23" />
                             <attribute id="AmountIncreased" value="1" type="4" />
                         </node>
                     </children>
@@ -83,18 +79,18 @@
                     <children>
                         <node id="AttributeChange">
                             <attribute id="AmountIncreased" value="2" type="4" />
-                            <attribute id="Attribute" value="FIN" type="23" />
+                            <attribute id="Attribute" value="MEM" type="23" />
                         </node>
                         <node id="AttributeChange">
                             <attribute id="AmountIncreased" value="1" type="4" />
-                            <attribute id="Attribute" value="WIT" type="23" />
+                            <attribute id="Attribute" value="CON" type="23" />
                         </node>
                     </children>
                 </node>
                 <node id="TalentsAdded">
                     <children>
                         <node id="TalentAdded">
-                            <attribute id="Talent" value="Executioner" type="23" />
+                            <attribute id="Talent" value="ResistDead" type="23" />
                         </node>
                     </children>
                 </node>

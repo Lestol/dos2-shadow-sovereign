@@ -1,0 +1,67 @@
+// Generates src/Public/Stats/Generated/Data/Status_CONSUME.txt and Potion.txt from one table.
+//   node tools/genstatus.js
+const fs = require('fs');
+const path = require('path');
+const DATA = path.resolve(__dirname, '..', 'src', 'Public', 'Stats', 'Generated', 'Data');
+
+const NECROFIRE = 'fdb2aba4-7cac-450c-b412-b639911c309b';
+const GHOST = 'f0589a7b-4ef2-4962-9c40-be49649da2f3';
+
+// id, name, description, icon, color, potion boosts, extra status fields
+const STATUSES = [
+  // Shadows
+  ['SM_SHADOW', 'Тень Монарха', 'Солдат теневого войска. Сражается сам за своего Монарха.', 'Skill_Summoning_ShadowInfusion', 'Purple',
+    { PoisonResistance: 50 }, { MaterialType: 'Replacement', Material: NECROFIRE, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
+  ['SM_SHADOW_ELITE', 'Элитная тень', 'Тень, извлечённая из могучего врага. Урон +25%, здоровье +25%.', 'Skill_Summoning_ShadowInfusion', 'Purple',
+    { PoisonResistance: 50, DamageBoost: 25, VitalityBoost: 25 }, { MaterialType: 'Overlay', Material: GHOST, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
+  ['SMT_WARRIOR', 'Теневой воин', 'Тень человека. Раскалывает броню ударами оружия.', 'Skill_Warrior_CripplingBlow', 'Purple',
+    { ArmorBoost: 15 }, { Skills: 'Target_SMS_Cleave' }],
+  ['SMT_HUNTER', 'Теневой охотник', 'Тень эльфа. Стреляет тёмными стрелами издалека.', 'Skill_Ranger_PiercingShot', 'Purple',
+    { AccuracyBoost: 10 }, { Skills: 'Target_SMS_Arrow' }],
+  ['SMT_GUARDIAN', 'Теневой страж', 'Тень гнома. Крепкий, укрывает союзников бронёй.', 'Skill_Warrior_Taunt', 'Purple',
+    { VitalityBoost: 30, ArmorBoost: 25 }, { Skills: 'Shout_SMS_Bulwark;Target_SMS_Cleave' }],
+  ['SMT_WARLOCK', 'Теневой чернокнижник', 'Тень ящера. Проклятиями разъедает броню врагов.', 'Skill_Rogue_CorruptedBlade', 'Purple',
+    { DamageBoost: 10 }, { Skills: 'Target_SMS_Corrode' }],
+  ['SMT_NECRO', 'Теневой некромант', 'Тень нежити. Исцеляет союзников и Монарха.', 'Skill_Water_Restoration', 'Purple',
+    { MagicArmorBoost: 20 }, { Skills: 'Target_SMS_Mend' }],
+  ['SMT_SPAWN', 'Теневое отродье Пустоты', 'Тень порождения Пустоты. Пожирает врагов и пьёт их жизнь.', 'Skill_BonePile_DevourCorpse', 'Purple',
+    { LifeSteal: 25 }, { Skills: 'Target_SMS_Devour' }],
+  ['SMT_BEAST', 'Теневой зверь', 'Тень зверя. Быстр и бросается на жертву.', 'Skill_Polymorph_BullRush', 'Purple',
+    { Movement: 150 }, { Skills: 'Rush_SMS_Pounce' }],
+  ['SMT_KNIGHT', 'Теневой рыцарь', 'Тень неведомого создания. Бьётся в первых рядах.', 'Skill_Warrior_CripplingBlow', 'Purple',
+    { ArmorBoost: 10, DamageBoost: 10 }, { Skills: 'Target_SMS_Cleave' }],
+  // Monarch
+  ['SM_MONARCH', 'Монарх Теней', 'Повелитель теневого войска: на поле до 8 теней одновременно (2 + уровень Призывания).', 'Skill_Summoning_ShadowInfusion', 'Purple',
+    { MaxSummons: 7 }, {}],
+  // Buffs / debuffs
+  ['SM_SHATTERED', 'Расколотая броня', 'Доспехи треснули: −20% физической брони и −20% физического сопротивления.', 'statIcons_Fortified', 'Red',
+    { ArmorBoost: -20, PhysicalResistance: -20 }, { StatusEffect: 'RS3_FX_Skills_Voodoo_Curse_Impact_01' }],
+  ['SM_MARKED', 'Метка Монарха', 'Жертва войска: −20% физического сопротивления, −10 к уклонению.', 'Skill_Rogue_GagOrder', 'Red',
+    { PhysicalResistance: -20, DodgeBoost: -10 }, {}],
+  ['SM_COMMAND', 'Приказ: «В атаку!»', 'Урон +15%, передвижение +2 м.', 'Skill_Warrior_Inspire', 'Green',
+    { DamageBoost: 15, Movement: 200 }, {}],
+  ['SM_AWAKENED', 'Пробуждение', 'Урон +50%, +2 ОД каждый ход.', 'Skill_Summoning_Supercharge', 'Green',
+    { DamageBoost: 50, APRecovery: 2 }, { StatusEffect: 'RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Root_01' }],
+  ['SM_MONARCH_DOMAIN', 'Владения Монарха', 'Урон +20%.', 'Skill_Summoning_PowerInfusion', 'Green',
+    { DamageBoost: 20 }, { StatusEffect: 'RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Root_01' }],
+  ['SM_SHADOW_ARMOR', 'Теневая броня', 'Физическая броня +30%, физическое сопротивление +15%.', 'Skill_Warrior_DeflectiveBarrier', 'Green',
+    { ArmorBoost: 30, PhysicalResistance: 15 }, {}],
+  ['SM_DEVOTION', 'Вечная преданность', 'Вампиризм +25%.', 'Skill_Summoning_SoulMate', 'Green',
+    { LifeSteal: 25 }, {}],
+];
+
+let status = '';
+let potion = '';
+for (const [id, name, desc, icon, color, boosts, extra] of STATUSES) {
+  const statsId = 'Stats_' + id;
+  status += `new entry "${id}"\ntype "StatusData"\ndata "StatusType" "CONSUME"\ndata "ForGameMaster" "No"\ndata "InitiateCombat" "No"\n` +
+    `data "DisplayName" "${id}_DisplayName"\ndata "DisplayNameRef" "${name}"\ndata "Description" "${id}_Description"\ndata "DescriptionRef" "${desc}"\n` +
+    `data "Icon" "${icon}"\ndata "FormatColor" "${color}"\n` +
+    Object.entries(extra).map(([k, v]) => `data "${k}" "${v}"\n`).join('') +
+    `data "StatsId" "${statsId}"\ndata "StackId" "Stack_${id}"\n\n`;
+  potion += `new entry "${statsId}"\ntype "Potion"\ndata "Act" "1"\ndata "Act part" "0"\n` +
+    Object.entries(boosts).map(([k, v]) => `data "${k}" "${v}"\n`).join('') + '\n';
+}
+fs.writeFileSync(path.join(DATA, 'Status_CONSUME.txt'), status, 'utf8');
+fs.writeFileSync(path.join(DATA, 'Potion.txt'), potion, 'utf8');
+console.log(`statuses: ${STATUSES.length}`);

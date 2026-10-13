@@ -44,9 +44,7 @@ end)
 
 function Commands.learn()
     local host = Host()
-    for _, s in ipairs({ "Target_SM_Arise", "Shout_SM_ShadowArmy", "Rush_SM_ShadowRush", "Target_SM_Mutilation",
-        "Shout_SM_Stealth", "Target_SM_ShadowExchange", "Target_SM_RulersAuthority", "Shout_SM_KillingIntent",
-        "Shout_SM_MonarchDomain" }) do
+    for _, s in ipairs({ "Target_SM_Arise", "Shout_SM_ShadowArmy", "Shout_SM_Recall", "Target_SM_ShadowExchange", "Shout_SM_Command", "Target_SM_Sacrifice", "Shout_SM_DarkRestoration", "Shout_SM_MonarchDomain", "Shout_SM_Awakening", "Target_SM_CrushingGrip", "Target_SM_RulersAuthority", "Target_SM_Repulse", "Rush_SM_ShadowRush", "Target_SM_ShadowClaws", "Target_SM_ArmorBreak", "Shout_SM_ShadowBurst", "Shout_SM_KillingIntent", "Target_SM_Execute", "Target_SM_MarkOfMonarch", "Shout_SM_Stealth", "Shout_SM_ShadowArmor", "Shout_SM_Devotion", "Shout_SM_DarkVeil"}) do
         Osi.CharacterAddSkill(host, s, 0)
     end
     return "learned all class skills"
@@ -78,9 +76,9 @@ function Commands.dump()
     local vars = SM.Vars()
     local lines = { "host " .. host .. " lvl " .. SM.Level(host) .. " region " .. tostring(Ext.GetCharacter(host).CurrentLevel) }
     for i, r in ipairs(vars.Shadows[host] or {}) do
-        lines[#lines + 1] = string.format("  roster %d %s lvl %s %s", i, r.Name, tostring(r.Level), r.Template)
+        lines[#lines + 1] = string.format("  roster %d %s %s lvl %s elite %s %s", i, tostring(r.Type), r.Name, tostring(r.Level), tostring(r.Elite), r.Template)
     end
-    for _, g in ipairs(vars.Active[host] or {}) do
+    for _, g in ipairs(SM.LiveShadows(host)) do
         local ch = Ext.GetCharacter(g)
         lines[#lines + 1] = string.format("  active %s alive=%s summon=%s lifetime=%s", g, tostring(SM.IsAlive(g)),
             tostring(ch and ch.Summon), tostring(ch and ch.LifeTime))
@@ -98,7 +96,7 @@ function Commands.pos()
     end
     local out = { "host " .. P(host) }
     if lastCorpse then out[#out + 1] = "corpse " .. P(lastCorpse) end
-    for _, g in ipairs(SM.Vars().Active[host] or {}) do
+    for _, g in ipairs(SM.LiveShadows(host)) do
         local ch = Ext.GetCharacter(g)
         out[#out + 1] = "shadow " .. P(g) .. " level " .. tostring(ch and ch.CurrentLevel) .. " offstage " .. tostring(ch and ch.OffStage)
     end
@@ -128,7 +126,7 @@ end
 local testUnits = {}   -- { guid, kind }
 function Commands.look(args)
     local targets = {}
-    for _, g in ipairs(SM.Vars().Active[Host()] or {}) do targets[#targets + 1] = g end
+    for _, g in ipairs(SM.LiveShadows(Host())) do targets[#targets + 1] = g end
     for _, u in ipairs(testUnits) do targets[#targets + 1] = u.guid end
     for _, g in ipairs(targets) do
         if SM.IsAlive(g) then

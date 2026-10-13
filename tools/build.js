@@ -97,6 +97,8 @@ function lintStats() {
   const has = (n) => ours[n] || vanilla[n];
   const icons = new Set();
   for (const b of Object.values(vanilla)) { const m = b.match(/data "Icon" "([^"]+)"/); if (m) icons.add(m[1]); }
+  // Any icon of the vanilla atlases counts too (some are used by no vanilla stats entry); iconforge restyles them.
+  for (const k of Object.keys(require('./iconforge.js').index())) icons.add(k);
   const errors = [];
   const special = new Set(['SwapPlaces', 'Force', 'CanBackstab', 'HEAL', 'EXPLODE', 'CreateSurface']);
   for (const [name, b] of Object.entries(ours)) {
@@ -170,6 +172,25 @@ require('./matforge.js')(STAGE, MOD.folder);
   console.log(`effects: ${forge.EFFECTS.length} shadow effects`);
 }
 
+// 1c. Shadow-styled icons (tools/iconforge.js): every vanilla icon our skills, statuses, item visuals and books use
+//     is restyled into our own atlas SM_Icons; the references are swapped to SMI_<vanilla name>.
+const ICON_MAP = (() => {
+  const dir = path.join(STAGE, PUB, 'Stats', 'Generated', 'Data');
+  const used = new Set(BOOKS.map((b) => BOOK_BASE[b.school].icon));
+  const statFiles = fs.readdirSync(dir).filter((f) => /^(Skill|Status)_/.test(f));
+  for (const f of statFiles) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/data "Icon" "([^"]+)"/g)) used.add(m[1]);
+  const visuals = path.join(dir, 'ItemProgressionVisuals.txt');
+  for (const m of fs.readFileSync(visuals, 'utf8').matchAll(/add namegroup "[^"]+","","([^"]+)"/g)) used.add(m[1]);
+  const map = require('./iconforge.js')(STAGE, MOD.folder, [...used]);
+  for (const f of statFiles) {
+    const p = path.join(dir, f);
+    fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/data "Icon" "([^"]+)"/g, (m, i) => `data "Icon" "${map[i] || i}"`), 'utf8');
+  }
+  fs.writeFileSync(visuals, fs.readFileSync(visuals, 'utf8').replace(/(add namegroup "[^"]+","",")([^"]+)(")/g, (m, a, i, b) => a + (map[i] || i) + b), 'utf8');
+  console.log(`icons: ${Object.keys(map).length} shadow-styled`);
+  return map;
+})();
+
 // 2. Skillbook stats entries.
 let objectTxt = '';
 for (const b of BOOKS) {
@@ -208,7 +229,7 @@ for (const b of BOOKS) {
   n = setAttr(n, 'MapKey', uuidFrom('book:' + b.skill));
   n = setAttr(n, 'Name', bookStat(b).replace('SKILLBOOK_', 'BOOK_Skill_'));
   n = setAttr(n, 'Stats', bookStat(b));
-  n = setAttr(n, 'Icon', base.icon);
+  n = setAttr(n, 'Icon', ICON_MAP[base.icon] || base.icon);
   n = setAttr(n, 'SkillID', b.skill);
   n = setText(n, 'Description', descH, desc);
   // Vanilla books carry no DisplayName (the item would show its stats id), so add one.

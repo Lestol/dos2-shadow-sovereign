@@ -98,6 +98,51 @@ Ext.RegisterOsirisListener("NRD_OnHit", 4, "after", function(target, attacker, d
     if not ok then SM.Log("set on-hit error:", err) end
 end)
 
+-- Auras: every AURA_MS, enemies within the radius of a wearer of SMSET_<KEY>_<n> get SMSET_<KEY>_<n>_AURA for a few
+-- seconds, so it fades soon after they leave the radius or the set is taken off.
+local AURA_TIMER = "SM_SetAura"
+local AURA_MS = 2000
+local AURA_SECONDS = 6.0
+
+local function PulseAuras()
+    local all = Ext.GetAllCharacters()
+    local wearers = {}
+    for _, c in pairs(all) do
+        local ch = Ext.GetCharacter(c)
+        if ch ~= nil and ch.IsPlayer then
+            local g = SM.Guid(c)
+            for _, set in ipairs(SM.Sets or {}) do
+                for n, b in pairs(set.Bonus) do
+                    local id = "SMSET_" .. set.Key .. "_" .. n
+                    if b.Aura > 0 and Osi.HasActiveStatus(g, id) == 1 then wearers[#wearers + 1] = { g, id .. "_AURA", b.Aura } end
+                end
+            end
+        end
+    end
+    if #wearers == 0 then return end
+    for _, c in pairs(all) do
+        local g = SM.Guid(c)
+        if Osi.CharacterIsDead(g) == 0 then
+            for _, w in ipairs(wearers) do
+                if Osi.CharacterIsEnemy(g, w[1]) == 1 and Osi.GetDistanceTo(g, w[1]) <= w[3] then
+                    Osi.ApplyStatus(g, w[2], AURA_SECONDS, 1, w[1])
+                end
+            end
+        end
+    end
+end
+
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer ~= AURA_TIMER then return end
+    local ok, err = pcall(PulseAuras)
+    if not ok then SM.Log("set aura error:", err) end
+    Osi.TimerLaunch(AURA_TIMER, AURA_MS)
+end)
+
+Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
+    Osi.TimerLaunch(AURA_TIMER, AURA_MS)
+end)
+
 Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
     for _, g in pairs(Ext.GetAllCharacters()) do
         local ch = Ext.GetCharacter(g)

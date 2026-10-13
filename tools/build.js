@@ -389,7 +389,7 @@ write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-
   [1, 2, 3, 4].map((a) => `    [${a}] = "SM_ShadowMerchant_Act${a}_${uuidFrom('merchant:act' + a)}",`).join('\n') + '\n}\n' +
   // Gear sets (tools/gengear.js): pieces and, per piece count, which statuses exist and the Lua-only effects.
   'SM.Sets = {\n' + GEAR.SETS.map((s) => `    { Key = "${s.key}", Pieces = { ${s.pieces.map((p) => `"${p}"`).join(', ')} }, Bonus = {\n` +
-    Object.entries(s.bonus).map(([n, b]) => `        [${n}] = { Monarch = ${!!(b.monarch || b.arise || b.army || b.aura)}, Shadow = ${!!b.shadow}, Arise = ${b.arise || 0}, Army = ${b.army || 0}, ` +
+    Object.entries(s.bonus).map(([n, b]) => `        [${n}] = { Monarch = ${!!(b.monarch || b.arise || b.army || b.aura)}, Shadow = ${!!b.shadow}, Arise = ${b.arise || 0}, Army = ${b.army || 0}, Aura = ${b.aura ? b.aura.radius : 0}, ` +
       `OnHit = { ${(b.onHit || []).map((h) => `{ Status = "${h.status}", Chance = ${h.chance}, Seconds = ${h.seconds} }`).join(', ')} } },`).join('\n') +
     '\n    } },').join('\n') + '\n}\n');
 

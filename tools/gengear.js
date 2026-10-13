@@ -158,7 +158,7 @@ const ITEMS = [
 
 // Set bonuses (Lua: SetBonuses.lua). Monarch statuses SMSET_<KEY>_<n>; "shadow" ones go on every live shadow of the
 // wearer. Lua-only effects: ARISE (+% extraction chance) and ARMY (+army limit) — read from SM.Sets in Generated.lua.
-// aura: the wearer's status gets AuraRadius/AuraEnemies -> enemies nearby get SMSET_<KEY>_<n>_AURA (engine aura).
+// aura: enemies within radius of the wearer get SMSET_<KEY>_<n>_AURA (SetBonuses.lua, every 2 s).
 // onHit: hits by shadows that carry SMSET_<KEY>_<n>_S apply these statuses to the target (SetBonuses.lua, NRD_OnHit).
 const SETS = [
   { key: 'HUNTER', name: 'Охотник E-ранга',

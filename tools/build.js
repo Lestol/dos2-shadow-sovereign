@@ -21,7 +21,7 @@ const MOD = {
   uuid: '320052ae-10fa-432a-8ac5-c8fd97c20fe8',
   author: 'Daniil',
   version: 268435456 + 1, // 1.0.0.1 in Larian's packed format
-  description: 'Класс-призыватель «Повелитель Теней»: пленяйте тени павших врагов, собирайте теневое войско до 10 бойцов, которое сражается само. 25 навыков, 4 комплекта брони с бонусами, теневые торговцы. Требует Script Extender.',
+  description: 'Shadow Sovereign: a summoner class. Bind the shadows of fallen enemies into an army of up to 10 that fights on its own; 25 skills, 4 armour sets with bonuses, shadow merchants. Requires Script Extender. / Повелитель Теней: класс-призыватель. Пленяйте тени павших врагов, собирайте войско до 10 бойцов, которое сражается само; 25 навыков, 4 комплекта брони с бонусами, теневые торговцы. Требует Script Extender.',
 };
 MOD.folder = `${MOD.name}_${MOD.uuid}`;
 // PublishVersion is the editor build the mod was published with; anything below 3.6 is rejected as a Classic mod.
@@ -389,8 +389,10 @@ ${nodes}
 }
 
 // 6. Translation XML: Russian from the stats/books, English from src/i18n/en.json (falls back to Russian).
+// English = gear and set texts from gengear.js + src/i18n/en.json + skill books named after the English skill names.
 const EN_FILE = path.join(SRC, 'i18n', 'en.json');
-const en = fs.existsSync(EN_FILE) ? JSON.parse(fs.readFileSync(EN_FILE, 'utf8')) : {};
+const en = { ...GEAR.EN, ...(fs.existsSync(EN_FILE) ? JSON.parse(fs.readFileSync(EN_FILE, 'utf8')) : {}) };
+for (const b of BOOKS) if (en[`${b.skill}_DisplayName`]) en[`book:${b.skill}`] = `Skillbook: ${en[`${b.skill}_DisplayName`]}`;
 // Tooltip colours (Odinblade-style): effect names purple, physical gold, magic blue, numbers green.
 const C = { name: '#B57DFF', phys: '#D9B15C', magic: '#6FA8FF', num: '#7FD97F' };
 const font = (c, s) => `<font color='${c}'>${s}</font>`;
@@ -401,11 +403,20 @@ function colorize(text) {
     .replace(/(физическ[а-яё]*(?:\s(?:брон[а-яё]*|урон[а-яё]*|сопротивлени[а-яё]*))?)/gi, (m) => font(C.phys, m))
     .replace(/(магическ[а-яё]*(?:\s(?:брон[а-яё]*))?)/gi, (m) => font(C.magic, m));
 }
-const colored = (s) => (s.key && /_(Description|StatsDescription)$/.test(s.key) ? colorize(s.text) : s.text);
+function colorizeEn(text) {
+  return text
+    .replace(/(^|[\s(+−-])(\d+(?:[.,]\d+)?\s?(?:%|m)?)(?=[\s.,;:)!]|$)/g, (m, pre, n) => pre + font(C.num, n))
+    .replace(/“[^”]+”/g, (m) => font(C.name, m))
+    .replace(/\b(physical(?:\s(?:armour|damage|resistance))?)/gi, (m) => font(C.phys, m))
+    .replace(/\b(magic(?:\s(?:armour))?)/gi, (m) => font(C.magic, m));
+}
+const isDesc = (s) => s.key && /_(Description|StatsDescription)$/.test(s.key);
+const colored = (s) => (isDesc(s) ? colorize(s.text) : s.text);
+const coloredEn = (s) => (s.key && en[s.key] ? (isDesc(s) ? colorizeEn(en[s.key]) : en[s.key]) : colored(s));
 const toXml = (pick) => '<?xml version="1.0" encoding="utf-8"?>\n<contentList>\n' +
   strings.map((s) => `\t<content contentuid="${s.handle}">${xmlEsc(pick(s))}</content>`).join('\n') + '\n</contentList>\n';
 write(`${MODS}/Localization/Russian/${MOD.name}.xml`, toXml(colored));
-write(`${MODS}/Localization/English/${MOD.name}.xml`, toXml((s) => (s.key && en[s.key]) || colored(s)));
+write(`${MODS}/Localization/English/${MOD.name}.xml`, toXml(coloredEn));
 const missing = strings.filter((s) => s.key && !en[s.key]).map((s) => s.key);
 fs.writeFileSync(path.join(ROOT, 'build', 'strings_ru.json'), JSON.stringify(Object.fromEntries(strings.filter((s) => s.key).map((s) => [s.key, s.text])), null, 1));
 if (missing.length) console.log(`english: ${missing.length} strings untranslated (see build/strings_ru.json)`);

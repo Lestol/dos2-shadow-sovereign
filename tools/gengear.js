@@ -196,6 +196,70 @@ const SETS = [
           boosts: { PhysicalResistance: -15, FireResistance: -10, WaterResistance: -10, EarthResistance: -10, AirResistance: -10, PoisonResistance: -10 } } },
     } },
 ];
+// English texts (the Russian ones above stay the source). Item: [name, flavour]; set: name, bonus texts, aura.
+const EN_ITEMS = {
+  ARM_SM_ShadowHood: ['Shadow Hood', 'The darkness under the hood watches your enemies with you.'],
+  ARM_SM_DuskCoat: ['Duskwalker Coat', 'The worn coat of one who is only learning to walk in the dark.'],
+  ARM_SM_DuskGloves: ['Duskwalker Gloves', 'Good for holding a dagger and a staff alike.'],
+  ARM_SM_DuskPants: ['Duskwalker Trousers', 'Patched after every foray.'],
+  ARM_SM_DuskBoots: ['Duskwalker Boots', 'Those who walk at dusk learn to run fast.'],
+  WPN_SM_HunterStaff: ['Shadow Hunter Staff', 'A plain staff with darkness already slumbering inside. The future Sovereign began with it.'],
+  WPN_SM_SerpentFang: ['Marsh Serpent Fang', 'The venomous fang of a guardian serpent. The first prize that made the wanderer stronger.'],
+  ARM_SM_HunterRing: ["Wanderer's Ring", 'A simple ring in which power is already stirring.'],
+  ARM_SM_AwakenedAmulet: ['Amulet of the Awakened', 'It grows warm when darkness gathers near.'],
+  ARM_SM_DuskBelt: ["Wanderer's Belt", "Potions, keys and other people's trophies hang from it."],
+  ARM_SM_CrimsonHelm: ['Crimson Knight Helm', 'Behind the visor burn the red eyes of a knight who serves to the end.'],
+  ARM_SM_CrimsonCuirass: ['Crimson Knight Cuirass', 'The armour of a shadow commander, forged from loyalty.'],
+  ARM_SM_CrimsonGauntlets: ['Crimson Knight Gauntlets', 'He held his sword in them and never tired.'],
+  ARM_SM_CrimsonGreaves: ['Crimson Knight Greaves', 'Not a step back.'],
+  ARM_SM_CrimsonSabatons: ['Crimson Knight Sabatons', 'A heavy tread that makes the floor tremble.'],
+  WPN_SM_MonarchScepter: ["Sovereign's Sceptre", "The sceptre's pommel is always cold. Grants the skill “Sovereign's Mark”."],
+  WPN_SM_Armorbreaker: ['Armourbreaker', 'A narrow blade that finds the gap in any armour.'],
+  WPN_SM_CrimsonSword: ['Crimson Knight Sword', 'The blade of the crimson commander. Shadows near it fight more fiercely.'],
+  ARM_SM_CrimsonRing: ['Crimson Knight Ring', "The crimson stone beats in time with the commander's heart."],
+  ARM_SM_CrimsonMedallion: ['Crimson Knight Medallion', 'The crest of a long-fallen kingdom the knight stayed true to.'],
+  ARM_SM_CommanderBelt: ["Commander's Belt", 'The belt of one who leads an army into battle.'],
+  ARM_SM_SwarmHelm: ['Chitin Helm of the Swarm', 'The shell of the swarm king who devoured the mightiest warriors.'],
+  ARM_SM_SwarmCarapace: ['Swarm King Carapace', 'Light as a shadow, hard as rock.'],
+  ARM_SM_SwarmClaws: ['Swarm King Claws', 'The fingers clench on their own when prey is near.'],
+  ARM_SM_SwarmLegguards: ['Swarm Legguards', 'The plates of the carapace move without a sound.'],
+  ARM_SM_SwarmTreads: ['Swarm Treads', 'The swarm king strikes before anyone sees him coming.'],
+  WPN_SM_FrostStaff: ['Staff of the Frost Chieftain', 'The weapon of the ice elves\' leader. Its shadow now serves you.'],
+  WPN_SM_DemonDagger: ['Demonic Dagger', 'Loot from a demonic fortress. It cuts steel and shadow alike.'],
+  ARM_SM_DemonAmulet: ['Demonic Necklace', 'A trophy from a demonic fortress. It whispers of the power that lies ahead.'],
+  ARM_SM_SwarmRing: ['Swarm Signet', 'Amber holding the last scream of the final victim.'],
+  ARM_SM_DevourerBelt: ["Devourer's Belt", 'The more it has eaten, the tighter it is cinched.'],
+  ARM_SM_MonarchCrown: ['Crown of the Shadow Sovereign', 'It is not worn — it is ruled with.'],
+  ARM_SM_MonarchCloak: ['Cloak of the Shadow Sovereign', 'Darkness clings to its folds as if it knew its master.'],
+  ARM_SM_CommanderGloves: ["Warlord's Gloves", 'Every shadow understands a gesture of these gloves.'],
+  ARM_SM_MonarchLegs: ["Sovereign's Legguards", 'Heavy darkness, light as silk.'],
+  ARM_SM_ShadowStep: ['Shadowstep', 'Steps in these boots leave no tracks — only shadows.'],
+  WPN_SM_DragonStaff: ['Staff of Draconic Fury', 'Carved from the bone of an ancient dragon. Grants the skill “Shadow Burst”.'],
+  WPN_SM_DragonFang: ['Fang of the Ancient Dragon', 'The fang of a dragon before whom whole armies fell.'],
+  WPN_SM_FirstBlade: ['Blade of the First Sovereign', 'The sword of the first Shadow Sovereign. It knows the hand of its heir.'],
+  ARM_SM_MonarchRing: ['Signet of the Shadow Sovereign', 'The mark of the true ruler of shadows.'],
+  ARM_SM_FirstEye: ['Eye of the First Sovereign', 'The gaze of one who saw the war of the ancient lords.'],
+  ARM_SM_RulerBelt: ["Shadow Sovereign's Belt", 'A sign of power over an endless army.'],
+};
+const EN_SETS = {
+  DUSK: { name: 'Duskwalker', bonus: {
+    2: '+1 Summoning', 3: '+1 Memory, +2 Initiative',
+    5: '“Awakening”: shadow binding chance +20%, shadows deal +10% damage; enemies within 4m lose 10% Accuracy' },
+    aura: ['Dread of the Awakened', 'Accuracy −10%.'] },
+  CRIMSON: { name: 'Crimson Knight', bonus: {
+    2: '+1 Leadership', 3: 'shadows: Physical Armour +20%',
+    5: '“Knight\'s Oath”: +1 shadow in the army, shadows deal +15% damage, their hits have a 25% chance to shatter the enemy\'s armour' } },
+  SWARM: { name: 'Swarm King', bonus: {
+    2: '+1 Summoning', 3: 'shadows: Lifesteal +15%',
+    5: '“Devourer”: shadows deal +20% damage and move 1m further, their hits have a 30% chance to poison and a 30% chance to cause bleeding' } },
+  SOVEREIGN: { name: 'Shadow Sovereign', bonus: {
+    2: '+2 Memory', 3: '+1 shadow in the army',
+    5: '“Lord of Darkness”: +1 Summoning, shadows deal +25% damage and gain +20% Vitality; enemies within 5m lose 15% Physical and 10% elemental resistance' },
+    aura: ['Weight of Darkness', 'Physical Resistance −15%, Fire, Water, Earth, Air and Poison Resistance −10%.'] },
+};
+const setTextEn = (s) => `“${EN_SETS[s.key].name}” set (5 pieces): ` +
+  Object.keys(s.bonus).map((n) => `${n} — ${EN_SETS[s.key].bonus[n]}`).join('; ') + '.';
+
 const SET_OF = {};
 for (const s of SETS) for (const p of s.pieces) SET_OF[p] = s;
 const setText = (s) => `Комплект «${s.name}» (5 частей): ` +
@@ -223,4 +287,23 @@ console.log(`gear: ${ITEMS.length} items, ${SETS.length} sets`);
 // Not enumerable: GEAR is iterated by tier.
 Object.defineProperty(gear, 'TIER_LEVEL', { value: TIER_LEVEL });
 Object.defineProperty(gear, 'SETS', { value: SETS });
+// English strings for build.js, keyed like the Russian ones: item names/descriptions (build.js turns them into
+// SMItem_<id>_Name/Desc) and the set bonus statuses (genstatus.js: SMSET_<KEY>_<n>[_S|_AURA]).
+const EN = {};
+for (const [id] of ITEMS) {
+  const e = EN_ITEMS[id];
+  if (!e) throw new Error('no English for ' + id);
+  EN[`SMItem_${id}_Name`] = e[0];
+  EN[`SMItem_${id}_Desc`] = SET_OF[id] ? `${e[1]} ${setTextEn(SET_OF[id])}` : e[1];
+}
+for (const s of SETS) {
+  const es = EN_SETS[s.key];
+  for (const [n, b] of Object.entries(s.bonus)) {
+    const id = `SMSET_${s.key}_${n}`, title = `“${es.name}” set (${n})`, text = es.bonus[n];
+    if (b.monarch || b.arise || b.army || b.aura) { EN[id + '_DisplayName'] = title; EN[id + '_Description'] = text[0].toUpperCase() + text.slice(1) + '.'; }
+    if (b.shadow) { EN[id + '_S_DisplayName'] = title; EN[id + '_S_Description'] = `Power of the master's set: ${text}.`; }
+    if (b.aura) { EN[id + '_AURA_DisplayName'] = es.aura[0]; EN[id + '_AURA_Description'] = es.aura[1]; }
+  }
+}
+Object.defineProperty(gear, 'EN', { value: EN });
 module.exports = gear;

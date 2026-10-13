@@ -1,7 +1,8 @@
 -- Shadow Extraction ("Arise!") and the autonomous Shadow Army.
 --
--- How shadows fight on their own: NRD_Summon(..., IsTotem=1) makes an AI-controlled summon (a "totem"),
--- then clearing Character.Totem lets it walk. Verified in game 2026-10-14 (see MODLOG, stage 0).
+-- How shadows fight on their own: a normal NRD_Summon (player-controlled), then CharacterMakeNPC hands it
+-- to the AI while it stays the Monarch's summon. Totem summons are AI too, but only one totem may exist
+-- per owner (a new one dismisses the old). Verified in game 2026-10-14 (see MODLOG).
 local SKILL_ARISE = "Target_SM_Arise"
 local SKILL_ARMY = "Shout_SM_ShadowArmy"
 local SKILL_RECALL = "Shout_SM_Recall"
@@ -87,11 +88,15 @@ local function LiveShadows(owner)
     return live
 end
 
--- Makes a summoned shadow AI-controlled and able to walk; safe to call repeatedly.
+-- Hands a summoned shadow to the AI; safe to call repeatedly.
 local function Free(g)
     local ch = Ext.GetCharacter(g)
-    if ch ~= nil and ch.Totem then
+    if ch == nil then return end
+    if ch.Totem then
         pcall(function() ch.Totem = false end)
+    end
+    if ch.IsPlayer then
+        Osi.CharacterMakeNPC(g)
     end
 end
 
@@ -101,7 +106,7 @@ local function RecKey(rec)
 end
 
 local function Dress(summon, owner, rec)
-    Free(summon)
+    Osi.CharacterMakeNPC(summon)
     Osi.SetTag(summon, "SM_SHADOW")
     Osi.ApplyStatus(summon, rec.Elite and "SM_SHADOW_ELITE" or "SM_SHADOW", -1.0, 1, owner)
     Osi.ApplyStatus(summon, TYPE_STATUS[rec.Type or "KNIGHT"] or "SMT_KNIGHT", -1.0, 1, owner)
@@ -112,7 +117,7 @@ end
 
 local function Summon(owner, rec, x, y, z)
     local lvl = SM.Level(owner)
-    local summon = Osi.NRD_Summon(owner, rec.Template, x, y, z, LIFETIME, lvl, 1, 1)
+    local summon = Osi.NRD_Summon(owner, rec.Template, x, y, z, LIFETIME, lvl, 0, 1)
     if summon == nil then
         SM.Log("NRD_Summon failed for", rec.Name, rec.Template)
         return nil

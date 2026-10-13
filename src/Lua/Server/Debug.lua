@@ -44,7 +44,7 @@ end)
 
 function Commands.learn()
     local host = Host()
-    for _, s in ipairs({ "Target_SM_Arise", "Shout_SM_ShadowArmy", "Shout_SM_Recall", "Target_SM_ShadowExchange", "Shout_SM_Command", "Target_SM_Sacrifice", "Shout_SM_DarkRestoration", "Shout_SM_MonarchDomain", "Shout_SM_Awakening", "Target_SM_CrushingGrip", "Target_SM_RulersAuthority", "Target_SM_Repulse", "Rush_SM_ShadowRush", "Target_SM_ShadowClaws", "Target_SM_ArmorBreak", "Shout_SM_ShadowBurst", "Shout_SM_KillingIntent", "Target_SM_Execute", "Target_SM_MarkOfMonarch", "Shout_SM_Stealth", "Shout_SM_ShadowArmor", "Shout_SM_Devotion", "Shout_SM_DarkVeil"}) do
+    for _, s in ipairs({ "Target_SM_Arise", "Shout_SM_ShadowArmy", "Shout_SM_Recall", "Target_SM_ShadowExchange", "Shout_SM_Command", "Target_SM_Sacrifice", "Shout_SM_DarkRestoration", "Shout_SM_MonarchDomain", "Shout_SM_Awakening", "Target_SM_CrushingGrip", "Target_SM_RulersAuthority", "Target_SM_Repulse", "Rush_SM_ShadowRush", "Target_SM_ShadowClaws", "Target_SM_ArmorBreak", "Shout_SM_ShadowBurst", "Shout_SM_KillingIntent", "Target_SM_Execute", "Target_SM_MarkOfMonarch", "Shout_SM_Stealth", "Shout_SM_ShadowArmor", "Shout_SM_Devotion", "Shout_SM_DarkVeil", "Shout_SM_CallMerchant"}) do
         Osi.CharacterAddSkill(host, s, 0)
     end
     return "learned all class skills"

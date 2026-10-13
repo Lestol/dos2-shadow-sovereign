@@ -63,6 +63,8 @@ const BOOK_LIST = [
   ['Shout_SM_ShadowArmor', 'Теневая броня', 'Summoning 1', 1],
   ['Shout_SM_Devotion', 'Вечная преданность', 'Summoning 3', 3],
   ['Shout_SM_DarkVeil', 'Теневая завеса', 'Summoning 3', 3],
+  // Утилита
+  ['Shout_SM_CallMerchant', 'Зов теневого торговца', 'Summoning 2', 2],
 ];
 const BOOK_VALUE = { 1: 150, 2: 600, 3: 1500, 4: 3000 };
 const BOOKS = BOOK_LIST.map(([skill, name, req, act]) => ({ skill, name, school: 'Summoning', req, act, value: BOOK_VALUE[act] }));
@@ -301,8 +303,8 @@ for (let tier = 1; tier <= 4; tier++) {
   const gear = [...(GEAR[tier - 1] || []), ...GEAR[tier]].map(gearRow).join('');
   tt += `new treasuretable "ST_SM_Books_T${tier}"\n${books}\n`;
   tt += `new treasuretable "ST_SM_Gear_T${tier}"\n${gear}\n`;
-  // Shadow merchant: books + gear of the tier.
-  tt += `new treasuretable "ST_SM_Shop_T${tier}"\n${books}${gear}\n`;
+  // Shadow merchant: books + gear of the tier + vanilla trader gold (to buy the player's loot).
+  tt += `new treasuretable "ST_SM_Shop_T${tier}"\n${books}${gear}new subtable "1,1"\nobject category "Trader Gold",1,0,0,0,0,0,0,0\n\n`;
 }
 write(path.join(PUB, 'Stats', 'Generated', 'TreasureTable.txt'), tt);
 

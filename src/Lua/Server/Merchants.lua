@@ -22,11 +22,13 @@ local function Dress(m, monarch)
     if SM.Level(m) < lvl then Osi.CharacterLevelUpTo(m, lvl) end
 end
 
-function SM.SpawnMerchant(act, x, y, z, near)
+-- temporary: a called merchant (removable, not kept in the level).
+function SM.SpawnMerchant(act, x, y, z, near, temporary)
     local tpl = SM.MerchantTemplates and SM.MerchantTemplates[act]
     if tpl == nil then return nil end
     local fx, fy, fz = Osi.FindValidPosition(x, y, z, 4.0, near)
-    local m = Osi.CharacterCreateAtPosition(fx or x, fy or y, fz or z, tpl, 0)
+    local create = temporary and Osi.TemporaryCharacterCreateAtPosition or Osi.CharacterCreateAtPosition
+    local m = create(fx or x, fy or y, fz or z, tpl, 0)
     if m == nil then return nil end
     m = SM.Guid(m)
     Dress(m, near)
@@ -61,3 +63,70 @@ end)
 function SM.IsMerchant(g)
     return Osi.IsTagged(g, MERCHANT_TAG) == 1
 end
+
+-- "Зов теневого торговца": a merchant steps out of the Monarch's shadow and sinks back into the dark when the
+-- Monarch walks away (> LEAVE_DISTANCE), enters combat, changes map or calls him again.
+local SKILL_CALL = "Shout_SM_CallMerchant"
+local FX_CALL = "SM_FX_Arise"
+local LEAVE_TIMER = "SM_MerchantLeave"
+local LEAVE_DISTANCE = 12.0
+
+local function Dismiss(m)
+    if not SM.Exists(m) then return end
+    Osi.PlayEffectAtPosition(FX_CALL, Osi.GetPosition(m))
+    Osi.SetOnStage(m, 0)
+    Osi.RemoveTemporaryCharacter(m)
+end
+
+local function CallMerchant(monarch)
+    local vars = SM.Vars()
+    if Osi.CharacterIsInCombat(monarch) == 1 then
+        Osi.CharacterStatusText(monarch, "Не в бою")
+        return
+    end
+    Dismiss(vars.CalledMerchant)
+    local x, y, z = Osi.GetPosition(monarch)
+    local act = SM.Tier(SM.Level(monarch))  -- the look is the same; only the template differs per act
+    local m = SM.SpawnMerchant(act, x + 2.0, y, z + 1.0, monarch, true)
+    if m == nil then return end
+    Osi.PlayEffectAtPosition(FX_CALL, Osi.GetPosition(m))
+    Osi.CharacterLookAt(m, monarch, 0)
+    vars.CalledMerchant = m
+    vars.CalledBy = monarch
+    Osi.TimerLaunch(LEAVE_TIMER, 3000)
+    SM.Log("merchant called", m)
+end
+
+local function CheckLeave()
+    local vars = SM.Vars()
+    local m, monarch = vars.CalledMerchant, vars.CalledBy
+    if not SM.Exists(m) then vars.CalledMerchant = nil return end
+    if not SM.Exists(monarch) or Osi.CharacterIsInCombat(monarch) == 1 or Osi.GetDistanceTo(m, monarch) > LEAVE_DISTANCE then
+        Dismiss(m)
+        vars.CalledMerchant = nil
+        SM.Log("merchant left", m)
+        return
+    end
+    Osi.TimerLaunch(LEAVE_TIMER, 3000)
+end
+
+Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
+    if skill ~= SKILL_CALL then return end
+    local ok, err = pcall(CallMerchant, SM.Guid(char))
+    if not ok then SM.Log("call merchant error:", err) end
+end)
+
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer ~= LEAVE_TIMER then return end
+    local ok, err = pcall(CheckLeave)
+    if not ok then SM.Log("merchant leave error:", err) end
+end)
+
+-- A called merchant never survives a map change or a reload (the leave timer is not saved).
+Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
+    local vars = SM.Vars()
+    if vars.CalledMerchant ~= nil then
+        pcall(Dismiss, vars.CalledMerchant)
+        vars.CalledMerchant = nil
+    end
+end)

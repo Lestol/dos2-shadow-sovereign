@@ -179,7 +179,7 @@ function compose(name, parts) {
 }
 
 // Dev preview: FX_PREVIEW=vanillaA,vanillaB node tools/build.js forges them unchanged as SM_FX_P_<n> (see tools/fxpreview.ps1).
-const PREVIEW = (process.env.FX_PREVIEW || '').split(',').filter(Boolean).map((src, i) => ['SM_FX_P_' + i, src, 'keep']);
+const PREVIEW = (process.env.FX_PREVIEW || '').split(',').filter(Boolean).map((s, i) => ['SM_FX_P_' + i, s.split('@')[0], s.split('@')[1] || 'keep']);  // src[@palette]
 
 module.exports = function forge(stage, modFolder) {
   const outDir = path.join(stage, 'Public', modFolder, 'Assets', 'Effects', 'Effects_Banks');

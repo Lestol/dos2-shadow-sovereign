@@ -1,17 +1,6 @@
--- Class goods for the vanilla traders of the story maps and for the shadow merchants (Merchants.lua).
--- When a trader restocks, check what they sell: book traders get the class skillbooks, weapon/armour traders the class
--- gear; shadow merchants get both. What is sold depends on the Monarch's level, like vanilla skillbooks:
--- tier N opens at SM.TierLevel[N] (Generated.lua). Our previous stock is replaced, not stacked.
-
-local STORY_REGIONS = {
-    TUT_Tutorial_A = true,
-    FJ_FortJoy_Main = true,
-    LV_HoE_Main = true,
-    RC_Main = true,
-    CoS_Main = true,
-    ARX_Main = true,
-    ARX_Endgame = true,
-}
+-- Class goods are sold only by the shadow merchants (Merchants.lua); vanilla traders are left alone (user decision
+-- 2026-10-14; before that they stocked class books/gear too). What is sold depends on the Monarch's level, like
+-- vanilla skillbooks: tier N opens at SM.TierLevel[N] (Generated.lua). Our previous stock is replaced, not stacked.
 
 local POUCH = "244deb74-a42b-44b3-94b1-a7fe3620b98e"  -- LOOT_Pouch_A, a temporary container
 
@@ -53,34 +42,19 @@ end
 local function OnRestock(trader)
     local ch = Ext.GetCharacter(trader)
     if ch == nil then return end
-    local merchant = SM.IsMerchant(trader)
-    if not merchant and not STORY_REGIONS[ch.CurrentLevel] then return end
+    if not SM.IsMerchant(trader) then return end
     local monarch = SM.Monarch()
     local level = monarch and SM.Level(monarch) or 1
     local tier = SM.Tier(level)
 
-    local sellsBooks, sellsGear = false, false
     for _, it in ipairs(InventoryStats(trader)) do
         local s = it.Stats
-        if string.find(s, "_SM_", 1, true) or (merchant and string.find(s, "Gold", 1, true)) then
-            Osi.ItemRemove(it.Guid)  -- our old stock (and a shadow merchant's gold: it is rolled anew, not stacked)
-        elseif string.sub(s, 1, 10) == "SKILLBOOK_" then
-            sellsBooks = true
-        elseif string.sub(s, 1, 4) == "WPN_" or string.sub(s, 1, 4) == "ARM_" then
-            sellsGear = true
+        if string.find(s, "_SM_", 1, true) or string.find(s, "Gold", 1, true) then
+            Osi.ItemRemove(it.Guid)  -- our old stock and gold: rolled anew, not stacked
         end
     end
-
-    if merchant then
-        GiveGoods(trader, "ST_SM_Shop_T" .. tier, level)
-        sellsBooks, sellsGear = true, true
-    else
-        if sellsBooks then GiveGoods(trader, "ST_SM_Books_T" .. tier, level) end
-        if sellsGear then GiveGoods(trader, "ST_SM_Gear_T" .. tier, level) end
-    end
-    if sellsBooks or sellsGear then
-        SM.Log("restock", SM.DisplayName(trader), ch.CurrentLevel, "tier", tier, "books", tostring(sellsBooks), "gear", tostring(sellsGear))
-    end
+    GiveGoods(trader, "ST_SM_Shop_T" .. tier, level)
+    SM.Log("restock", SM.DisplayName(trader), ch.CurrentLevel, "tier", tier)
 end
 
 SM.Restock = OnRestock

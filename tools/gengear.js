@@ -158,35 +158,42 @@ const ITEMS = [
 
 // Set bonuses (Lua: SetBonuses.lua). Monarch statuses SMSET_<KEY>_<n>; "shadow" ones go on every live shadow of the
 // wearer. Lua-only effects: ARISE (+% extraction chance) and ARMY (+army limit) — read from SM.Sets in Generated.lua.
+// aura: the wearer's status gets AuraRadius/AuraEnemies -> enemies nearby get SMSET_<KEY>_<n>_AURA (engine aura).
+// onHit: hits by shadows that carry SMSET_<KEY>_<n>_S apply these statuses to the target (SetBonuses.lua, NRD_OnHit).
 const SETS = [
   { key: 'HUNTER', name: 'Охотник E-ранга',
     pieces: ['ARM_SM_ShadowHood', 'ARM_SM_HunterCoat', 'ARM_SM_HunterGloves', 'ARM_SM_HunterPants', 'ARM_SM_HunterBoots'],
     bonus: {
       2: { text: '+1 Призывание', monarch: { Summoning: 1 } },
       3: { text: '+1 Память, +2 Инициатива', monarch: { Memory: 1, Initiative: 2 } },
-      5: { text: '«Пробуждение игрока»: шанс извлечения тени +20%, тени наносят +10% урона', arise: 20, shadow: { DamageBoost: 10 } },
+      5: { text: '«Пробуждение игрока»: шанс извлечения тени +20%, тени наносят +10% урона; враги в 4 м теряют 10% точности', arise: 20,
+        shadow: { DamageBoost: 10 }, aura: { radius: 4, name: 'Ужас пробуждённого', text: 'Точность −10%.', boosts: { AccuracyBoost: -10 } } },
     } },
   { key: 'IGRIS', name: 'Рыцарь Игрис',
     pieces: ['ARM_SM_IgrisHelm', 'ARM_SM_IgrisCuirass', 'ARM_SM_IgrisGauntlets', 'ARM_SM_IgrisGreaves', 'ARM_SM_IgrisSabatons'],
     bonus: {
       2: { text: '+1 Лидерство', monarch: { Leadership: 1 } },
       3: { text: 'тени: физическая броня +20%', shadow: { ArmorBoost: 20 } },
-      5: { text: '«Клятва рыцаря»: +1 тень в войске, тени наносят +15% урона', army: 1, shadow: { DamageBoost: 15 } },
+      5: { text: '«Клятва рыцаря»: +1 тень в войске, тени наносят +15% урона, их удары с шансом 25% раскалывают броню врага', army: 1,
+        shadow: { DamageBoost: 15 }, onHit: [{ status: 'SM_SHATTERED', chance: 25, seconds: 12 }] },
     } },
   { key: 'BERU', name: 'Беру, Король муравьёв',
     pieces: ['ARM_SM_BeruHelm', 'ARM_SM_BeruCarapace', 'ARM_SM_BeruClaws', 'ARM_SM_BeruLegguards', 'ARM_SM_BeruTreads'],
     bonus: {
       2: { text: '+1 Призывание', monarch: { Summoning: 1 } },
       3: { text: 'тени: вампиризм +15%', shadow: { LifeSteal: 15 } },
-      5: { text: '«Пожиратель»: тени наносят +20% урона и двигаются на 1 м дальше', shadow: { DamageBoost: 20, Movement: 100 } },
+      5: { text: '«Пожиратель»: тени наносят +20% урона и двигаются на 1 м дальше, их удары с шансом 30% отравляют и с шансом 30% вызывают кровотечение',
+        shadow: { DamageBoost: 20, Movement: 100 }, onHit: [{ status: 'POISONED', chance: 30, seconds: 6 }, { status: 'BLEEDING', chance: 30, seconds: 6 }] },
     } },
   { key: 'MONARCH', name: 'Монарх Теней',
     pieces: ['ARM_SM_MonarchCrown', 'ARM_SM_MonarchCloak', 'ARM_SM_CommanderGloves', 'ARM_SM_MonarchLegs', 'ARM_SM_ShadowStep'],
     bonus: {
       2: { text: '+2 Память', monarch: { Memory: 2 } },
       3: { text: '+1 тень в войске', army: 1 },
-      5: { text: '«Правитель теней»: +1 Призывание, тени наносят +25% урона и получают +20% здоровья',
-        monarch: { Summoning: 1 }, shadow: { DamageBoost: 25, VitalityBoost: 20 } },
+      5: { text: '«Правитель теней»: +1 Призывание, тени наносят +25% урона и получают +20% здоровья; враги в 5 м теряют 15% физического и 10% стихийного сопротивления',
+        monarch: { Summoning: 1 }, shadow: { DamageBoost: 25, VitalityBoost: 20 },
+        aura: { radius: 5, name: 'Гнёт тьмы', text: 'Физическое сопротивление −15%, сопротивление огню, воде, земле, воздуху и яду −10%.',
+          boosts: { PhysicalResistance: -15, FireResistance: -10, WaterResistance: -10, EarthResistance: -10, AirResistance: -10, PoisonResistance: -10 } } },
     } },
 ];
 const SET_OF = {};

@@ -129,6 +129,19 @@ local function Dress(summon, owner, rec)
     pcall(Osi.CharacterSetCustomName, summon, title .. " (" .. tostring(rec.Name) .. ")")
 end
 
+-- The engine scales a summon by its owner's level and Summoning only when it is created, so every shadow remembers
+-- the power it rose with; stale ones are re-summoned (see UpdateStale).
+local function Power(owner)
+    local ch = Ext.GetCharacter(owner)
+    return SM.Level(owner) .. ":" .. tostring(ch and ch.Stats and ch.Stats.Summoning or 0)
+end
+
+local function Stamps()
+    local vars = SM.Vars()
+    vars.Stamps = vars.Stamps or {}  -- [summonGuid] = Power(owner) at summon time
+    return vars.Stamps
+end
+
 local function Summon(owner, rec, x, y, z)
     local lvl = SM.Level(owner)
     local summon = Osi.NRD_Summon(owner, rec.Template, x, y, z, LIFETIME, lvl, 0, 1)
@@ -143,6 +156,7 @@ local function Summon(owner, rec, x, y, z)
     Dress(summon, owner, rec)
     Osi.PlayEffectAtPosition(FX_RISE, vx or x, vy or y, vz or z)
     ActiveMap(owner)[summon] = RecKey(rec)
+    Stamps()[summon] = Power(owner)
     if SM.RefreshSets then pcall(SM.RefreshSets, owner) end  -- set bonuses of the Monarch reach the new shadow
     SM.Log("summoned", rec.Type, rec.Name, "lvl", lvl, "elite", tostring(rec.Elite), "->", summon)
     return summon
@@ -345,6 +359,43 @@ local function FollowWatch()
         end
     end
 end
+-- Out of combat, shadows summoned at a lower level or Summoning than their Monarch has now rise again in place,
+-- keeping their health percentage (bug: Summoning 1 -> 6 left the shadows on the field at their old stats).
+local function UpdateStale()
+    local stamps = Stamps()
+    for owner, map in pairs(SM.Vars().Active) do
+        if SM.Exists(owner) and Osi.CharacterIsInCombat(owner) == 0 then
+            local power = Power(owner)
+            local roster = SM.Vars().Shadows[owner] or {}
+            for _, g in ipairs(LiveShadows(owner)) do
+                if stamps[g] ~= power and Osi.CharacterIsInCombat(g) == 0 then
+                    local key = map[g]
+                    local rec
+                    for _, r in ipairs(roster) do
+                        if RecKey(r) == key then rec = r end
+                    end
+                    if rec ~= nil then
+                        local x, y, z = Osi.GetPosition(g)
+                        local ch = Ext.GetCharacter(g)
+                        local pct = 100
+                        if ch ~= nil and ch.Stats ~= nil then
+                            pct = math.max(1, ch.Stats.CurrentVitality / math.max(ch.Stats.MaxVitality, 1) * 100)
+                        end
+                        map[g] = nil
+                        stamps[g] = nil
+                        Osi.CharacterDie(g, 0, "Physical", owner)
+                        local fresh = Summon(owner, rec, x, y, z)
+                        if fresh ~= nil then Osi.CharacterSetHitpointsPercentage(fresh, pct) end
+                        SM.Log("shadow updated to", power, rec.Name)
+                    else
+                        stamps[g] = power  -- not from the roster (old save): leave it as it is
+                    end
+                end
+            end
+        end
+    end
+end
+
 local RESTORE_TIMER = "SM_ShadowRestore"
 
 local function RefreshLifetimes()
@@ -365,6 +416,8 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     elseif timer == FOLLOW_TIMER then
         local ok, err = pcall(FollowWatch)
         if not ok then SM.Log("follow error:", err) end
+        ok, err = pcall(UpdateStale)
+        if not ok then SM.Log("update error:", err) end
         Osi.TimerLaunch(FOLLOW_TIMER, 2000)
     elseif timer == RESTORE_TIMER then
         local ok, err = pcall(RestoreArmies)

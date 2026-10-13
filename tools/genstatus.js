@@ -54,14 +54,17 @@ const STATUSES = [
     { LifeSteal: 25 }, { StatusEffect: 'RS3_FX_GP_Status_VampiricHunger_01,KeepRot:Dummy_OverheadFX' }],
 ];
 
-// Set bonuses (tools/gengear.js SETS): SMSET_<KEY>_<n> on the wearer, SMSET_<KEY>_<n>_S on each of his shadows.
+// Set bonuses (tools/gengear.js SETS): SMSET_<KEY>_<n> on the wearer, SMSET_<KEY>_<n>_S on each of his shadows,
+// SMSET_<KEY>_<n>_AURA on enemies near the wearer (engine aura: AuraRadius/AuraEnemies on the wearer's status).
 for (const s of require('./gengear.js').SETS) {
   for (const [n, b] of Object.entries(s.bonus)) {
     const title = `Комплект «${s.name}» (${n})`;
-    if (b.monarch || b.arise || b.army) STATUSES.push([`SMSET_${s.key}_${n}`, title, b.text[0].toUpperCase() + b.text.slice(1) + '.',
-      'Skill_Summoning_ShadowInfusion', 'Green', b.monarch || {}, {}]);
-    if (b.shadow) STATUSES.push([`SMSET_${s.key}_${n}_S`, title, 'Сила комплекта Монарха: ' + b.text + '.',
+    const aura = b.aura ? { AuraRadius: b.aura.radius, AuraEnemies: `SMSET_${s.key}_${n}_AURA` } : {};
+    if (b.monarch || b.arise || b.army || b.aura) STATUSES.push([`SMSET_${s.key}_${n}`, title, b.text[0].toUpperCase() + b.text.slice(1) + '.',
+      'Skill_Summoning_ShadowInfusion', 'Green', { ...(b.monarch || {}), ...aura }, {}]);
+    if (b.shadow) STATUSES.push([`SMSET_${s.key}_${n}_S`, title, 'Сила комплекта хозяина: ' + b.text + '.',
       'Skill_Summoning_ShadowInfusion', 'Green', b.shadow, {}]);
+    if (b.aura) STATUSES.push([`SMSET_${s.key}_${n}_AURA`, b.aura.name, b.aura.text, 'Skill_Summoning_ShadowInfusion', 'Red', b.aura.boosts, {}]);
   }
 }
 

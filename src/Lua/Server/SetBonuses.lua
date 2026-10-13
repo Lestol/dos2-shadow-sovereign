@@ -76,6 +76,28 @@ end
 Ext.RegisterOsirisListener("ItemEquipped", 2, "after", OnEquipChange)
 Ext.RegisterOsirisListener("ItemUnEquipped", 2, "after", OnEquipChange)
 
+-- On-hit set effects: a shadow carrying SMSET_<KEY>_<n>_S rolls the bonus's OnHit statuses on what it hits.
+-- Damage over time and surfaces don't count (a poison tick would otherwise keep re-poisoning).
+local function OnHit(target, attacker, damage, handle)
+    if damage <= 0 or Osi.IsTagged(attacker, "SM_SHADOW") ~= 1 then return end
+    if Osi.NRD_StatusGetInt(target, handle, "DoT") == 1 or Osi.NRD_StatusGetInt(target, handle, "Surface") == 1 then return end
+    if Osi.ObjectIsCharacter(target) ~= 1 or Osi.CharacterIsDead(target) == 1 then return end
+    for _, set in ipairs(SM.Sets or {}) do
+        for n, b in pairs(set.Bonus) do
+            if #b.OnHit > 0 and Osi.HasActiveStatus(attacker, "SMSET_" .. set.Key .. "_" .. n .. "_S") == 1 then
+                for _, h in ipairs(b.OnHit) do
+                    if math.random(1, 100) <= h.Chance then Osi.ApplyStatus(target, h.Status, h.Seconds, 0, attacker) end
+                end
+            end
+        end
+    end
+end
+
+Ext.RegisterOsirisListener("NRD_OnHit", 4, "after", function(target, attacker, damage, handle)
+    local ok, err = pcall(OnHit, SM.Guid(target), SM.Guid(attacker), damage, handle)
+    if not ok then SM.Log("set on-hit error:", err) end
+end)
+
 Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
     for _, g in pairs(Ext.GetAllCharacters()) do
         local ch = Ext.GetCharacter(g)

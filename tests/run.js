@@ -133,5 +133,27 @@ check('class gear is not Unique', Object.entries(entries)
   check('gear sets and requirements', problems);
 }
 
+// 11. Worn armour looks like something on every race (bug: Rogue/Shadowblade templates have no per-race visuals in
+//     Shared — the Beru set showed a bare lizard). Rings, amulets and belts have no body visuals.
+{
+  const rt = ['shared_merged', 'origins_merged'].map((f) => fs.readFileSync(`C:/Users/Daniil/DOS2-ref/RT/${f}.lsx`, 'utf8'));
+  const visuals = fs.readFileSync(path.join(DATA, 'ItemProgressionVisuals.txt'), 'utf8');
+  const problems = [];
+  for (const [, id, guid] of visuals.matchAll(/new itemgroup "([^"]+)"[\s\S]*?add rootgroup "([^"]+)"/g)) {
+    const e = entries[id];
+    if (!e || e.type !== 'Armor' || /_(Rings|Amulets|Belts)$/.test(e.using || '')) continue;
+    let best = 0;
+    for (const x of rt) {
+      const i = x.indexOf(`value="${guid}"`);
+      if (i < 0) continue;
+      const block = x.slice(x.lastIndexOf('<node id="GameObjects">', i), x.indexOf('<node id="GameObjects">', i + 1));
+      const n = [...block.matchAll(/<node id="VisualResources">([\s\S]*?)<\/node>/g)].filter((m) => /value="[^"]+"/.test(m[1])).length;
+      best = Math.max(best, n);
+    }
+    if (best < 8) problems.push(`${id}: root template ${guid} has ${best} race visuals`);
+  }
+  check('armour has visuals for every race', problems);
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

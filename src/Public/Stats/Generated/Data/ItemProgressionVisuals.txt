@@ -127,31 +127,31 @@ add namegroup "ARM_SM_CommanderBelt","","Item_ARM_Metal_Belt_A"
 new itemgroup "ARM_SM_BeruHelm"
 
 add levelgroup 0,0,"All"
-add rootgroup "6d5ccbc3-11a9-434f-88cc-f56ce8862921",""
-add namegroup "ARM_SM_BeruHelm","","Item_EQ_Armor_Leather_A_Helmet_A"
+add rootgroup "b33cfc65-c121-4804-b60b-6aa82517a46e",""
+add namegroup "ARM_SM_BeruHelm","","Item_EQ_Armor_Leather_A_Helmet_B"
 
 new itemgroup "ARM_SM_BeruCarapace"
 
 add levelgroup 0,0,"All"
-add rootgroup "3d0d5e46-0c70-4d43-a189-7b9819f27308",""
-add namegroup "ARM_SM_BeruCarapace","","Item_EQ_Armor_Leather_UpperBody_A"
+add rootgroup "90197584-35a2-4a18-9e5c-3804da9d969f",""
+add namegroup "ARM_SM_BeruCarapace","","Item_EQ_Armor_Leather_UpperBody_D"
 
 new itemgroup "ARM_SM_BeruClaws"
 
 add levelgroup 0,0,"All"
-add rootgroup "609e9f1d-8d5c-4111-9d5e-38ac5d53ff79",""
+add rootgroup "fe0754e3-5f0b-409e-a856-31e646201ee4",""
 add namegroup "ARM_SM_BeruClaws","","Item_EQ_Armor_Leather_Arms_A"
 
 new itemgroup "ARM_SM_BeruLegguards"
 
 add levelgroup 0,0,"All"
-add rootgroup "cca34052-1ed9-49b7-a4b5-c4cabef59a23",""
+add rootgroup "5d6862f9-6963-40bf-9acb-42ec7fb0e1a1",""
 add namegroup "ARM_SM_BeruLegguards","","Item_EQ_Armor_Leather_LowerBody_A"
 
 new itemgroup "ARM_SM_BeruTreads"
 
 add levelgroup 0,0,"All"
-add rootgroup "2e8f1a7b-9e3a-43dd-b709-1c59375dde24",""
+add rootgroup "125974b5-0322-4167-bce5-264f251f9d5f",""
 add namegroup "ARM_SM_BeruTreads","","Item_EQ_Armor_Leather_Legs_A"
 
 new itemgroup "WPN_SM_BarukaStaff"

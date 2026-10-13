@@ -146,7 +146,7 @@ module.exports = function forge(stage, modFolder) {
     divine('-a', 'convert-resource', '-s', resLsx, '-d', path.join(resDir, id + '.lsf'));
     const duration = (xml.match(/<node id="Effect">\s*<attribute id="Duration" type="6" value="([^"]+)"/) || [])[1] || '2';
     data.push(`\t\t\t\t<node id="EffectData">\n\t\t\t\t\t<attribute id="Duration" type="6" value="${duration}" />\n` +
-      `\t\t\t\t\t<attribute id="Looping" type="19" value="${loops[src] ? 'True' : 'False'}" />\n` +
+      `\t\t\t\t\t<attribute id="Looping" type="19" value="${loops[src] || name.startsWith('SM_FX_P_') ? 'True' : 'False'}" />\n` +
       `\t\t\t\t\t<attribute id="MapKey" type="22" value="${name}" />\n\t\t\t\t</node>`);
   }
   const bank = `<?xml version="1.0" encoding="utf-8"?>\n<save>\n\t<version major="3" minor="6" revision="6" build="0" lslib_meta="v1,bswap_guids" />\n` +

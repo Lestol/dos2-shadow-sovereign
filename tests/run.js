@@ -116,5 +116,22 @@ check('class gear is not Unique', Object.entries(entries)
     .map(([n, e]) => `${n}: unknown material ${e.fields.Material}`));
 }
 
+// 10. Gear sets: every piece is class armour, every bonus has its status (SetBonuses.lua applies SMSET_* by name),
+//     and class gear never asks for Intelligence/Strength/Finesse (bug: the Monarch could not wear his own gear).
+{
+  const problems = [];
+  for (const s of require(path.join(ROOT, 'tools', 'gengear.js')).SETS) {
+    for (const p of s.pieces) if (!entries[p] || entries[p].type !== 'Armor') problems.push(`${s.key}: ${p} is not class armour`);
+    for (const [n, b] of Object.entries(s.bonus)) {
+      if ((b.monarch || b.arise || b.army) && !entries[`SMSET_${s.key}_${n}`]) problems.push(`no status SMSET_${s.key}_${n}`);
+      if (b.shadow && !entries[`SMSET_${s.key}_${n}_S`]) problems.push(`no status SMSET_${s.key}_${n}_S`);
+    }
+  }
+  for (const [n, e] of Object.entries(entries)) {
+    if (/^(WPN|ARM)_SM_/.test(n) && e.fields.Requirements !== 'Constitution 0') problems.push(`${n}: Requirements ${e.fields.Requirements}`);
+  }
+  check('gear sets and requirements', problems);
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

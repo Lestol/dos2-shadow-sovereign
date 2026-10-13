@@ -35,8 +35,8 @@ const STATUSES = [
   ['SM_MERCHANT', 'Теневой торговец', 'Тень, что торгует для Монарха добытым во тьме.', 'Skill_Summoning_ShadowInfusion', 'Purple',
     {}, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX', MaterialType: 'Replacement', Material: SKIN, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
   // Monarch
-  ['SM_MONARCH', 'Монарх Теней', 'Повелитель теневого войска: на поле до 8 теней одновременно (2 + уровень Призывания).', 'Skill_Summoning_ShadowInfusion', 'Purple',
-    { MaxSummons: 7 }, {}],
+  ['SM_MONARCH', 'Монарх Теней', 'Повелитель теневого войска: на поле до 10 теней одновременно (2 + уровень Призывания + бонусы комплектов).', 'Skill_Summoning_ShadowInfusion', 'Purple',
+    { MaxSummons: 9 }, {}],
   // Buffs / debuffs
   ['SM_SHATTERED', 'Расколотая броня', 'Доспехи треснули: −20% физической брони и −20% физического сопротивления.', 'statIcons_Fortified', 'Red',
     { ArmorBoost: -20, PhysicalResistance: -20 }, { StatusEffect: 'RS3_FX_GP_Status_Cursed_01:Dummy_BodyFX' }],
@@ -54,6 +54,16 @@ const STATUSES = [
     { LifeSteal: 25 }, { StatusEffect: 'RS3_FX_GP_Status_VampiricHunger_01,KeepRot:Dummy_OverheadFX' }],
 ];
 
+// Set bonuses (tools/gengear.js SETS): SMSET_<KEY>_<n> on the wearer, SMSET_<KEY>_<n>_S on each of his shadows.
+for (const s of require('./gengear.js').SETS) {
+  for (const [n, b] of Object.entries(s.bonus)) {
+    const title = `Комплект «${s.name}» (${n})`;
+    if (b.monarch || b.arise || b.army) STATUSES.push([`SMSET_${s.key}_${n}`, title, b.text[0].toUpperCase() + b.text.slice(1) + '.',
+      'Skill_Summoning_ShadowInfusion', 'Green', b.monarch || {}, {}]);
+    if (b.shadow) STATUSES.push([`SMSET_${s.key}_${n}_S`, title, 'Сила комплекта Монарха: ' + b.text + '.',
+      'Skill_Summoning_ShadowInfusion', 'Green', b.shadow, {}]);
+  }
+}
 
 let status = '';
 let potion = '';

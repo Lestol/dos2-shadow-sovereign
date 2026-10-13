@@ -46,7 +46,8 @@ local function Classify(corpse, templateName)
     return "KNIGHT"
 end
 
--- The game allows one summon; SM_MONARCH lifts MaxSummons by 7. The army size is limited by ArmyCap.
+-- The game allows one summon; SM_MONARCH lifts MaxSummons by 9. The army size is limited by ArmyCap
+-- (2 + Summoning + gear set bonuses, at most 10).
 local function EnsureMonarch(char)
     if Osi.HasActiveStatus(char, "SM_MONARCH") == 0 then
         Osi.ApplyStatus(char, "SM_MONARCH", -1.0, 1, char)
@@ -60,7 +61,7 @@ local function ArmyCap(owner)
     if ch ~= nil and ch.Stats ~= nil then
         summoning = ch.Stats.Summoning or 0
     end
-    return math.min(2 + summoning, 8)
+    return math.min(2 + summoning + (SM.SetArmy and SM.SetArmy(owner) or 0), 10)
 end
 
 -- Active[owner] = { [summonGuid] = rosterKey }
@@ -142,6 +143,7 @@ local function Summon(owner, rec, x, y, z)
     Dress(summon, owner, rec)
     Osi.PlayEffectAtPosition(FX_RISE, vx or x, vy or y, vz or z)
     ActiveMap(owner)[summon] = RecKey(rec)
+    if SM.RefreshSets then pcall(SM.RefreshSets, owner) end  -- set bonuses of the Monarch reach the new shadow
     SM.Log("summoned", rec.Type, rec.Name, "lvl", lvl, "elite", tostring(rec.Elite), "->", summon)
     return summon
 end
@@ -179,6 +181,7 @@ local function OnArise(caster, corpse)
     if diff > 0 then
         chance = math.max(5, 100 - diff * FAIL_PER_LEVEL)
     end
+    chance = math.min(100, chance + (SM.SetArise and SM.SetArise(caster) or 0))
 
     local roll = math.random(1, 100)
     SM.Log("Arise", name, "lvl", corpseLevel, "template", fullTemplate, "chance", chance, "roll", roll)

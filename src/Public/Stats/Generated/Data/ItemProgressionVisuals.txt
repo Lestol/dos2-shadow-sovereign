@@ -1,8 +1,44 @@
+new itemgroup "ARM_SM_ShadowHood"
+
+add levelgroup 0,0,"All"
+add rootgroup "e72aa8b5-344b-419a-ae41-6f56d279dd4e",""
+add namegroup "ARM_SM_ShadowHood","","Item_EQ_Armor_Mage_Robe_Helmet_A"
+
+new itemgroup "ARM_SM_HunterCoat"
+
+add levelgroup 0,0,"All"
+add rootgroup "8f702276-a27f-421e-8f84-ce927c89fea9",""
+add namegroup "ARM_SM_HunterCoat","","Item_EQ_Armor_Mage_Upperbody_B"
+
+new itemgroup "ARM_SM_HunterGloves"
+
+add levelgroup 0,0,"All"
+add rootgroup "38975d28-1198-4970-829f-b5c02b4f1f7d",""
+add namegroup "ARM_SM_HunterGloves","","Item_EQ_Armor_Mage_Arms_B"
+
+new itemgroup "ARM_SM_HunterPants"
+
+add levelgroup 0,0,"All"
+add rootgroup "0e62c379-f54b-4407-950f-5f16c06c0096",""
+add namegroup "ARM_SM_HunterPants","","Item_EQ_Armor_Mage_Lowerbody_B"
+
+new itemgroup "ARM_SM_HunterBoots"
+
+add levelgroup 0,0,"All"
+add rootgroup "a9086733-5b30-4a4d-8354-92ddfd538de5",""
+add namegroup "ARM_SM_HunterBoots","","Item_EQ_Armor_Mage_Legs_B"
+
 new itemgroup "WPN_SM_HunterStaff"
 
 add levelgroup 0,0,"All"
 add rootgroup "14ecb80a-152b-40e1-8603-49239a035b6d",""
 add namegroup "WPN_SM_HunterStaff","","Item_WPN_Humans_Staff_2H_A"
+
+new itemgroup "WPN_SM_KasakaFang"
+
+add levelgroup 0,0,"All"
+add rootgroup "2f7e5bf9-fd51-4747-8b20-9f1c9b5a2fd3",""
+add namegroup "WPN_SM_KasakaFang","","Item_WPN_Lizards_Dagger_1H_A"
 
 new itemgroup "ARM_SM_HunterRing"
 
@@ -10,17 +46,149 @@ add levelgroup 0,0,"All"
 add rootgroup "0aac893a-378d-4784-84cd-cc8c6ed3ff1c",""
 add namegroup "ARM_SM_HunterRing","","Item_LOOT_Ring_A_Silver_Blue"
 
-new itemgroup "ARM_SM_ShadowHood"
+new itemgroup "ARM_SM_AwakenedAmulet"
 
 add levelgroup 0,0,"All"
-add rootgroup "e72aa8b5-344b-419a-ae41-6f56d279dd4e",""
-add namegroup "ARM_SM_ShadowHood","","Item_EQ_Armor_Mage_Robe_Helmet_A"
+add rootgroup "37f38ca0-5322-4492-963c-8ce0a44716ea",""
+add namegroup "ARM_SM_AwakenedAmulet","","Item_LOOT_Silver_Amulet_A"
+
+new itemgroup "ARM_SM_HunterBelt"
+
+add levelgroup 0,0,"All"
+add rootgroup "05691bac-6fb3-4cb7-902e-c5231337db14",""
+add namegroup "ARM_SM_HunterBelt","","Item_ARM_Leather_Belt_A"
+
+new itemgroup "ARM_SM_IgrisHelm"
+
+add levelgroup 0,0,"All"
+add rootgroup "2a660a28-25c5-44bc-b31c-df9ab7de3e82",""
+add namegroup "ARM_SM_IgrisHelm","","Item_EQ_Armor_Platemail_Helmet_B"
+
+new itemgroup "ARM_SM_IgrisCuirass"
+
+add levelgroup 0,0,"All"
+add rootgroup "1bf5d328-f4e8-40d8-bf1b-0577adb7cdbb",""
+add namegroup "ARM_SM_IgrisCuirass","","Item_EQ_Armor_Platemail_UpperBody_E"
+
+new itemgroup "ARM_SM_IgrisGauntlets"
+
+add levelgroup 0,0,"All"
+add rootgroup "6100deb9-451b-4f7c-89ab-b1dd39a4ebec",""
+add namegroup "ARM_SM_IgrisGauntlets","","Item_EQ_Armor_Platemail_Arms_A"
+
+new itemgroup "ARM_SM_IgrisGreaves"
+
+add levelgroup 0,0,"All"
+add rootgroup "c7d42c37-1401-4df0-9a38-e053c35e67c2",""
+add namegroup "ARM_SM_IgrisGreaves","","Item_EQ_Armor_Platemail_Lowerbody_A"
+
+new itemgroup "ARM_SM_IgrisSabatons"
+
+add levelgroup 0,0,"All"
+add rootgroup "f91a2518-7f51-4c92-96a9-17ef41c0928f",""
+add namegroup "ARM_SM_IgrisSabatons","","Item_EQ_Armor_Platemail_Legs_A"
 
 new itemgroup "WPN_SM_MonarchScepter"
 
 add levelgroup 0,0,"All"
 add rootgroup "1a1ce704-9398-4670-83d0-866a604b8401",""
 add namegroup "WPN_SM_MonarchScepter","","Item_WPN_Elves_Staff_2H_B"
+
+new itemgroup "WPN_SM_KnightKiller"
+
+add levelgroup 0,0,"All"
+add rootgroup "70f43374-543f-4c08-bc73-f739e223c10d",""
+add namegroup "WPN_SM_KnightKiller","","Item_WPN_Human_Normal_Mercygiver_A"
+
+new itemgroup "WPN_SM_IgrisSword"
+
+add levelgroup 0,0,"All"
+add rootgroup "374cf6c2-3606-49a9-875b-be0adf103807",""
+add namegroup "WPN_SM_IgrisSword","","Item_WPN_Human_Normal_BastardSword_A"
+
+new itemgroup "ARM_SM_RedKnightRing"
+
+add levelgroup 0,0,"All"
+add rootgroup "f6fd6b73-191d-4ba1-b844-cec875608fe3",""
+add namegroup "ARM_SM_RedKnightRing","","Item_LOOT_Ring_C_Gold_Red"
+
+new itemgroup "ARM_SM_IgrisMedallion"
+
+add levelgroup 0,0,"All"
+add rootgroup "8691db32-e103-4cc5-8470-c18a6df98650",""
+add namegroup "ARM_SM_IgrisMedallion","","Item_LOOT_Amulet_B_Gold"
+
+new itemgroup "ARM_SM_CommanderBelt"
+
+add levelgroup 0,0,"All"
+add rootgroup "092b9b0d-9b22-4176-a890-07c6f6b9e3f8",""
+add namegroup "ARM_SM_CommanderBelt","","Item_ARM_Metal_Belt_A"
+
+new itemgroup "ARM_SM_BeruHelm"
+
+add levelgroup 0,0,"All"
+add rootgroup "322cbd79-75d9-48ce-b77f-4d1ace2c06cd",""
+add namegroup "ARM_SM_BeruHelm","","Item_EQ_Armor_Leather_A_Helmet_A"
+
+new itemgroup "ARM_SM_BeruCarapace"
+
+add levelgroup 0,0,"All"
+add rootgroup "5ef993f6-5c69-444f-abf7-4f89f40245c2",""
+add namegroup "ARM_SM_BeruCarapace","","Item_EQ_Armor_Leather_UpperBody_A"
+
+new itemgroup "ARM_SM_BeruClaws"
+
+add levelgroup 0,0,"All"
+add rootgroup "05cbe9dd-4cd6-41e3-8461-0b2411114f73",""
+add namegroup "ARM_SM_BeruClaws","","Item_EQ_Armor_Leather_Arms_A"
+
+new itemgroup "ARM_SM_BeruLegguards"
+
+add levelgroup 0,0,"All"
+add rootgroup "fe201baa-09c1-4bc2-88dc-1e8307af068c",""
+add namegroup "ARM_SM_BeruLegguards","","Item_EQ_Armor_Leather_LowerBody_A"
+
+new itemgroup "ARM_SM_BeruTreads"
+
+add levelgroup 0,0,"All"
+add rootgroup "37d2c47c-b61b-44cc-9a83-9e8c12bbaebd",""
+add namegroup "ARM_SM_BeruTreads","","Item_EQ_Armor_Leather_Legs_A"
+
+new itemgroup "WPN_SM_BarukaStaff"
+
+add levelgroup 0,0,"All"
+add rootgroup "30f84930-88f0-48dd-8ab7-1bb6fe0b7437",""
+add namegroup "WPN_SM_BarukaStaff","","Item_WPN_Elves_Staff_2H_A"
+
+new itemgroup "WPN_SM_DemonKingDagger"
+
+add levelgroup 0,0,"All"
+add rootgroup "b5010438-0270-4fa5-b3ce-4e5153d1fd3b",""
+add namegroup "WPN_SM_DemonKingDagger","","Item_WPN_Elves_Dagger_1H_A"
+
+new itemgroup "ARM_SM_DemonKingAmulet"
+
+add levelgroup 0,0,"All"
+add rootgroup "16fd48bc-26e0-4884-bd59-680a48b625f1",""
+add namegroup "ARM_SM_DemonKingAmulet","","Item_LOOT_MagicAmulet_Green"
+
+new itemgroup "ARM_SM_BeruRing"
+
+add levelgroup 0,0,"All"
+add rootgroup "ecd56f0c-85ff-4faa-9f01-56fda3f83e83",""
+add namegroup "ARM_SM_BeruRing","","Item_LOOT_Ring_D_Yellow"
+
+new itemgroup "ARM_SM_DevourerBelt"
+
+add levelgroup 0,0,"All"
+add rootgroup "05691bac-6fb3-4cb7-902e-c5231337db14",""
+add namegroup "ARM_SM_DevourerBelt","","Item_ARM_Leather_Belt_A"
+
+new itemgroup "ARM_SM_MonarchCrown"
+
+add levelgroup 0,0,"All"
+add rootgroup "8b19add8-2cd8-4c20-b7e2-1d750a90c91c",""
+add namegroup "ARM_SM_MonarchCrown","","Item_EQ_Armor_Mage_Helmet_C"
 
 new itemgroup "ARM_SM_MonarchCloak"
 
@@ -34,17 +202,11 @@ add levelgroup 0,0,"All"
 add rootgroup "384e3766-653d-4c4a-8ca5-0b9091a75fbc",""
 add namegroup "ARM_SM_CommanderGloves","","Item_EQ_Armor_Mage_Arms_C"
 
-new itemgroup "WPN_SM_BarukaStaff"
+new itemgroup "ARM_SM_MonarchLegs"
 
 add levelgroup 0,0,"All"
-add rootgroup "30f84930-88f0-48dd-8ab7-1bb6fe0b7437",""
-add namegroup "WPN_SM_BarukaStaff","","Item_WPN_Elves_Staff_2H_A"
-
-new itemgroup "ARM_SM_DemonKingAmulet"
-
-add levelgroup 0,0,"All"
-add rootgroup "16fd48bc-26e0-4884-bd59-680a48b625f1",""
-add namegroup "ARM_SM_DemonKingAmulet","","Item_LOOT_MagicAmulet_Green"
+add rootgroup "b27fe93e-cbd3-42c8-b5d9-f16afe6b974a",""
+add namegroup "ARM_SM_MonarchLegs","","Item_EQ_Armor_Mage_Lowerbody_C"
 
 new itemgroup "ARM_SM_ShadowStep"
 
@@ -58,21 +220,33 @@ add levelgroup 0,0,"All"
 add rootgroup "1a1ce704-9398-4670-83d0-866a604b8401",""
 add namegroup "WPN_SM_KamishStaff","","Item_WPN_Elves_Staff_2H_B"
 
+new itemgroup "WPN_SM_KamishDagger"
+
+add levelgroup 0,0,"All"
+add rootgroup "f9774adb-c1e7-4577-9d96-0113783a1cd9",""
+add namegroup "WPN_SM_KamishDagger","","Item_WPN_Dwarves_Dagger_1H_D"
+
+new itemgroup "WPN_SM_AshbornBlade"
+
+add levelgroup 0,0,"All"
+add rootgroup "81c2251b-097f-43b7-8138-9a70a2716788",""
+add namegroup "WPN_SM_AshbornBlade","","Item_WPN_Dwarves_Sword_1H_D"
+
 new itemgroup "ARM_SM_MonarchRing"
 
 add levelgroup 0,0,"All"
 add rootgroup "0beccb48-8c11-4607-a4e7-6e44a6753b89",""
 add namegroup "ARM_SM_MonarchRing","","Item_LOOT_Ring_C_Copper_Orange"
 
-new itemgroup "ARM_SM_MonarchCrown"
+new itemgroup "ARM_SM_AshbornAmulet"
 
 add levelgroup 0,0,"All"
-add rootgroup "8b19add8-2cd8-4c20-b7e2-1d750a90c91c",""
-add namegroup "ARM_SM_MonarchCrown","","Item_EQ_Armor_Mage_Helmet_C"
+add rootgroup "33f061a5-8fec-4a27-a9a2-86651e6fcfa4",""
+add namegroup "ARM_SM_AshbornAmulet","","Item_LOOT_EerieEye_Amulet_A"
 
-new itemgroup "ARM_SM_MonarchLegs"
+new itemgroup "ARM_SM_RulerBelt"
 
 add levelgroup 0,0,"All"
-add rootgroup "b27fe93e-cbd3-42c8-b5d9-f16afe6b974a",""
-add namegroup "ARM_SM_MonarchLegs","","Item_EQ_Armor_Mage_Lowerbody_C"
+add rootgroup "092b9b0d-9b22-4176-a890-07c6f6b9e3f8",""
+add namegroup "ARM_SM_RulerBelt","","Item_ARM_Metal_Belt_A"
 

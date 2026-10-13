@@ -1,0 +1,84 @@
+-- Gear set bonuses. Count the equipped pieces of every set (SM.Sets from Generated.lua, defined in tools/gengear.js)
+-- and keep the matching statuses: SMSET_<KEY>_<n> on the wearer, SMSET_<KEY>_<n>_S on each of his live shadows.
+-- Lua-only effects are read by Shadows.lua: SM.SetArise (extraction chance) and SM.SetArmy (army limit).
+
+local SLOTS = { "Helmet", "Breast", "Gloves", "Leggings", "Boots", "Belt", "Amulet", "Ring", "Ring2", "Weapon", "Shield" }
+
+local function Worn(char)
+    local have = {}
+    for _, slot in ipairs(SLOTS) do
+        local item = Osi.CharacterGetEquippedItem(char, slot)
+        if item ~= nil and not string.find(item, "NULL_", 1, true) then
+            local it = Ext.GetItem(item)
+            if it ~= nil and it.StatsId ~= nil then have[it.StatsId] = true end
+        end
+    end
+    return have
+end
+
+-- Every bonus the character has reached: { { Set = set, N = n, Bonus = bonus }, ... }.
+local function Reached(char)
+    local have = Worn(char)
+    local out = {}
+    for _, set in ipairs(SM.Sets or {}) do
+        local count = 0
+        for _, p in ipairs(set.Pieces) do
+            if have[p] then count = count + 1 end
+        end
+        for n, b in pairs(set.Bonus) do
+            out[#out + 1] = { Set = set, N = n, Bonus = b, On = count >= n }
+        end
+    end
+    return out
+end
+
+local function Keep(target, status, on, source)
+    local has = Osi.HasActiveStatus(target, status) == 1
+    if on and not has then
+        Osi.ApplyStatus(target, status, -1.0, 1, source)
+    elseif not on and has then
+        Osi.RemoveStatus(target, status)
+    end
+end
+
+function SM.RefreshSets(char)
+    if not SM.Exists(char) then return end
+    local shadows = SM.LiveShadows and SM.LiveShadows(char) or {}
+    for _, r in ipairs(Reached(char)) do
+        local id = "SMSET_" .. r.Set.Key .. "_" .. r.N
+        if r.Bonus.Monarch then Keep(char, id, r.On, char) end
+        if r.Bonus.Shadow then
+            for _, g in ipairs(shadows) do Keep(g, id .. "_S", r.On, char) end
+        end
+    end
+end
+
+local function Sum(char, field)
+    local total = 0
+    for _, r in ipairs(Reached(char)) do
+        if r.On then total = total + (r.Bonus[field] or 0) end
+    end
+    return total
+end
+
+function SM.SetArise(char) return Sum(char, "Arise") end
+function SM.SetArmy(char) return Sum(char, "Army") end
+
+local function Guarded(char)
+    local ok, err = pcall(SM.RefreshSets, SM.Guid(char))
+    if not ok then SM.Log("set bonus error:", err) end
+end
+
+local function OnEquipChange(item, char)
+    if Osi.CharacterIsPlayer(char) == 1 then Guarded(char) end
+end
+
+Ext.RegisterOsirisListener("ItemEquipped", 2, "after", OnEquipChange)
+Ext.RegisterOsirisListener("ItemUnEquipped", 2, "after", OnEquipChange)
+
+Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        local ch = Ext.GetCharacter(g)
+        if ch ~= nil and ch.IsPlayer then Guarded(g) end
+    end
+end)

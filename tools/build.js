@@ -152,8 +152,9 @@ for (let act = 1; act <= 4; act++) {
     tt += `new subtable "1,1"\nobject category "I_${bookStat(b)}",1,0,0,0,0,0,0,0\n`;
   }
   tt += `\nnew treasuretable "ST_SM_Gear_Act${act}"\n`;
+  // Gear rolls as Legendary: "Unique" items are generated only once per playthrough, so traders could never restock them.
   for (const g of GEAR[act]) {
-    tt += `new subtable "1,1"\nobject category "I_${g}",1,0,0,0,0,0,0,0\n`;
+    tt += `new subtable "1,1"\nobject category "I_${g}",1,0,0,0,0,1,0,0\n`;
   }
   tt += '\n';
 }

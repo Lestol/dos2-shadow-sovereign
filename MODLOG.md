@@ -189,3 +189,11 @@
 - 2026-10-13: ЭТАП 0 начат. Собрано, но не проверено в игре: тестовые статусы SM_LOOK_1..6 (Void, VoidWoken, Ghost, DjinnGhost, Necrofire, Chameleon), dev-команды look N / totem / ally / enemy / units. Находка: статус может давать навыки (Skills) и WeaponOverride — так делать типы теней. СЛЕДУЮЩИЙ ШАГ: профиль SMTest в меню игры, туда сейв из backups\after-test-saves, затем look 1..6 и totem/ally/enemy. ВНИМАНИЕ: Osiris Data\ShadowMonarch_dev.txt ещё лежит (мост включён) — удалить, если не тестируем.
 - 2026-10-14: свои теневые эффекты заработали (EffectBank-ресурсы). Проверено скриншотами `tools\fxshots.ps1` все 17:
   фиолетовые Arise/Army/Execute/Absorb/Shout/SoulImpact/Prepare_Hand, тёмные Impact/Shattered; элита — Void_01 вместо мятного призрака.
+
+## Переходы между картами для тестов (2026-10-14)
+`lua Osi.CharacterTeleportPartiesToTrigger('<trigger guid>','')` из моста, затем `DialogRequestStop(host)` для сюжетных диалогов.
+- ФР, вход в тюрьму: `06379d44-0770-4a28-9c0a-0bf9cb057f6a`; ЖБ, старт: `e30fe0c4-9b40-4040-9670-e8edd53a34ce`;
+  БО, «Леди Месть»: `8c00afb8-43af-4de7-953a-a7456f996a4c` (`b35a1fb2-…` ведёт в CoS_Main_Ending — не то);
+  Аркс, гавань: `fb573f96-d837-0033-4143-3bf31d88ae49`. Источник — Origins Goals/Debug_Item.txt.
+- Переходы делают автосейвы в активном профиле → только в SMTest. `tools/visit.sh <guid> <shot>` — телепорт к объекту + скриншот.
+- В Арксе герой не втягивался в бой от спавна врага (сюжетные NPC дрались между собой) — бои тестировать в туториале.

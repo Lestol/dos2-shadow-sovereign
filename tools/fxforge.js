@@ -127,11 +127,13 @@ const COMPOSITES = [
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.44],
     ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.5],
   ]],
-  // «Казнь Повелителя»: a reaping blade, then the victim bursts into shadow.
+  // «Казнь Повелителя»: a reaping blade, a void strike, the victim bursts into shadow (the recoloured corpse
+  // explosion was hardly visible).
   ['SM_FX_Reap', [
     ['RS3_FX_Skills_Soul_LivingEdge_Impact_01', 'void', 0],
-    ['RS3_FX_GP_Combat_CorpseExplosion_Void_01_Medium', 'void', 0.2, ['Sound']],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.3],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0.1, ['Sound']],
+    ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0.15, ['Sound']],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.25],
   ]],
 ];
 

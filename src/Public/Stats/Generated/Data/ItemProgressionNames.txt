@@ -1,23 +1,39 @@
-new namegroup "WPN_SM_KasakaFang"
-add name "Ядовитый клык Касаки","Клык змея-стража Касаки. Яд всё ещё сочится с острия."
-
-new namegroup "WPN_SM_KnightKiller"
-add name "Убийца рыцарей","Кинжал, созданный, чтобы находить щели в любых доспехах."
-
-new namegroup "WPN_SM_BarukaDagger"
-add name "Кинжал Баруки","Оружие предводителя ледяных эльфов. Клинок потрескивает от молний."
-
-new namegroup "WPN_SM_KamishWrath"
-add name "Гнев Камиша","Выкован из зуба дракона Камиша. Одно его присутствие внушает ужас."
+new namegroup "WPN_SM_HunterStaff"
+add name "Посох охотника на тени","Простой посох, в котором уже дремлет тьма. С ним начинал будущий Монарх."
 
 new namegroup "ARM_SM_HunterRing"
-add name "Кольцо Охотника","Простое кольцо охотника E-ранга, в котором уже пробуждается сила."
+add name "Кольцо Охотника","Простое кольцо охотника низшего ранга, в котором уже пробуждается сила."
+
+new namegroup "ARM_SM_ShadowHood"
+add name "Капюшон тени","Тьма под капюшоном смотрит на врагов вместе с вами."
+
+new namegroup "WPN_SM_MonarchScepter"
+add name "Скипетр Монарха","Навершие скипетра всегда холодное. Даёт навык «Метка Монарха»."
 
 new namegroup "ARM_SM_MonarchCloak"
 add name "Плащ Монарха Теней","Тьма льнёт к его складкам, словно признаёт хозяина."
 
+new namegroup "ARM_SM_CommanderGloves"
+add name "Перчатки полководца","Жест этих перчаток понимает любая тень."
+
+new namegroup "WPN_SM_BarukaStaff"
+add name "Посох Баруки","Оружие предводителя ледяных эльфов. Его тень служит теперь вам."
+
 new namegroup "ARM_SM_DemonKingAmulet"
 add name "Ожерелье Короля демонов","Трофей из Замка демонов. Шепчет о силе, что ждёт впереди."
 
+new namegroup "ARM_SM_ShadowStep"
+add name "Поступь теней","Шаги в этих сапогах не оставляют следов — только тени."
+
+new namegroup "WPN_SM_KamishStaff"
+add name "Посох Гнева Камиша","Выкован из кости дракона Камиша. Даёт навык «Теневой взрыв»."
+
 new namegroup "ARM_SM_MonarchRing"
 add name "Перстень Монарха Теней","Знак истинного правителя теней."
+
+new namegroup "ARM_SM_MonarchCrown"
+add name "Корона Монарха Теней","Её не носят — ею правят."
+
+new namegroup "ARM_SM_MonarchLegs"
+add name "Поножи Монарха","Тяжёлая тьма, лёгкая как шёлк."
+

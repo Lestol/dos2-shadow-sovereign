@@ -66,13 +66,8 @@ const BOOK_LIST = [
 const BOOK_VALUE = { 1: 150, 2: 600, 3: 1500, 4: 3000 };
 const BOOKS = BOOK_LIST.map(([skill, name, req, act]) => ({ skill, name, school: 'Summoning', req, act, value: BOOK_VALUE[act] }));
 
-// Class gear per act (stats entries in src/Public/Stats/Generated/Data).
-const GEAR = {
-  1: ['WPN_SM_KasakaFang', 'ARM_SM_HunterRing'],
-  2: ['WPN_SM_KnightKiller', 'ARM_SM_MonarchCloak'],
-  3: ['WPN_SM_BarukaDagger', 'ARM_SM_DemonKingAmulet'],
-  4: ['WPN_SM_KamishWrath', 'ARM_SM_MonarchRing'],
-};
+// Class gear per act comes from tools/gengear.js (writes the stats files too).
+const GEAR = require('./gengear.js');
 
 // ---------- lint: every referenced skill/status/icon must exist (ours or vanilla) ----------
 function lintStats() {

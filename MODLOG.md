@@ -275,3 +275,14 @@
   (Ext.GetTranslatedString + string.format). Пресет класса — свои handle'ы для ClassName/ClassDescription.
 - Подсветка в английских описаниях: colorizeEn (“названия”, physical…, magic…, числа с %/m).
 - Имя героя в старом сейве остаётся на языке, на котором сейв создан (это имя персонажа, не мода).
+
+## Иконки в теневом стиле (2026-10-14) — проверено в игре
+- tools/iconforge.js: ванильные атласы (DXT5) и списки IconUV извлечены в DOS2-ref/icons (Icons.pak/Shared.pak);
+  каждая иконка, которую используют наши статы, визуалы вещей и книги, перекрашивается (градиент по яркости
+  чёрный → фиолетовый → бледно-сиреневый, 15% исходного цвета, затемнение к краям, кайма 2 px) и кладётся в свой атлас
+  1024×1024 (несжатый BGRA DDS) `Assets/Textures/Icons/SM_Icons.dds` + `GUI/SM_Icons.lsx`; ссылки → SMI_<имя>.
+- [!] Без ресурса TextureBank (`Content/UI/[PAK]_SM_Icons/<uuid>.lsf`, ID = UUID из TextureAtlasPath) иконки белые —
+  как EffectBank у эффектов.
+- Превью без игры: `node tools/iconforge.js --preview out.png <иконки>` (слева оригинал, справа стиль).
+- Повторы иконок у навыков Повелителя убраны: Теневая завеса — Skill_Fire_Smokescreen, Раскол брони — Skill_Water_Shatter,
+  Зов торговца — Item_TOOL_Pouch_A. Линт считает существующей любую иконку из ванильных атласов.

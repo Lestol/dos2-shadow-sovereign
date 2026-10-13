@@ -220,6 +220,36 @@ ${nodes}
 `;
   fs.mkdirSync(path.join(stage, 'Public', modFolder, 'GUI'), { recursive: true });
   fs.writeFileSync(path.join(stage, 'Public', modFolder, 'GUI', 'SM_Icons.lsx'), lsx, 'utf8');
+  // The atlas UUID names a TextureBank resource (like vanilla Content/UI/[PAK]_UI); without it the icons are white.
+  const bank = `<?xml version="1.0" encoding="utf-8"?>
+<save>
+	<version major="3" minor="5" revision="0" build="9" lslib_meta="v1,bswap_guids" />
+	<region id="TextureBank">
+		<node id="TextureBank">
+			<children>
+				<node id="Resource">
+					<attribute id="ID" type="22" value="${id}" />
+					<attribute id="Localized" type="19" value="False" />
+					<attribute id="Name" type="23" value="SM_Icons" />
+					<attribute id="SRGB" type="19" value="True" />
+					<attribute id="SourceFile" type="30" value="${ddsRel}" />
+					<attribute id="Streaming" type="19" value="True" />
+					<attribute id="Template" type="22" value="SM_Icons" />
+					<attribute id="Type" type="4" value="0" />
+				</node>
+			</children>
+		</node>
+	</region>
+</save>
+`;
+  const resDir = path.join(stage, 'Public', modFolder, 'Content', 'UI', '[PAK]_SM_Icons');
+  fs.mkdirSync(resDir, { recursive: true });
+  const tmp = path.join(stage, '_iconbank.lsx');
+  fs.writeFileSync(tmp, bank, 'utf8');
+  const { execFileSync } = require('child_process');
+  execFileSync(path.resolve(__dirname, 'lslib', 'Packed', 'Tools', 'Divine.exe'),
+    ['-g', 'dos2de', '-a', 'convert-resource', '-s', tmp, '-d', path.join(resDir, id + '.lsf')], { stdio: 'pipe' });
+  fs.rmSync(tmp);
   return Object.fromEntries(list.map((n) => [n, newName(n)]));
 }
 

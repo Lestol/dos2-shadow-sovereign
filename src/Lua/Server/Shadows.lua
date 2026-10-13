@@ -139,6 +139,32 @@ local function OnArmy(caster)
     end
 end
 
+-- NRD_Summon lifetimes tick down in seconds even out of combat; keep topping them up so shadows stay.
+local REFRESH_TIMER = "SM_ShadowRefresh"
+
+local function RefreshLifetimes()
+    for owner, _ in pairs(SM.Vars().Active) do
+        for _, g in ipairs(LiveShadows(owner)) do
+            local ch = Ext.GetCharacter(g)
+            if ch ~= nil then
+                local ok, err = pcall(function() ch.LifeTime = LIFETIME end)
+                if not ok then SM.Log("LifeTime not writable:", err) return end
+            end
+        end
+    end
+end
+
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer == REFRESH_TIMER then
+        pcall(RefreshLifetimes)
+        Osi.TimerLaunch(REFRESH_TIMER, 60000)
+    end
+end)
+
+Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
+    Osi.TimerLaunch(REFRESH_TIMER, 60000)
+end)
+
 SM.DebugArise = OnArise
 SM.DebugArmy = OnArmy
 

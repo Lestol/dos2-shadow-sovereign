@@ -121,8 +121,11 @@ for (const b of BOOKS) {
   n = setAttr(n, 'Stats', bookStat(b));
   n = setAttr(n, 'Icon', base.icon);
   n = setAttr(n, 'SkillID', b.skill);
-  n = setText(n, 'DisplayName', nameH, title);
   n = setText(n, 'Description', descH, desc);
+  // Vanilla books carry no DisplayName (the item would show its stats id), so add one.
+  if (/<attribute id="DisplayName"/.test(n)) n = setText(n, 'DisplayName', nameH, title);
+  else n = n.replace(/(<attribute id="Description" type="28"[^>]*\/>)/, `$1\n\t\t\t\t\t<attribute id="DisplayName" type="28" handle="${nameH}" value="${xmlEsc(title)}" />`);
+  if (!n.includes(nameH)) throw new Error('DisplayName not set for ' + b.skill);
   if (!n.includes(`"${b.skill}"`)) throw new Error('SkillID not set for ' + b.skill);
   templates += n + '\n';
 }

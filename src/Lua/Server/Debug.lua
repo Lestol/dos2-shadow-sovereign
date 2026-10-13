@@ -82,6 +82,30 @@ function Commands.dump()
     return table.concat(lines, "\n")
 end
 
+-- pos: positions of the host, the last corpse and active shadows.
+function Commands.pos()
+    local host = Host()
+    local function P(g)
+        if not SM.Exists(g) then return "gone" end
+        local x, y, z = Osi.GetPosition(g)
+        return string.format("%.1f %.1f %.1f", x, y, z)
+    end
+    local out = { "host " .. P(host) }
+    if lastCorpse then out[#out + 1] = "corpse " .. P(lastCorpse) end
+    for _, g in ipairs(SM.Vars().Active[host] or {}) do
+        local ch = Ext.GetCharacter(g)
+        out[#out + 1] = "shadow " .. P(g) .. " level " .. tostring(ch and ch.CurrentLevel) .. " offstage " .. tostring(ch and ch.OffStage)
+    end
+    return table.concat(out, " | ")
+end
+
+-- lua <code>: run a Lua snippet (dev only).
+function Commands.lua(args)
+    local fn, err = load(table.concat(args, " "))
+    if not fn then return "compile: " .. tostring(err) end
+    return tostring(fn())
+end
+
 -- inv: list the host's inventory stats ids (to check rewards).
 function Commands.inv()
     local ch = Ext.GetCharacter(Host())

@@ -59,8 +59,8 @@ local function OnRestock(trader)
     local sellsBooks, sellsGear = false, false
     for _, it in ipairs(InventoryStats(trader)) do
         local s = it.Stats
-        if string.find(s, "_SM_", 1, true) then
-            Osi.ItemRemove(it.Guid)  -- our old stock
+        if string.find(s, "_SM_", 1, true) or (merchant and string.find(s, "Gold", 1, true)) then
+            Osi.ItemRemove(it.Guid)  -- our old stock (and a shadow merchant's gold: it is rolled anew, not stacked)
         elseif string.sub(s, 1, 10) == "SKILLBOOK_" then
             sellsBooks = true
         elseif string.sub(s, 1, 4) == "WPN_" or string.sub(s, 1, 4) == "ARM_" then

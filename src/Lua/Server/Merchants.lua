@@ -18,6 +18,10 @@ local function Dress(m, monarch)
     Osi.ApplyStatus(m, "SM_MERCHANT", -1.0, 1)
     Osi.CharacterSetCanTrade(m, 1)
     Osi.CharacterDisableAllCrimes(m)
+    -- Never part of a fight (a hostile nearby pulled him into combat) and never killed.
+    Osi.SetCanJoinCombat(m, 0)
+    Osi.SetCanFight(m, 0)
+    Osi.CharacterSetImmortal(m, 1)
     local lvl = SM.Level(monarch)
     if SM.Level(m) < lvl then Osi.CharacterLevelUpTo(m, lvl) end
 end
@@ -82,6 +86,9 @@ local function CallMerchant(monarch)
     local vars = SM.Vars()
     if Osi.CharacterIsInCombat(monarch) == 1 then
         Osi.CharacterStatusText(monarch, "Не в бою")
+        -- Give back what the cast cost.
+        pcall(Osi.NRD_SkillSetCooldown, monarch, SKILL_CALL, 0.0)
+        Osi.CharacterAddActionPoints(monarch, 1)
         return
     end
     Dismiss(vars.CalledMerchant)

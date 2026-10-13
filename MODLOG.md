@@ -239,3 +239,6 @@
   WPN_SM_K*Staff→DragonStaff, ARM_SM_DemonK*Amulet→DemonAmulet (в старых сейвах эти вещи пропадут).
   Внутренние SM_*/SM.Monarch() и ID ARM_SM_Monarch* оставлены. Скрипт замен — однократный, не в репозитории.
 - Dev: в `lua` теперь `Mods.ShadowSovereign.SM`; файлы моста `ShadowSovereign_{dev,cmd,log}.txt`.
+- [!] 2026-10-14: серийная съёмка через CopyFromScreen захватила экран пользователя (окно игры было не в фокусе — другие
+  приложения попали в кадры; удалены, shots/ в .gitignore). Теперь castshots — только PrintWindow окна игры, shot.ps1
+  копирует экран лишь когда игра на переднем плане. Никогда не снимать экран целиком.

@@ -29,7 +29,7 @@ $crops = @()
 foreach ($e in $Fx) {
   $short = ($e -replace '^RS3_FX_', '') -replace '[^A-Za-z0-9_]', ''
   $r = Run "local h=Osi.CharacterGetHostCharacter() local x,y,z=Osi.GetPosition(h) LOOPH=Osi.PlayLoopEffectAtPosition('$e',x+2.0,y,z+1.0) return 'fxon $e '..tostring(LOOPH)" "fxon $e"
-  Start-Sleep -Milliseconds 700
+  Start-Sleep -Milliseconds $Lead
   for ($k = 1; $k -le $Frames; $k++) {
     $full = Join-Path $dir "$short-$k.png"
     powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "shot.ps1") $full -Scale 1 | Out-Null
@@ -41,7 +41,7 @@ foreach ($e in $Fx) {
     $g.DrawImage($src, (New-Object Drawing.Rectangle 0, 0, $w, $hgt), (New-Object Drawing.Rectangle $x, $y, $w, $hgt), [Drawing.GraphicsUnit]::Pixel)
     $p = Join-Path $dir "${short}_$k.png"; $dst.Save($p); $g.Dispose(); $dst.Dispose(); $src.Dispose()
     $crops += $p
-    Start-Sleep -Milliseconds 400
+    Start-Sleep -Milliseconds $Step
   }
   Run "if LOOPH then Osi.StopLoopEffect(LOOPH) end LOOPH=nil return 'fxoff $e'" "fxoff $e" | Out-Null
   Start-Sleep -Milliseconds 800

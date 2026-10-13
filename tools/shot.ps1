@@ -32,8 +32,11 @@ if ($dark) {
   Add-Type @"
 using System; using System.Runtime.InteropServices;
 public static class Cap2 { [StructLayout(LayoutKind.Sequential)] public struct P { public int X, Y; }
-  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref P p); }
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref P p);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); }
 "@
+  # Only when the game is in front: a screen copy would otherwise capture whatever the user has open.
+  if ([Cap2]::GetForegroundWindow() -ne $h) { Write-Output "game window not in front: frame skipped"; exit 2 }
   $o = New-Object Cap2+P
   [void][Cap2]::ClientToScreen($h, [ref]$o)
   $gfx.CopyFromScreen($o.X, $o.Y, 0, 0, (New-Object System.Drawing.Size $w, $hh))

@@ -107,9 +107,18 @@ module.exports = function forge(stage, modFolder) {
   fs.mkdirSync(tmp, { recursive: true });
   const loops = vanillaLooping();
   const data = [];
-  for (const [name, src, palette, strip] of EFFECTS) {
+  // Particles can attach another effect by name ("Attached Fx"); those are forged too, as SM_FX_Sub_*, in the parent's palette.
+  const queue = EFFECTS.map((e) => [...e]);
+  const forged = new Set(queue.map((e) => e[0]));
+  while (queue.length) {
+    const [name, src, palette, strip] = queue.shift();
     let xml = recolour(stripComponents(toXml(findVanilla(src), src), strip), palette);
     for (const [from, to] of Object.entries(MATERIAL_SWAP)) xml = xml.split(from).join(to);
+    xml = xml.replace(/(value="Attached Fx" \/>(?:(?!<node id="Property">)[\s\S])*?<attribute id="Value" type="22" value=")(RS3_FX_[^"]+)(")/g, (m, a, sub, b) => {
+      const subName = 'SM_FX_Sub_' + sub.replace(/^RS3_FX_(SubEffects_)?/, '');
+      if (!forged.has(subName)) { forged.add(subName); queue.push([subName, sub, palette]); }
+      return a + subName + b;
+    });
     const lsx = path.join(tmp, name + '.lsx');
     fs.writeFileSync(lsx, xml, 'utf8');
     divine('-a', 'convert-resource', '-s', lsx, '-d', path.join(outDir, name + '.lsfx'));
@@ -142,6 +151,6 @@ module.exports = function forge(stage, modFolder) {
   fs.writeFileSync(bankLsx, bank, 'utf8');
   divine('-a', 'convert-resource', '-s', bankLsx, '-d', path.join(stage, 'Public', modFolder, 'Assets', 'Effects', 'effectsData.lsb'));
   fs.rmSync(tmp, { recursive: true, force: true });
-  return EFFECTS.map((e) => e[0]);
+  return [...forged];
 };
 module.exports.EFFECTS = EFFECTS;

@@ -66,6 +66,21 @@ switch ($Phase) {
       Cmd "lua $H local c=Ext.GetCharacter(DT) return 'SHADOW $type $skill dummy hp '..HP0..'->'..tostring(c and c.Stats.CurrentVitality)..' shattered='..Osi.HasActiveStatus(DT,'SM_SHATTERED')..' bleeding='..Osi.HasActiveStatus(DT,'BLEEDING')..' hostHp '..HH0..'->'..Ext.GetCharacter(h).Stats.CurrentVitality..' armorbuff='..Osi.HasActiveStatus(SH,'SM_SHADOW_ARMOR')" 1200
       Cmd "lua $KILL return 'x'" 1000
     }
+  }  'fight' {
+    # Full army vs three enemies; only the Monarch's turns are ended by hand.
+    Cmd "lua $H Osi.CharacterAddAbility(h,'Summoning',6) Osi.CharacterSetHitpointsPercentage(h,45) return 'FIGHT prep'" 1500
+    Cmd "army" 6000
+    Cmd "lua local ok=pcall(function() Ext.RegisterOsirisListener('SkillCast',4,'after',function(c,s) local g=string.sub(c,-36) if Osi.IsTagged(g,'SM_SHADOW')==1 then SHADOWCASTS=(SHADOWCASTS or '')..' '..s end end) end) return 'FIGHT listener '..tostring(ok)" 1500
+    Cmd "lua $H local x,y,z=Osi.GetPosition(h) EN={} for i=1,3 do local vx,vy,vz=Osi.FindValidPosition(x+4,y,z+(i-2)*2,4.0,h) EN[i]=Osi.CharacterCreateAtPosition(vx or x+4,vy or y,vz or z,'$HUMAN',0) end return 'FIGHT enemies'" 2500
+    Cmd "lua $H for i=1,3 do Osi.CharacterLevelUpTo(EN[i],6) Osi.SetFaction(EN[i],'Evil NPC') end Osi.EnterCombat(EN[1],h) return 'FIGHT start'" 3000
+    $t0 = Get-Date
+    while (((Get-Date) - $t0).TotalSeconds -lt 180) {
+      $last = (Get-Content "$od\ShadowMonarch_log.txt" -Encoding UTF8 | Select-String '\] TURN START' -CaseSensitive | Select -Last 1).Line
+      if ($last -match 'Красный') { powershell -NoProfile -File "$root\tools\drive.ps1" focus "click 800 686" "sleep 300" "click 540 240" "sleep 300" "click 1110 816" "sleep 2500" | Out-Null } else { Start-Sleep -Milliseconds 2500 }
+      [IO.File]::WriteAllText("$od\ShadowMonarch_cmd.txt", "lua local n=0 for i=1,3 do if Osi.CharacterIsDead(EN[i])==0 then n=n+1 end end return 'FIGHTSTATE alive enemies '..n`n"); Start-Sleep -Milliseconds 1500
+      if ((Get-Content "$od\ShadowMonarch_log.txt" -Encoding UTF8 | Select -Last 1) -match 'alive enemies 0') { break }
+    }
+    Cmd "lua local hp={} for i=1,3 do local c=Ext.GetCharacter(EN[i]) hp[#hp+1]=tostring(c and c.Stats.CurrentVitality) end local h=Ext.GetCharacter(Osi.CharacterGetHostCharacter()) return 'FIGHT RESULT enemies '..table.concat(hp,'/')..' host '..h.Stats.CurrentVitality..'/'..h.Stats.MaxVitality..' incombat '..Osi.CharacterIsInCombat(h.MyGuid)..' casts:'..tostring(SHADOWCASTS)" 2500
   }  'bugs' {
     # Dismiss / army
     Cmd "army" 5000
@@ -78,4 +93,4 @@ switch ($Phase) {
     Cmd "lua $H local out={} for _,g in pairs(Ext.GetAllCharacters()) do if Osi.IsTagged(g,'SM_SHADOW')==1 and Osi.CharacterIsDead(g)==0 then out[#out+1]=string.sub(g,1,8)..' faction='..tostring(Osi.GetFaction(g))..' crimeAssault='..tostring(Osi.CharacterIsCrimeEnabled(g,'Assault'))..' enemyToHost='..Osi.CharacterIsEnemy(g,h)..' attitude='..tostring(Osi.CharacterGetAttitudeTowardsPlayer(g,h)) end end return 'BUG shadows: '..table.concat(out,' | ')..' hostFaction='..tostring(Osi.GetFaction(h))" 2500
   }
 }
-Get-Content "$od\ShadowMonarch_log.txt" -Encoding UTF8 | Select-String '\] (SETUP|BUG|SKILL|SHADOW|summoned|Arise |AI |.*error)' | Select -Last 40 | ForEach-Object { $_.Line }
+Get-Content "$od\ShadowMonarch_log.txt" -Encoding UTF8 | Select-String '\] (SETUP|BUG|SKILL|SHADOW|FIGHT|summoned|Arise |AI |TURN|.*error)' -CaseSensitive | Select -Last 60 | ForEach-Object { $_.Line }

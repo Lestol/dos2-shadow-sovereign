@@ -114,7 +114,6 @@ local function Bind(summon, owner)
     Osi.SetFaction(summon, Osi.GetFaction(owner))
     Osi.CharacterSetRelationIndivFactionToIndivFaction(summon, owner, 100)
     Osi.CharacterSetRelationIndivFactionToIndivFaction(owner, summon, 100)
-    Osi.CharacterFollowCharacter(summon, owner)
 end
 SM.Bind = Bind
 
@@ -326,10 +325,20 @@ local REFRESH_TIMER = "SM_ShadowRefresh"
 local FOLLOW_TIMER = "SM_ShadowFollow"
 
 -- Out of combat, shadows that fell behind (ladders, teleports, other floors) jump back to their Monarch.
+-- (No CharacterFollowCharacter: a "follow" order can keep an NPC's combat turn from ever ending.)
 local function FollowWatch()
     for owner, _ in pairs(SM.Vars().Active) do
         if SM.IsAlive(owner) and Osi.CharacterIsInCombat(owner) == 0 then
             GatherStragglers(owner)
+            for _, g in ipairs(LiveShadows(owner)) do
+                if Osi.CharacterIsInCombat(g) == 0 then
+                    local x, _, z = Osi.GetPosition(owner)
+                    local sx, _, sz = Osi.GetPosition(g)
+                    if sx and (sx - x) ^ 2 + (sz - z) ^ 2 > 4 * 4 then
+                        Osi.CharacterMoveTo(g, owner, 1, "", 0)
+                    end
+                end
+            end
         end
     end
 end
@@ -353,7 +362,7 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     elseif timer == FOLLOW_TIMER then
         local ok, err = pcall(FollowWatch)
         if not ok then SM.Log("follow error:", err) end
-        Osi.TimerLaunch(FOLLOW_TIMER, 4000)
+        Osi.TimerLaunch(FOLLOW_TIMER, 2000)
     elseif timer == RESTORE_TIMER then
         local ok, err = pcall(RestoreArmies)
         if not ok then SM.Log("restore error:", err) end

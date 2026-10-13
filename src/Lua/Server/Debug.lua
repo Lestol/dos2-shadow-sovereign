@@ -123,6 +123,79 @@ function Commands.trader()
     return "trader stock: " .. table.concat(out, ", ")
 end
 
+-- ===== Stage 0 experiments =====
+-- look N: put test look status SM_LOOK_N on every live shadow and test unit (removes the others).
+local testUnits = {}   -- { guid, kind }
+function Commands.look(args)
+    local targets = {}
+    for _, g in ipairs(SM.Vars().Active[Host()] or {}) do targets[#targets + 1] = g end
+    for _, u in ipairs(testUnits) do targets[#targets + 1] = u.guid end
+    for _, g in ipairs(targets) do
+        if SM.IsAlive(g) then
+            for i = 1, 6 do Osi.RemoveStatus(g, "SM_LOOK_" .. i) end
+            if args[1] ~= "0" then Osi.ApplyStatus(g, "SM_LOOK_" .. args[1], -1.0, 1, Host()) end
+        end
+    end
+    return "look " .. tostring(args[1]) .. " on " .. #targets
+end
+
+local function FirstTemplate()
+    local roster = SM.Vars().Shadows[Host()] or {}
+    return roster[1] and roster[1].Template or SKELETON
+end
+
+-- totem: a summon flagged as totem (AI-controlled summon?).
+function Commands.totem()
+    local host = Host()
+    local x, y, z = Osi.GetPosition(host)
+    local s = Osi.NRD_Summon(host, FirstTemplate(), x, y, z, 9999.0, SM.Level(host), 1, 1)
+    if s == nil then return "totem summon failed" end
+    s = SM.Guid(s)
+    Osi.TeleportToPosition(s, x + 2, y, z + 2, "", 0, 0)
+    testUnits[#testUnits + 1] = { guid = s, kind = "totem" }
+    return "totem " .. s
+end
+
+-- ally: a plain NPC in the host's faction that follows the host (AI-controlled ally?).
+function Commands.ally()
+    local host = Host()
+    local x, y, z = Osi.GetPosition(host)
+    local c = SM.Guid(Osi.CharacterCreateAtPosition(x - 2, y, z + 2, FirstTemplate(), 0))
+    local faction = Osi.GetFaction(host)
+    Osi.SetFaction(c, faction)
+    Osi.CharacterLevelUpTo(c, SM.Level(host))
+    Osi.CharacterFollowCharacter(c, host)
+    testUnits[#testUnits + 1] = { guid = c, kind = "ally" }
+    return "ally " .. c .. " faction " .. tostring(faction)
+end
+
+-- enemy [template]: a hostile wolf 8 m away to start a fight.
+function Commands.enemy(args)
+    local host = Host()
+    local x, y, z = Osi.GetPosition(host)
+    local fx, fy, fz = Osi.FindValidPosition(x + 7, y, z, 6.0, host)
+    local c = SM.Guid(Osi.CharacterCreateAtPosition(fx or x + 7, fy or y, fz or z, args[1] or "1e024c1e-45be-4492-bcaf-39a47f20e682", 0))
+    Osi.SetFaction(c, "Evil NPC")
+    testUnits[#testUnits + 1] = { guid = c, kind = "enemy" }
+    return "enemy " .. c
+end
+
+-- units: state of the test units.
+function Commands.units()
+    local out = {}
+    for _, u in ipairs(testUnits) do
+        local ch = Ext.GetCharacter(u.guid)
+        if ch then
+            local x, y, z = Osi.GetPosition(u.guid)
+            out[#out + 1] = string.format("%s %s alive=%s summon=%s totem=%s owner=%s player=%s follower=%s faction=%s hp=%s pos=%.1f,%.1f",
+                u.kind, string.sub(u.guid, 1, 8), tostring(SM.IsAlive(u.guid)), tostring(ch.Summon), tostring(ch.Totem),
+                tostring(ch.HasOwner), tostring(ch.IsPlayer), tostring(ch.PartyFollower), tostring(Osi.GetFaction(u.guid)),
+                tostring(ch.Stats.CurrentVitality), x, z)
+        end
+    end
+    return table.concat(out, "\n")
+end
+
 -- lua <code>: run a Lua snippet (dev only).
 function Commands.lua(args)
     local fn, err = load(table.concat(args, " "))

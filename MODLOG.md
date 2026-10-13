@@ -121,3 +121,5 @@
     Свой лог мода: `Documents\...\Osiris Data\ShadowMonarch_log.txt` (Ext.SaveFile).
   - НЕ ПРОВЕРЕНО в игре: отображение имён (ключи lsb), NRD_Summon lifetime/лимит призывов, MySummon у теней,
     CharacterGiveReward на торговца, GetInventoryItems, уникальные предметы через ItemProgression*.
+
+- 2026-10-13: ЭТАП 0 начат. Собрано, но не проверено в игре: тестовые статусы SM_LOOK_1..6 (Void, VoidWoken, Ghost, DjinnGhost, Necrofire, Chameleon), dev-команды look N / totem / ally / enemy / units. Находка: статус может давать навыки (Skills) и WeaponOverride — так делать типы теней. СЛЕДУЮЩИЙ ШАГ: профиль SMTest в меню игры, туда сейв из backups\after-test-saves, затем look 1..6 и totem/ally/enemy. ВНИМАНИЕ: Osiris Data\ShadowMonarch_dev.txt ещё лежит (мост включён) — удалить, если не тестируем.

@@ -1,0 +1,279 @@
+// Builds the Shadow Monarch mod: src/ -> build/stage -> ShadowMonarch.pak in the game's Mods folder.
+//   node tools/build.js            build + install
+//   node tools/build.js --no-install
+// Needs: LSLib (tools/lslib), vanilla root templates converted to XML in C:/Users/Daniil/DOS2-ref/RT.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { execFileSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const SRC = path.join(ROOT, 'src');
+const STAGE = path.join(ROOT, 'build', 'stage');
+const OUT_PAK = path.join(ROOT, 'build', 'ShadowMonarch.pak');
+const DIVINE = path.join(ROOT, 'tools', 'lslib', 'Packed', 'Tools', 'Divine.exe');
+const VANILLA_RT = 'C:/Users/Daniil/DOS2-ref/RT/shared_merged.lsx';
+const GAME_MODS = path.join(process.env.USERPROFILE, 'Documents', 'Larian Studios', 'Divinity Original Sin 2 Definitive Edition', 'Mods');
+
+const MOD = {
+  name: 'ShadowMonarch',
+  title: 'Монарх Теней (Shadow Monarch)',
+  uuid: '320052ae-10fa-432a-8ac5-c8fd97c20fe8',
+  author: 'Daniil',
+  version: 268435456 + 1, // 1.0.0.1 in Larian's packed format
+  description: 'Класс «Монарх Теней» по мотивам Solo Leveling: извлечение теней из павших врагов, теневое войско, навыки и предметы класса у торговцев каждого акта. Требует Script Extender.',
+};
+MOD.folder = `${MOD.name}_${MOD.uuid}`;
+
+// Vanilla skillbook templates whose look we reuse.
+const BOOK_BASE = {
+  Summoning: { template: '0984bcde-b2cf-43d6-a599-68665c1dfd8a', icon: 'Item_BOOK_Spellbook_Summoning_A', combo: 'SkillbookSummoning' },
+  Rogue: { template: '2361e63f-dc80-4c63-892a-e8e658c4d832', icon: 'Item_BOOK_Spellbook_Rogue_A', combo: 'SkillbookRogue' },
+};
+
+// Class skillbooks; `act` = first act whose traders sell it.
+const BOOKS = [
+  { skill: 'Target_SM_Arise', name: 'Извлечение тени', school: 'Summoning', req: 'Summoning 1', act: 1, value: 150 },
+  { skill: 'Shout_SM_ShadowArmy', name: 'Теневое войско', school: 'Summoning', req: 'Summoning 1', act: 1, value: 150 },
+  { skill: 'Rush_SM_ShadowRush', name: 'Теневой рывок', school: 'Rogue', req: 'RogueLore 1', act: 1, value: 120 },
+  { skill: 'Target_SM_Mutilation', name: 'Расчленение', school: 'Rogue', req: 'RogueLore 1', act: 1, value: 150 },
+  { skill: 'Shout_SM_Stealth', name: 'Скрытность', school: 'Rogue', req: 'RogueLore 1', act: 1, value: 150 },
+  { skill: 'Target_SM_ShadowExchange', name: 'Теневой обмен', school: 'Summoning', req: 'Summoning 2', act: 2, value: 600 },
+  { skill: 'Target_SM_RulersAuthority', name: 'Власть Правителя', school: 'Summoning', req: 'Summoning 2', act: 2, value: 600 },
+  { skill: 'Shout_SM_KillingIntent', name: 'Жажда убийства', school: 'Rogue', req: 'RogueLore 2', act: 2, value: 600 },
+  { skill: 'Shout_SM_MonarchDomain', name: 'Владения Монарха', school: 'Summoning', req: 'Summoning 3', act: 3, value: 2000 },
+];
+
+// Class gear per act (stats entries in src/Public/Stats/Generated/Data).
+const GEAR = {
+  1: ['WPN_SM_KasakaFang', 'ARM_SM_HunterRing'],
+  2: ['WPN_SM_KnightKiller', 'ARM_SM_MonarchCloak'],
+  3: ['WPN_SM_BarukaDagger', 'ARM_SM_DemonKingAmulet'],
+  4: ['WPN_SM_KamishWrath', 'ARM_SM_MonarchRing'],
+};
+
+// ---------- helpers ----------
+const md5 = (s) => crypto.createHash('md5').update(s).digest('hex');
+const uuidFrom = (s) => { const h = md5('SM:' + s); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`; };
+const handleFrom = (s) => 'h' + uuidFrom('handle:' + s).replace(/-/g, 'g');
+const xmlEsc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const write = (rel, text) => { const p = path.join(STAGE, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text, 'utf8'); return p; };
+const divine = (...args) => execFileSync(DIVINE, ['-g', 'dos2de', ...args], { stdio: 'pipe' }).toString();
+const bookStat = (b) => 'SKILLBOOK_SM_' + b.skill.replace(/^[A-Za-z]+_SM_/, '');
+const PUB = `Public/${MOD.folder}`;
+const MODS = `Mods/${MOD.folder}`;
+
+const strings = []; // { handle, text } for the localization XML
+
+// ---------- start ----------
+fs.rmSync(path.join(ROOT, 'build'), { recursive: true, force: true });
+fs.mkdirSync(STAGE, { recursive: true });
+
+// 1. Copy hand-written stats.
+const statsSrc = path.join(SRC, 'Public', 'Stats', 'Generated');
+(function copy(dir, rel) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) copy(p, path.join(rel, e.name));
+    else write(path.join(PUB, 'Stats', 'Generated', rel, e.name), fs.readFileSync(p, 'utf8'));
+  }
+})(statsSrc, '');
+
+// 2. Skillbook stats entries.
+let objectTxt = '';
+for (const b of BOOKS) {
+  const base = BOOK_BASE[b.school];
+  objectTxt += `new entry "${bookStat(b)}"\ntype "Object"\nusing "_Skillbooks"\n` +
+    `data "RootTemplate" "${uuidFrom('book:' + b.skill)}"\ndata "Act part" "${b.act === 1 ? 1 : b.act * 5}"\n` +
+    `data "Value" "${b.value}"\ndata "ComboCategory" "${base.combo}"\ndata "Requirements" "${b.req}"\n` +
+    `data "ObjectCategory" "SM_Skillbook"\ndata "MinAmount" "1"\ndata "MaxAmount" "1"\ndata "Priority" "1"\ndata "MinLevel" "1"\n\n`;
+}
+write(path.join(PUB, 'Stats', 'Generated', 'Data', 'Object.txt'), objectTxt);
+
+// 3. Skillbook root templates, cloned from the vanilla books.
+const vanillaRT = fs.readFileSync(VANILLA_RT, 'utf8');
+function vanillaNode(mapKey) {
+  const parts = vanillaRT.split('<node id="GameObjects">');
+  const p = parts.find((x) => x.includes(`value="${mapKey}"`));
+  if (!p) throw new Error('vanilla template not found: ' + mapKey);
+  // The node ends where the next sibling would begin; trim the closing tags of the parent.
+  const body = p.slice(0, p.lastIndexOf('</node>') + '</node>'.length);
+  return '<node id="GameObjects">' + body;
+}
+const setAttr = (node, id, value) => node.replace(new RegExp(`(<attribute id="${id}" type="\\d+"(?: handle="[^"]*")?) value="[^"]*"`), `$1 value="${xmlEsc(value)}"`);
+const setText = (node, id, handle, value) => node.replace(new RegExp(`<attribute id="${id}" type="28" handle="[^"]*" value="[^"]*"`), `<attribute id="${id}" type="28" handle="${handle}" value="${xmlEsc(value)}"`);
+
+let templates = '';
+for (const b of BOOKS) {
+  const base = BOOK_BASE[b.school];
+  let n = vanillaNode(base.template);
+  // Cut everything after this GameObjects node.
+  const depthCut = (() => { let d = 0, i = 0; const re = /<node\b[^>]*?(\/?)>|<\/node>/g; let m; while ((m = re.exec(n))) { if (m[0] === '</node>') d--; else if (!m[1]) d++; if (d === 0) { i = re.lastIndex; break; } } return i; })();
+  n = n.slice(0, depthCut);
+  const nameH = handleFrom('bookname:' + b.skill), descH = handleFrom('bookdesc:' + b.skill);
+  const title = `Книга навыков: ${b.name}`;
+  const desc = 'Книга из арсенала Монарха Теней. Прочтите, чтобы выучить навык.';
+  strings.push({ handle: nameH, text: title }, { handle: descH, text: desc });
+  n = setAttr(n, 'MapKey', uuidFrom('book:' + b.skill));
+  n = setAttr(n, 'Name', bookStat(b).replace('SKILLBOOK_', 'BOOK_Skill_'));
+  n = setAttr(n, 'Stats', bookStat(b));
+  n = setAttr(n, 'Icon', base.icon);
+  n = setAttr(n, 'SkillID', b.skill);
+  n = setText(n, 'DisplayName', nameH, title);
+  n = setText(n, 'Description', descH, desc);
+  if (!n.includes(`"${b.skill}"`)) throw new Error('SkillID not set for ' + b.skill);
+  templates += n + '\n';
+}
+const rtLsx = `<?xml version="1.0" encoding="utf-8"?>
+<save>
+	<version major="3" minor="6" revision="1" build="0" lslib_meta="v1,bswap_guids" />
+	<region id="Templates">
+		<node id="Templates">
+			<children>
+${templates}			</children>
+		</node>
+	</region>
+</save>
+`;
+const rtTmp = write('_tmp/_merged.lsx', rtLsx);
+fs.mkdirSync(path.join(STAGE, PUB, 'RootTemplates'), { recursive: true });
+divine('-a', 'convert-resource', '-s', rtTmp, '-d', path.join(STAGE, PUB, 'RootTemplates', '_merged.lsf'));
+
+// 4. Treasure tables used by Traders.lua (cumulative books, per-act gear).
+let tt = 'treasure itemtypes "Common","Uncommon","Rare","Epic","Legendary","Divine","Unique"\n\n';
+for (let act = 1; act <= 4; act++) {
+  tt += `new treasuretable "ST_SM_Books_Act${act}"\n`;
+  for (const b of BOOKS.filter((x) => x.act <= act)) {
+    tt += `new subtable "1,1"\nobject category "I_${bookStat(b)}",1,0,0,0,0,0,0,0\n`;
+  }
+  tt += `\nnew treasuretable "ST_SM_Gear_Act${act}"\n`;
+  for (const g of GEAR[act]) {
+    tt += `new subtable "1,1"\nobject category "I_${g}",1,0,0,0,0,0,0,0\n`;
+  }
+  tt += '\n';
+}
+write(path.join(PUB, 'Stats', 'Generated', 'TreasureTable.txt'), tt);
+
+// 5. Stats localization: every DisplayName/Description/StatsDescription key gets a handle; the *Ref text is its content.
+const keyGroups = {};
+const dataDir = path.join(STAGE, PUB, 'Stats', 'Generated', 'Data');
+for (const f of fs.readdirSync(dataDir)) {
+  const group = f.replace(/^Skill_/, '').replace(/\.txt$/, '');
+  for (const block of fs.readFileSync(path.join(dataDir, f), 'utf8').split(/\r?\n(?=new entry )/)) {
+    for (const field of ['DisplayName', 'Description', 'StatsDescription']) {
+      const key = block.match(new RegExp(`data "${field}" "([^"]+)"`));
+      const ref = block.match(new RegExp(`data "${field}Ref" "((?:[^"\\n]|"(?!\\s*$))*)"\\s*$`, 'm'));
+      if (key && ref) {
+        const handle = handleFrom('stat:' + key[1]);
+        (keyGroups[`${group}_${field}`] ||= []).push({ key: key[1], handle, text: ref[1] });
+        strings.push({ handle, text: ref[1] });
+      }
+    }
+  }
+}
+for (const [group, keys] of Object.entries(keyGroups)) {
+  const nodes = keys.map((k) => `				<node id="TranslatedStringKey">
+					<attribute id="Content" type="28" handle="${k.handle}" value="${xmlEsc(k.text)}" />
+					<attribute id="ExtraData" type="23" value="" />
+					<attribute id="Speaker" type="22" value="" />
+					<attribute id="Stub" type="19" value="True" />
+					<attribute id="UUID" type="22" value="${k.key}" />
+				</node>`).join('\n');
+  const lsx = `<?xml version="1.0" encoding="utf-8"?>
+<save>
+	<version major="3" minor="6" revision="1" build="0" lslib_meta="v1,bswap_guids" />
+	<region id="TranslatedStringKeys">
+		<node id="root">
+			<children>
+${nodes}
+			</children>
+		</node>
+	</region>
+</save>
+`;
+  const tmp = write(`_tmp/${group}.lsx`, lsx);
+  fs.mkdirSync(path.join(STAGE, PUB, 'Localization', 'Stats'), { recursive: true });
+  divine('-a', 'convert-resource', '-s', tmp, '-d', path.join(STAGE, PUB, 'Localization', 'Stats', `${group}.lsb`));
+}
+
+// 6. Translation XML (same Russian text for both languages so it shows up in either).
+const xml = '<?xml version="1.0" encoding="utf-8"?>\n<contentList>\n' +
+  strings.map((s) => `\t<content contentuid="${s.handle}">${xmlEsc(s.text)}</content>`).join('\n') + '\n</contentList>\n';
+for (const lang of ['Russian', 'English']) write(`${MODS}/Localization/${lang}/${MOD.name}.xml`, xml);
+
+// 7. Class preset, Script Extender config, Lua.
+write(`${MODS}/CharacterCreation/ClassPresets/ShadowMonarch.lsx`, fs.readFileSync(path.join(SRC, 'ClassPresets', 'ShadowMonarch.lsx'), 'utf8'));
+write(`${MODS}/OsiToolsConfig.json`, JSON.stringify({ RequiredExtensionVersion: 55, ModTable: MOD.name, FeatureFlags: ['OsirisExtensions', 'Lua'] }, null, 2));
+(function copyLua(dir, rel) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) copyLua(p, path.join(rel, e.name));
+    else write(path.join(MODS, 'Story', 'RawFiles', 'Lua', rel, e.name), fs.readFileSync(p, 'utf8'));
+  }
+})(path.join(SRC, 'Lua'), '');
+
+// 8. meta.lsx
+write(`${MODS}/meta.lsx`, `<?xml version="1.0" encoding="UTF-8" ?>
+<save>
+    <header version="2" />
+    <version major="3" minor="6" revision="6" build="0" />
+    <region id="Config">
+        <node id="root">
+            <children>
+                <node id="Dependencies">
+                    <children>
+                        <node id="ModuleShortDesc">
+                            <attribute id="Folder" value="DivinityOrigins_1301db3d-1f54-4e98-9be5-5094030916e4" type="30" />
+                            <attribute id="MD5" value="" type="23" />
+                            <attribute id="Name" value="Divinity: Original Sin 2" type="22" />
+                            <attribute id="UUID" value="1301db3d-1f54-4e98-9be5-5094030916e4" type="22" />
+                            <attribute id="Version" value="373234071" type="4" />
+                        </node>
+                    </children>
+                </node>
+                <node id="ModuleInfo">
+                    <attribute id="Author" value="${xmlEsc(MOD.author)}" type="30" />
+                    <attribute id="CharacterCreationLevelName" value="" type="22" />
+                    <attribute id="Description" value="${xmlEsc(MOD.description)}" type="30" />
+                    <attribute id="Folder" value="${MOD.folder}" type="30" />
+                    <attribute id="GMTemplate" value="" type="22" />
+                    <attribute id="LobbyLevelName" value="" type="22" />
+                    <attribute id="MD5" value="" type="23" />
+                    <attribute id="MenuLevelName" value="" type="22" />
+                    <attribute id="Name" value="${xmlEsc(MOD.title)}" type="22" />
+                    <attribute id="NumPlayers" value="4" type="1" />
+                    <attribute id="PhotoBooth" value="" type="22" />
+                    <attribute id="StartupLevelName" value="" type="22" />
+                    <attribute id="Tags" value="" type="30" />
+                    <attribute id="Type" value="Add-on" type="22" />
+                    <attribute id="UUID" value="${MOD.uuid}" type="22" />
+                    <attribute id="Version" value="${MOD.version}" type="4" />
+                    <children>
+                        <node id="PublishVersion">
+                            <attribute id="Version" value="${MOD.version}" type="4" />
+                        </node>
+                        <node id="TargetModes">
+                            <children>
+                                <node id="Target">
+                                    <attribute id="Object" value="Story" type="22" />
+                                </node>
+                            </children>
+                        </node>
+                    </children>
+                </node>
+            </children>
+        </node>
+    </region>
+</save>
+`);
+
+// 9. Pack.
+fs.rmSync(path.join(STAGE, '_tmp'), { recursive: true, force: true });
+divine('-a', 'create-package', '-s', STAGE, '-d', OUT_PAK);
+console.log('built', OUT_PAK, (fs.statSync(OUT_PAK).size / 1024).toFixed(1) + ' KB');
+
+if (!process.argv.includes('--no-install')) {
+  const dest = path.join(GAME_MODS, `${MOD.name}.pak`);
+  fs.copyFileSync(OUT_PAK, dest);
+  console.log('installed', dest);
+}

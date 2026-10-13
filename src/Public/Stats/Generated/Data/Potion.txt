@@ -1,0 +1,11 @@
+new entry "Stats_SM_MonarchDomain"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+data "DamageBoost" "20"
+
+new entry "Stats_SM_Shadow"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+data "ShadowResistance" "50"

@@ -1,0 +1,6 @@
+-- Shadow Monarch: server bootstrap (Script Extender)
+PersistentVars = {}
+
+Ext.Require("Server/Common.lua")
+Ext.Require("Server/Shadows.lua")
+Ext.Require("Server/Traders.lua")

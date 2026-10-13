@@ -41,5 +41,21 @@
   `TradeGenerationEnded(trader)`, `CharacterGiveReward(player, treasure, identified)`.
 - `NRD_Summon(owner, template, x, y, z, lifetime, level, isTotem, mapToAiGrid) -> summon` — семантика lifetime не задокументирована, проверить в игре.
 
+## Грабли
+1. `meta.lsx` → `PublishVersion` < 3.6 ⇒ игра красит мод красным: «Несовместимая модификация… Classic Edition». Ставить 909321303 (3.6.51.9303).
+2. Скриншоты: PrintWindow на DX11 окне даёт чёрный кадр; `tools\shot.ps1` откатывается на CopyFromScreen (окно должно быть видно).
+3. Клик по чекбоксу мода не срабатывает, если мод «несовместим» — сначала смотреть подсказку.
+
+## Управление игрой (1600x900, окно)
+- Главное меню: «Модификации» (1190,576).
+- Окно модов: чекбокс строки 12 ≈ (970,532) после прокрутки вниз; «Отмена» (800,758), «Подтвердить» (800,682).
+
 ## Журнал
 - 2026-10-13: разведка, установка инструментов, бэкап. Следующий шаг — вертикальный срез: класс + «Извлечение тени» + «Теневое войско» + 1 книга у торговца.
+- 2026-10-13: собран первый вариант целиком (9 навыков, 2 статуса, 9 книг, 8 предметов, 8 таблиц торговцев, Lua).
+  `node tools/build.js` → `build/ShadowMonarch.pak` → копия в Documents\...\Mods. 38 КБ.
+  - StatParser из LSLib 1.20 падает на DOS2-перечислениях (FormatException в LoadEnumerations) — валидировать в игре.
+  - SE-логи: `DefEd\bin\ScriptExtenderSettings.json` (+ OsirisExtenderSettings.json на случай старого имени), LogDirectory = `logs\`.
+    Свой лог мода: `Documents\...\Osiris Data\ShadowMonarch_log.txt` (Ext.SaveFile).
+  - НЕ ПРОВЕРЕНО в игре: отображение имён (ключи lsb), NRD_Summon lifetime/лимит призывов, MySummon у теней,
+    CharacterGiveReward на торговца, GetInventoryItems, уникальные предметы через ItemProgression*.

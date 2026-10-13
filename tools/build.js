@@ -24,6 +24,8 @@ const MOD = {
   description: 'Класс «Монарх Теней» по мотивам Solo Leveling: извлечение теней из павших врагов, теневое войско, навыки и предметы класса у торговцев каждого акта. Требует Script Extender.',
 };
 MOD.folder = `${MOD.name}_${MOD.uuid}`;
+// PublishVersion is the editor build the mod was published with; anything below 3.6 is rejected as a Classic mod.
+const PUBLISH_VERSION = 909321303; // 3.6.51.9303, same as current Odinblade DE mods
 
 // Vanilla skillbook templates whose look we reuse.
 const BOOK_BASE = {
@@ -250,7 +252,7 @@ write(`${MODS}/meta.lsx`, `<?xml version="1.0" encoding="UTF-8" ?>
                     <attribute id="Version" value="${MOD.version}" type="4" />
                     <children>
                         <node id="PublishVersion">
-                            <attribute id="Version" value="${MOD.version}" type="4" />
+                            <attribute id="Version" value="${PUBLISH_VERSION}" type="4" />
                         </node>
                         <node id="TargetModes">
                             <children>

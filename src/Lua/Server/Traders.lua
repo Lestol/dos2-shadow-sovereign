@@ -13,6 +13,22 @@ local STORY_REGIONS = {
     ARX_Endgame = true,
 }
 
+local POUCH = "244deb74-a42b-44b3-94b1-a7fe3620b98e"  -- LOOT_Pouch_A, a temporary container
+
+-- Treasure rolled at the Monarch's level, not the trader's: CharacterGiveReward uses the trader's level, and gear
+-- whose MinLevel is above it is silently skipped (vanilla traders and fresh shadow merchants can be low level).
+local function GiveGoods(trader, treasure, level)
+    local x, y, z = Osi.GetPosition(trader)
+    local bag = Osi.CreateItemTemplateAtPosition(POUCH, x, y - 5.0, z)
+    if bag == nil then return end
+    Osi.GenerateTreasure(bag, treasure, level, trader)
+    local ok, items = pcall(function() return Ext.GetItem(bag):GetInventoryItems() end)
+    if ok and items ~= nil then
+        for _, it in ipairs(items) do Osi.ItemToInventory(it, trader, -1, 0, 0) end
+    end
+    Osi.ItemRemove(bag)
+end
+
 local function InventoryStats(trader)
     local ch = Ext.GetCharacter(trader)
     local result = {}
@@ -37,7 +53,8 @@ local function OnRestock(trader)
     local merchant = SM.IsMerchant(trader)
     if not merchant and not STORY_REGIONS[ch.CurrentLevel] then return end
     local monarch = SM.Monarch()
-    local tier = SM.Tier(monarch and SM.Level(monarch) or 1)
+    local level = monarch and SM.Level(monarch) or 1
+    local tier = SM.Tier(level)
 
     local sellsBooks, sellsGear = false, false
     for _, it in ipairs(InventoryStats(trader)) do
@@ -52,11 +69,11 @@ local function OnRestock(trader)
     end
 
     if merchant then
-        Osi.CharacterGiveReward(trader, "ST_SM_Shop_T" .. tier, 1)
+        GiveGoods(trader, "ST_SM_Shop_T" .. tier, level)
         sellsBooks, sellsGear = true, true
     else
-        if sellsBooks then Osi.CharacterGiveReward(trader, "ST_SM_Books_T" .. tier, 1) end
-        if sellsGear then Osi.CharacterGiveReward(trader, "ST_SM_Gear_T" .. tier, 1) end
+        if sellsBooks then GiveGoods(trader, "ST_SM_Books_T" .. tier, level) end
+        if sellsGear then GiveGoods(trader, "ST_SM_Gear_T" .. tier, level) end
     end
     if sellsBooks or sellsGear then
         SM.Log("restock", SM.DisplayName(trader), ch.CurrentLevel, "tier", tier, "books", tostring(sellsBooks), "gear", tostring(sellsGear))
@@ -65,6 +82,7 @@ end
 
 SM.Restock = OnRestock
 SM.InventoryStats = InventoryStats
+SM.GiveGoods = GiveGoods
 
 Ext.RegisterOsirisListener("TradeGenerationEnded", 1, "after", function(trader)
     local ok, err = pcall(OnRestock, SM.Guid(trader))

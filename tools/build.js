@@ -289,9 +289,9 @@ fs.mkdirSync(path.join(STAGE, PUB, 'RootTemplates'), { recursive: true });
 divine('-a', 'convert-resource', '-s', rtTmp, '-d', path.join(STAGE, PUB, 'RootTemplates', '_merged.lsf'));
 
 // 4. Treasure tables used by Traders.lua. Goods open by the Monarch's level, like vanilla skillbooks:
-//    tier N (books' and gear's 'act' column) is sold from level TIER_LEVEL[N]. Books are cumulative; gear is this
+//    tier N (books' 'act' column, gear's tier column) is sold from level TIER_LEVEL[N]. Books are cumulative; gear is this
 //    tier's and the previous one's (so items don't vanish the moment a tier opens).
-const TIER_LEVEL = { 1: 1, 2: 4, 3: 9, 4: 13 };
+const TIER_LEVEL = GEAR.TIER_LEVEL;  // tools/gengear.js
 const bookRow = (b) => `new subtable "1,1"\nobject category "I_${bookStat(b)}",1,0,0,0,0,0,0,0\n`;
 // Gear rolls as Legendary: "Unique" items are generated only once per playthrough, so traders could never restock them.
 const gearRow = (g) => `new subtable "1,1"\nobject category "I_${g}",1,0,0,0,0,1,0,0\n`;

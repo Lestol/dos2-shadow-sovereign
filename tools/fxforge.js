@@ -73,6 +73,7 @@ function stripComponents(xml, types) {
 }
 
 function recolour(xml, palette) {
+  if (palette === 'keep') return xml;  // preview / parts that keep their own colours
   const [pr, pg, pb] = PALETTES[palette];
   const tint = (vals) => {
     const [r, g, b] = vals.slice(0, 3).map(Number);
@@ -100,6 +101,9 @@ function vanillaLooping() {
   return looping;
 }
 
+// Dev preview: FX_PREVIEW=vanillaA,vanillaB node tools/build.js forges them unchanged as SM_FX_P_<n> (see tools/fxpreview.ps1).
+const PREVIEW = (process.env.FX_PREVIEW || '').split(',').filter(Boolean).map((src, i) => ['SM_FX_P_' + i, src, 'keep']);
+
 module.exports = function forge(stage, modFolder) {
   const outDir = path.join(stage, 'Public', modFolder, 'Assets', 'Effects', 'Effects_Banks');
   const tmp = path.join(stage, '_fxtmp');
@@ -108,7 +112,7 @@ module.exports = function forge(stage, modFolder) {
   const loops = vanillaLooping();
   const data = [];
   // Particles can attach another effect by name ("Attached Fx"); those are forged too, as SM_FX_Sub_*, in the parent's palette.
-  const queue = EFFECTS.map((e) => [...e]);
+  const queue = EFFECTS.concat(PREVIEW).map((e) => [...e]);
   const forged = new Set(queue.map((e) => e[0]));
   while (queue.length) {
     const [name, src, palette, strip] = queue.shift();

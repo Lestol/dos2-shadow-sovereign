@@ -263,3 +263,15 @@
   переопределены PrepareEffect/анимации. Проверять все поля *Effect у навыков с using.
 - [!] SM_FX_Fortified (Теневая броня): OverlayMaterial ванильного Fortified — каменная текстура, люди становились бурыми
   статуями → компонент выкинут. Мерцание INVISIBLE — ванильное, не трогали.
+
+## Английский перевод (2026-10-14) — проверено в игре
+- Язык игры — `DefEd/Data/Localization/language.lsx` (пишет Steam); `config.lsx` профиля на язык не влияет.
+  Для теста менять language.lsx (бэкап backups/language_ru.lsx) и возвращать.
+- Источники английского: src/i18n/en.json (навыки, статусы, Lua, класс, диалог, торговец), gengear.js EN_ITEMS/EN_SETS
+  (вещи и статусы бонусов комплектов — тем же путём, что русские), книги «Skillbook: <навык>» — из en[skill_DisplayName].
+- [x] ItemProgressionNames переводятся через ключи: `add name "SMItem_<id>_Name","SMItem_<id>_Desc"` + TranslatedStringKey
+  в Localization/Stats (как DisplayName статов) — в игре видно переведённое название и описание.
+- Lua-тексты: build.js LUA_TEXT → строки локализации, Generated.lua SM.Texts = {handle, ru}; SM.T(key, ...) в Common.lua
+  (Ext.GetTranslatedString + string.format). Пресет класса — свои handle'ы для ClassName/ClassDescription.
+- Подсветка в английских описаниях: colorizeEn (“названия”, physical…, magic…, числа с %/m).
+- Имя героя в старом сейве остаётся на языке, на котором сейв создан (это имя персонажа, не мода).

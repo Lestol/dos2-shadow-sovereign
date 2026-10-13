@@ -106,6 +106,18 @@ function vanillaLooping() {
 // component types to drop], ...]]. Each part's components keep their timing, shifted by the offset; the effect lasts
 // until the last part ends. Palette 'keep' leaves a part's own colours (the shadow cloud is already dark).
 const COMPOSITES = [
+  // Shared by every class skill (they point at the vanilla voodoo prepare/cast effects, swapped to these names):
+  // a dark haze gathers at the feet while aiming (keeps the vanilla intro/loop/outro phases)...
+  ['SM_FX_Prepare_Root', [
+    ['RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Root_01', 'deep', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+  ], { keepPhases: true, loop: true }],
+  // ...and bursts into black smoke with a shadow pulse on the cast.
+  ['SM_FX_Cast_Root', [
+    ['RS3_FX_Skills_Voodoo_Cast_Aoe_Voodoo_Purple_Root_01', 'void', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.05],
+  ]],
   // «Пленение тени»: the corpse sinks into dark smoke, a void splash bursts out of the ground, souls rise.
   ['SM_FX_Rise', [
     ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],

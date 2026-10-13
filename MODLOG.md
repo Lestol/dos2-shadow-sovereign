@@ -206,4 +206,5 @@
   Лечится `Osi.NRD_ItemSetIdentified(item, 1)` (есть в SE; `ItemIdentify`/`ItemSetIdentified` в Osiris нет). Сделано в `GiveGoods`.
 - [!] Шаблоны брони Rogue/Shadowblade в Shared без VisualResources ни для одной расы → персонаж «голый». Leather/Chainmail/
   Mage/Platemail — 16 рас-вариантов. Тест 11 проверяет это для всей брони класса.
-- Наведение курсора (WinDrive `move`) подсказку предмета не показывает — подсказки смотреть через окно торговли/клик.
+- Подсказка предмета: WinDrive `move x y` + пара `rel dx dy` (настоящие движения мыши) — тогда игра показывает подсказку.
+- Вещи из treasure с редкостью Legendary получают случайные модификаторы (DeltaMods): +Геомантия, +Ловкость, «Удушение», вампиризм.

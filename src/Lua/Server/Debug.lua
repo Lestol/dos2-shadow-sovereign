@@ -30,11 +30,17 @@ function Commands.corpse(args)
     if c == nil then return "create failed" end
     c = SM.Guid(c)
     if args[2] then Osi.CharacterLevelUpTo(c, tonumber(args[2])) end
-    Osi.SetFaction(c, "Evil NPC")
-    Osi.CharacterDie(c, 0, "Physical", NULL)
+    -- Placement is applied on a later frame; killing right away leaves the corpse at the map origin.
     lastCorpse = c
+    Osi.TimerLaunch("SM_DevKill", 800)
     return "corpse " .. SM.DisplayName(c) .. " lvl " .. SM.Level(c) .. " " .. c
 end
+
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer == "SM_DevKill" and lastCorpse ~= nil then
+        Osi.CharacterDie(lastCorpse, 0, "Physical", NULL)
+    end
+end)
 
 function Commands.learn()
     local host = Host()
@@ -97,6 +103,24 @@ function Commands.pos()
         out[#out + 1] = "shadow " .. P(g) .. " level " .. tostring(ch and ch.CurrentLevel) .. " offstage " .. tostring(ch and ch.OffStage)
     end
     return table.concat(out, " | ")
+end
+
+-- trader: a stand-in trader with a vanilla skillbook and dagger, restocked twice
+-- (the second pass must replace our goods, not stack them).
+local fakeTrader = nil
+function Commands.trader()
+    local host = Host()
+    if fakeTrader == nil or not SM.Exists(fakeTrader) then
+        local x, y, z = Osi.GetPosition(host)
+        fakeTrader = SM.Guid(Osi.CharacterCreateAtPosition(x - 2, y, z - 2, SKELETON, 0))
+        Osi.ItemTemplateAddTo("0984bcde-b2cf-43d6-a599-68665c1dfd8a", fakeTrader, 1, 0)  -- vanilla Summoning book
+        Osi.ItemTemplateAddTo("3b74c758-6676-4dc2-b21e-7fde1479f4f9", fakeTrader, 1, 0)  -- vanilla dagger
+        return "trader created " .. fakeTrader .. " (run trader again to restock)"
+    end
+    SM.Restock(fakeTrader)
+    local out = {}
+    for _, it in ipairs(SM.InventoryStats(fakeTrader)) do out[#out + 1] = it.Stats end
+    return "trader stock: " .. table.concat(out, ", ")
 end
 
 -- lua <code>: run a Lua snippet (dev only).

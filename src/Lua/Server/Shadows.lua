@@ -9,6 +9,15 @@ local LIFETIME = 9999.0      -- NRD_Summon lifetime; 9999 keeps them until kille
 
 local FX_RISE = "RS3_FX_Skills_Voodoo_Curse_Impact_01"
 
+-- The game keeps one summon per character (MaxSummons 1) and dismisses the old one on a new summon.
+-- SM_MONARCH (permanent) adds MaxSummons +7; the army size itself is limited by ArmyCap below.
+local function EnsureMonarch(char)
+    if Osi.HasActiveStatus(char, "SM_MONARCH") == 0 then
+        Osi.ApplyStatus(char, "SM_MONARCH", -1.0, 1, char)
+    end
+end
+SM.EnsureMonarch = EnsureMonarch
+
 local function ArmyCap(owner)
     local summoning = 0
     local ch = Ext.GetCharacter(owner)
@@ -38,6 +47,10 @@ local function Summon(owner, rec, x, y, z)
         SM.Log("NRD_Summon failed for", rec.Name, rec.Template)
         return nil
     end
+    summon = SM.Guid(summon)
+    -- NRD_Summon ignores the position (summons appear at the map origin), so move it ourselves.
+    local vx, vy, vz = Osi.FindValidPosition(x, y, z, 3.0, summon)
+    Osi.TeleportToPosition(summon, vx or x, vy or y, vz or z, "", 0, 0)
     Osi.SetTag(summon, "SM_SHADOW")
     Osi.ApplyStatus(summon, "SM_SHADOW", -1.0, 1, owner)
     Osi.PlayEffectAtPosition(FX_RISE, x, y, z)
@@ -61,6 +74,7 @@ end
 
 local function OnArise(caster, corpse)
     local vars = SM.Vars()
+    EnsureMonarch(caster)
     if not SM.Exists(corpse) or Osi.CharacterIsDead(corpse) ~= 1 then
         SM.Log("Arise: target is not a corpse", corpse)
         return
@@ -107,6 +121,7 @@ end
 
 local function OnArmy(caster)
     local vars = SM.Vars()
+    EnsureMonarch(caster)
     local roster = vars.Shadows[caster] or {}
     if #roster == 0 then
         Osi.CharacterStatusText(caster, "Войско пусто")
@@ -163,6 +178,17 @@ end)
 
 Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
     Osi.TimerLaunch(REFRESH_TIMER, 60000)
+    -- Players who already know Arise get the Monarch status (old saves, respecs).
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        local ch = Ext.GetCharacter(g)
+        if ch ~= nil and ch.IsPlayer and Osi.CharacterHasSkill(g, SKILL_ARISE) == 1 then
+            EnsureMonarch(g)
+        end
+    end
+end)
+
+Ext.RegisterOsirisListener("CharacterLearnedSkill", 2, "after", function(char, skill)
+    if skill == SKILL_ARISE then EnsureMonarch(SM.Guid(char)) end
 end)
 
 SM.DebugArise = OnArise

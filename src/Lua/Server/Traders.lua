@@ -59,6 +59,9 @@ local function OnRestock(trader)
     end
 end
 
+SM.Restock = OnRestock
+SM.InventoryStats = InventoryStats
+
 Ext.RegisterOsirisListener("TradeGenerationEnded", 1, "after", function(trader)
     local ok, err = pcall(OnRestock, SM.Guid(trader))
     if not ok then SM.Log("Restock error:", err) end

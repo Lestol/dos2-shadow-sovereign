@@ -63,6 +63,9 @@ node tests/run.js                только тесты
 ## Правила
 - Новый навык: запись в `Skill_*.txt` с `DisplayNameRef`/`DescriptionRef` по-русски, иконкой из ванили, анимацией и
   эффектом (тест требует) → книгу добавить в `BOOK_LIST` в build.js → если Lua — константа имени.
+- Мод двуязычный (ru/en): любой новый видимый текст сразу и по-английски — навыки/статусы в src/i18n/en.json,
+  вещи/комплекты в gengear.js (EN_ITEMS/EN_SETS), тексты Lua — LUA_TEXT в build.js + SM.T(key). Сборка пишет
+  «english: N strings untranslated» — должно быть 0.
 - Новый статус или предмет — только через genstatus.js / gengear.js, не правьте сгенерированные файлы руками.
 - Поля stats проверяются по `Modifiers.txt` игры — несуществующее поле тест не пропустит.
 - Lua: русские строки не менять по регистру (байты UTF-8); GUID из Osiris — `SM.Guid()`.

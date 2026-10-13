@@ -1,13 +1,13 @@
 # MODLOG — Shadow Sovereign (DOS2 DE)
 
-Класс «Монарх Теней» по мотивам Solo Leveling: навыки, извлечение теней из убитых врагов и их призыв, предметы класса у торговцев каждого акта.
+Класс «Повелитель Теней» (до 2026-10-14 — «Монарх Теней»): навыки, пленение теней из убитых врагов и их призыв, теневые торговцы, комплекты брони.
 
 ## Окружение (2026-10-13)
 - Игра: Divinity: Original Sin 2 Definitive Edition, Steam appid 435150, buildid 9530355.
   - Установка: `C:\Program Files (x86)\Steam\steamapps\common\Divinity Original Sin 2\DefEd`
   - exe: `DefEd\bin\EoCApp.exe`
   - Папка модов: `%USERPROFILE%\Documents\Larian Studios\Divinity Original Sin 2 Definitive Edition\Mods`
-  - Профили/сохранения: `...\Definitive Edition\PlayerProfiles` (есть профиль «Сан Джин ву»)
+  - Профили/сохранения: `...\Definitive Edition\PlayerProfiles` (есть ещё профили пользователя)
 - Уже стоят моды Odinblade (Odin Core, Shadowstep/Umbra, Spectre, переработки школ). Наш мод не должен им мешать.
 - Script Extender: updater v5 (`dxgi.dll`) положен в `DefEd\bin` — сам качает актуальную версию при запуске.
 - LSLib v1.20.4 (`tools\lslib\Packed\Tools\Divine.exe`), нужен .NET 8 (поставлен 8.0.31).
@@ -82,7 +82,7 @@
   Жажда убийства (FEAR — блокируется маг. бронёй, без неё срабатывает), Расчленение (волк 51→41 + BLEEDING), Теневой рывок (41→35).
 - Находки: позиция нового персонажа применяется на СЛЕДУЮЩЕМ кадре (GetPosition сразу = 0,0,0; убивать с задержкой).
   NRD_Summon может поставить призыв в начало карты → телепортируем сами. MaxSummons у героя = 1 → игра убирает старую тень
-  при новой → статус SM_MONARCH (Potion MaxSummons +7). Яд лечит нежить: «Клык Касаки» по скелету — +HP (это норма DOS2).
+  при новой → статус SM_MONARCH (Potion MaxSummons +7). Яд лечит нежить: ядовитый навык по скелету — +HP (это норма DOS2).
 - `load()` в SE выполняется в глобальном окружении, не в окружении мода (SM там nil) — в dev-командах использовать глобалы.
 - [x] Лимит призывов: со статусом SM_MONARCH 2 тени живут одновременно (Stats.MaxSummons всё равно читается как 1 — это базовое значение).
 - [x] «Теневое войско»: после гибели теней призвало 3 (2 + Призыв 1) из ростера, все рядом с героем. Подкачка LifeTime работает.
@@ -200,8 +200,8 @@
 
 ## Сеты снаряжения (2026-10-14) — проверено в игре
 - [x] 4 сета × 5 частей, бонусы 2/3/5 (SetBonuses.lua): статусы на Монархе и тенях включаются/выключаются при
-  надевании/снятии (ItemEquipped/ItemUnEquipped), смена сета снимает старые; SetArise +20 (Охотник 5), SetArmy +1 (Игрис 5, Монарх 3).
-- [x] `"Requirements" "Constitution 0"` снимает требование: шлем Игриса (база _HeavyHelmet, Сила 12) надет при Силе 10 на 13 ур.
+  надевании/снятии (ItemEquipped/ItemUnEquipped), смена сета снимает старые; SetArise +20 (Странник 5), SetArmy +1 (Алый рыцарь 5, Повелитель 3).
+- [x] `"Requirements" "Constitution 0"` снимает требование: шлем «Алого рыцаря» (база _HeavyHelmet, Сила 12) надет при Силе 10 на 13 ур.
 - [!] `GenerateTreasure` создаёт вещи НЕОПОЗНАННЫМИ: в меню только «Опознать», `CharacterEquipItem` молча не надевает.
   Лечится `Osi.NRD_ItemSetIdentified(item, 1)` (есть в SE; `ItemIdentify`/`ItemSetIdentified` в Osiris нет). Сделано в `GiveGoods`.
 - [!] Шаблоны брони Rogue/Shadowblade в Shared без VisualResources ни для одной расы → персонаж «голый». Leather/Chainmail/
@@ -235,7 +235,7 @@
 - Решение пользователя: без отсылок к первоисточнику. Мод «Повелитель Теней (Shadow Sovereign)», папка/pak/ModTable
   `ShadowSovereign` (UUID прежний 320052ae-…). build.js удаляет старый `Mods\ShadowMonarch.pak` при установке.
 - В `PlayerProfiles\{Mistres,SMTest}\modsettings.lsx` Folder/Name обновлены вручную (бэкап — backups\modsettings-20261014).
-- Переименованы ID новых вещей и ключи сетов (DUSK/CRIMSON/SWARM/SOVEREIGN) и три старых ID: WPN_SM_BarukaStaff→FrostStaff,
-  WPN_SM_KamishStaff→DragonStaff, ARM_SM_DemonKingAmulet→DemonAmulet (в старых сейвах эти вещи пропадут).
+- Переименованы ID новых вещей и ключи сетов (DUSK/CRIMSON/SWARM/SOVEREIGN) и три старых ID: WPN_SM_B*Staff→FrostStaff,
+  WPN_SM_K*Staff→DragonStaff, ARM_SM_DemonK*Amulet→DemonAmulet (в старых сейвах эти вещи пропадут).
   Внутренние SM_*/SM.Monarch() и ID ARM_SM_Monarch* оставлены. Скрипт замен — однократный, не в репозитории.
 - Dev: в `lua` теперь `Mods.ShadowSovereign.SM`; файлы моста `ShadowSovereign_{dev,cmd,log}.txt`.

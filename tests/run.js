@@ -134,7 +134,7 @@ check('class gear is not Unique', Object.entries(entries)
 }
 
 // 11. Worn armour looks like something on every race (bug: Rogue/Shadowblade templates have no per-race visuals in
-//     Shared — the Beru set showed a bare lizard). Rings, amulets and belts have no body visuals.
+//     Shared — the tier-3 set showed a bare lizard). Rings, amulets and belts have no body visuals.
 {
   const rt = ['shared_merged', 'origins_merged'].map((f) => fs.readFileSync(`C:/Users/Daniil/DOS2-ref/RT/${f}.lsx`, 'utf8'));
   const visuals = fs.readFileSync(path.join(DATA, 'ItemProgressionVisuals.txt'), 'utf8');

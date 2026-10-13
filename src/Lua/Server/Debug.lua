@@ -196,6 +196,40 @@ function Commands.units()
     return table.concat(out, "\n")
 end
 
+-- Turn log: who starts/ends a turn and how long it took (an AI turn ends by itself; a player turn waits).
+local turnStart = {}
+Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "after", function(obj)
+    if not enabled then return end
+    local g = SM.Guid(obj)
+    turnStart[g] = Ext.MonotonicTime and Ext.MonotonicTime() or os.clock() * 1000
+    local ch = Ext.GetCharacter(g)
+    SM.Log("TURN START", SM.DisplayName(g), string.sub(g, 1, 8), "totem=" .. tostring(ch and ch.Totem), "shadow=" .. tostring(Osi.IsTagged(g, "SM_SHADOW")))
+end)
+Ext.RegisterOsirisListener("ObjectTurnEnded", 1, "after", function(obj)
+    if not enabled then return end
+    local g = SM.Guid(obj)
+    local now = Ext.MonotonicTime and Ext.MonotonicTime() or os.clock() * 1000
+    SM.Log("TURN END  ", SM.DisplayName(g), string.sub(g, 1, 8), string.format("%.1fs", (now - (turnStart[g] or now)) / 1000))
+end)
+
+-- fight: hostile skeleton next to the host, enter combat.
+function Commands.fight()
+    local host = Host()
+    local x, y, z = Osi.GetPosition(host)
+    local vx, vy, vz = Osi.FindValidPosition(x + 2, y, z + 1, 4.0, host)
+    local c = SM.Guid(Osi.CharacterCreateAtPosition(vx or x + 2, vy or y, vz or z, SKELETON, 0))
+    testUnits[#testUnits + 1] = { guid = c, kind = "enemy" }
+    fightTarget = c
+    Osi.TimerLaunch("SM_DevFight", 800)
+    return "fight vs " .. c
+end
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer == "SM_DevFight" and fightTarget ~= nil then
+        Osi.SetFaction(fightTarget, "Evil NPC")
+        Osi.EnterCombat(fightTarget, Host())
+    end
+end)
+
 -- lua <code>: run a Lua snippet (dev only).
 function Commands.lua(args)
     local fn, err = load(table.concat(args, " "))

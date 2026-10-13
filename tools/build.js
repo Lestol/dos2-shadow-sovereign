@@ -152,6 +152,21 @@ const statsSrc = path.join(SRC, 'Public', 'Stats', 'Generated');
   }
 })(statsSrc, '');
 
+// 1b. Shadow Monarch effects: recoloured copies of vanilla effects; swap their names into our stats.
+const forge = require('./fxforge.js');
+forge(STAGE, MOD.folder);
+{
+  const dataDirFx = path.join(STAGE, PUB, 'Stats', 'Generated', 'Data');
+  const swaps = forge.EFFECTS.map(([name, src]) => [new RegExp(`\\b${src}\\b`, 'g'), name]);
+  for (const f of fs.readdirSync(dataDirFx).filter((f) => /^(Skill|Status)_/.test(f))) {
+    const p = path.join(dataDirFx, f);
+    let t = fs.readFileSync(p, 'utf8');
+    for (const [re, name] of swaps) t = t.replace(re, name);
+    fs.writeFileSync(p, t, 'utf8');
+  }
+  console.log(`effects: ${forge.EFFECTS.length} shadow effects`);
+}
+
 // 2. Skillbook stats entries.
 let objectTxt = '';
 for (const b of BOOKS) {

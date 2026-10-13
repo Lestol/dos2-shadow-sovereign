@@ -83,7 +83,17 @@ Ext.RegisterOsirisListener("ItemUnEquipped", 2, "after", OnEquipChange)
 local NOT_A_HIT = { StatusTick = true, StatusEnter = true, SurfaceMove = true, SurfaceCreate = true, SurfaceStatus = true }
 local pending = {}
 
+local function GuidOf(obj)
+    if obj == nil then return nil end
+    local ok, g = pcall(function() return obj.MyGuid end)
+    if ok and g ~= nil then return g end
+    ok, g = pcall(function() return obj.Character.MyGuid end)
+    if ok then return g end
+    return nil
+end
+
 local function OnHit(target, attacker, causeType)
+    if target == nil or attacker == nil then return end
     if NOT_A_HIT[causeType] or Osi.IsTagged(attacker, "SM_SHADOW") ~= 1 then return end
     for _, set in ipairs(SM.Sets or {}) do
         for n, b in pairs(set.Bonus) do
@@ -97,8 +107,8 @@ local function OnHit(target, attacker, causeType)
 end
 
 Ext.RegisterListener("BeforeCharacterApplyDamage", function(target, attacker, hit, causeType)
-    if target == nil or attacker == nil or target.Character == nil or attacker.Character == nil then return end
-    local ok, err = pcall(OnHit, target.Character.MyGuid, attacker.Character.MyGuid, tostring(causeType))
+    -- The target arrives as an esv::Character, the attacker as its stats object (CDivinityStats_Character).
+    local ok, err = pcall(function() OnHit(GuidOf(target), GuidOf(attacker), tostring(causeType)) end)
     if not ok then SM.Log("set on-hit error:", err) end
 end)
 
@@ -108,7 +118,9 @@ local function ApplyPending()
     local list = pending
     pending = {}
     for _, p in ipairs(list) do
-        if SM.IsAlive(p[1]) then Osi.ApplyStatus(p[1], p[2], p[3], 0, p[4]) end
+        if SM.IsAlive(p[1]) then
+            Osi.ApplyStatus(p[1], p[2], p[3], 0, p[4])
+        end
     end
 end
 

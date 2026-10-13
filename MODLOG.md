@@ -27,8 +27,9 @@
 - Тексты: в stats пишем `DisplayNameRef`/`DescriptionRef` по-русски; build.js генерирует ключи
   `Public/<mod>/Localization/Stats/*.lsb` (регион TranslatedStringKeys) + `Mods/<mod>/Localization/<Lang>/*.xml`.
 - Уникальные предметы — ItemProgressionVisuals (`rootgroup` = ванильный шаблон для вида) + ItemProgressionNames (`|Текст|`).
-- Торговцы — Lua: на `TradeGenerationEnded(trader)` смотрим регион (FJ_FortJoy_Main / RC_Main / CoS_Main / ARX_Main)
-  и ассортимент торговца; даём `CharacterGiveReward(trader, "ST_SM_<Act>_Books|Gear", 1)`.
+- Торговцы — Lua: на `TradeGenerationEnded(trader)` (только сюжетные регионы или теневой торговец) смотрим ассортимент
+  и даём `CharacterGiveReward(trader, "ST_SM_Books|Gear|Shop_T<ярус>", 1)`. Ярус = `SM.Tier(уровень Монарха)`, пороги
+  `TIER_LEVEL` в build.js (1/4/9/13) → `SM.TierLevel` в Generated.lua. До 2026-10-14 было по акту региона.
 - Тени — Lua: `CharacterUsedSkillOnTarget` для `Target_SM_Arise` → запись шаблона трупа в PersistentVars,
   `Osi.NRD_Summon(owner, templateGuid, x,y,z, lifetime, level, 0, 1)`.
 - Теневой обмен — чисто stats: `SwapPlaces` + TargetConditions `MySummon`.

@@ -1,8 +1,8 @@
 -- Shadow merchants: a hooded shadow that sells the class goods, standing in the hubs of every act.
--- Templates (one per act, own dialog and shop table) come from build.js via SM.MerchantTemplates (Generated.lua).
+-- Templates (one per act, own dialog) come from build.js via SM.MerchantTemplates (Generated.lua); the stock is
+-- set by Traders.lua from the Monarch's level (ST_SM_Shop_T<tier>).
 -- Spawned by script, not placed in the level files, so they also appear in saves started before the mod.
 
-local SKILL_ARISE = "Target_SM_Arise"
 local MERCHANT_TAG = "SM_MERCHANT"
 
 -- Spots near the act hubs (validated walkable positions; FindValidPosition snaps them).
@@ -12,14 +12,6 @@ local SPOTS = {
     CoS_Main = { act = 3, { -2.1, 16.66, 653.4 } },
     ARX_Main = { act = 4, { 274.2, 7.92, 292.3 } },
 }
-
-local function Monarch()
-    for _, g in pairs(Ext.GetAllCharacters()) do
-        local ch = Ext.GetCharacter(g)
-        if ch ~= nil and ch.IsPlayer and Osi.CharacterHasSkill(g, SKILL_ARISE) == 1 then return SM.Guid(g) end
-    end
-    return nil
-end
 
 local function Dress(m, monarch)
     Osi.SetTag(m, MERCHANT_TAG)
@@ -44,7 +36,7 @@ end
 local function PlaceMerchants(level)
     local spots = SPOTS[level]
     if spots == nil then return end
-    local monarch = Monarch()
+    local monarch = SM.Monarch()
     if monarch == nil then return end
     local vars = SM.Vars()
     vars.Merchants = vars.Merchants or {}

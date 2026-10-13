@@ -53,6 +53,24 @@ function SM.DisplayName(char)
     return ref or "Тень"
 end
 
+-- The Monarch: the player character who knows "Извлечение тени".
+function SM.Monarch()
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        local ch = Ext.GetCharacter(g)
+        if ch ~= nil and ch.IsPlayer and Osi.CharacterHasSkill(g, "Target_SM_Arise") == 1 then return SM.Guid(g) end
+    end
+    return nil
+end
+
+-- Sales tier (1..4) of class goods at a level; SM.TierLevel comes from Generated.lua.
+function SM.Tier(level)
+    local tier = 1
+    for t, from in ipairs(SM.TierLevel or { 1 }) do
+        if level >= from then tier = t end
+    end
+    return tier
+end
+
 Ext.RegisterListener("SessionLoaded", function()
     SM.Vars()
     SM.Log("loaded; Lua OK")

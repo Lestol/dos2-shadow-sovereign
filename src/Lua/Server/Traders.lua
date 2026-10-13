@@ -1,15 +1,16 @@
--- Class goods for the vanilla traders of every act.
--- When a trader restocks, check what they sell: book traders get the act's class skillbooks,
--- weapon/armour traders get the act's class gear. Our previous stock is replaced, not stacked.
+-- Class goods for the vanilla traders of the story maps and for the shadow merchants (Merchants.lua).
+-- When a trader restocks, check what they sell: book traders get the class skillbooks, weapon/armour traders the class
+-- gear; shadow merchants get both. What is sold depends on the Monarch's level, like vanilla skillbooks:
+-- tier N opens at SM.TierLevel[N] (Generated.lua). Our previous stock is replaced, not stacked.
 
-local REGION_ACT = {
-    TUT_Tutorial_A = 1,
-    FJ_FortJoy_Main = 1,
-    LV_HoE_Main = 2,
-    RC_Main = 2,
-    CoS_Main = 3,
-    ARX_Main = 4,
-    ARX_Endgame = 4,
+local STORY_REGIONS = {
+    TUT_Tutorial_A = true,
+    FJ_FortJoy_Main = true,
+    LV_HoE_Main = true,
+    RC_Main = true,
+    CoS_Main = true,
+    ARX_Main = true,
+    ARX_Endgame = true,
 }
 
 local function InventoryStats(trader)
@@ -33,9 +34,10 @@ end
 local function OnRestock(trader)
     local ch = Ext.GetCharacter(trader)
     if ch == nil then return end
-    if SM.IsMerchant(trader) then return end  -- shadow merchants stock from their own shop table
-    local act = REGION_ACT[ch.CurrentLevel]
-    if act == nil then return end
+    local merchant = SM.IsMerchant(trader)
+    if not merchant and not STORY_REGIONS[ch.CurrentLevel] then return end
+    local monarch = SM.Monarch()
+    local tier = SM.Tier(monarch and SM.Level(monarch) or 1)
 
     local sellsBooks, sellsGear = false, false
     for _, it in ipairs(InventoryStats(trader)) do
@@ -49,14 +51,15 @@ local function OnRestock(trader)
         end
     end
 
-    if sellsBooks then
-        Osi.CharacterGiveReward(trader, "ST_SM_Books_Act" .. act, 1)
-    end
-    if sellsGear then
-        Osi.CharacterGiveReward(trader, "ST_SM_Gear_Act" .. act, 1)
+    if merchant then
+        Osi.CharacterGiveReward(trader, "ST_SM_Shop_T" .. tier, 1)
+        sellsBooks, sellsGear = true, true
+    else
+        if sellsBooks then Osi.CharacterGiveReward(trader, "ST_SM_Books_T" .. tier, 1) end
+        if sellsGear then Osi.CharacterGiveReward(trader, "ST_SM_Gear_T" .. tier, 1) end
     end
     if sellsBooks or sellsGear then
-        SM.Log("restock", SM.DisplayName(trader), ch.CurrentLevel, "act", act, "books", tostring(sellsBooks), "gear", tostring(sellsGear))
+        SM.Log("restock", SM.DisplayName(trader), ch.CurrentLevel, "tier", tier, "books", tostring(sellsBooks), "gear", tostring(sellsGear))
     end
 end
 

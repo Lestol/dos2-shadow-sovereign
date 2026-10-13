@@ -192,13 +192,13 @@ function vanillaNode(mapKey) {
 const setAttr = (node, id, value) => node.replace(new RegExp(`(<attribute id="${id}" type="\\d+"(?: handle="[^"]*")?) value="[^"]*"`), `$1 value="${xmlEsc(value)}"`);
 const setText = (node, id, handle, value) => node.replace(new RegExp(`<attribute id="${id}" type="28" handle="[^"]*" value="[^"]*"`), `<attribute id="${id}" type="28" handle="${handle}" value="${xmlEsc(value)}"`);
 
+// Cut everything after the first (GameObjects) node.
+const cutNode = (n) => { let d = 0; const re = /<node\b[^>]*?(\/?)>|<\/node>/g; let m; while ((m = re.exec(n))) { if (m[0] === '</node>') d--; else if (!m[1]) d++; if (d === 0) return n.slice(0, re.lastIndex); } return n; };
+
 let templates = '';
 for (const b of BOOKS) {
   const base = BOOK_BASE[b.school];
-  let n = vanillaNode(base.template);
-  // Cut everything after this GameObjects node.
-  const depthCut = (() => { let d = 0, i = 0; const re = /<node\b[^>]*?(\/?)>|<\/node>/g; let m; while ((m = re.exec(n))) { if (m[0] === '</node>') d--; else if (!m[1]) d++; if (d === 0) { i = re.lastIndex; break; } } return i; })();
-  n = n.slice(0, depthCut);
+  let n = cutNode(vanillaNode(base.template));
   const nameH = handleFrom('bookname:' + b.skill), descH = handleFrom('bookdesc:' + b.skill);
   const title = `Книга навыков: ${b.name}`;
   const desc = 'Книга из арсенала Монарха Теней. Прочтите, чтобы выучить навык.';
@@ -216,7 +216,64 @@ for (const b of BOOKS) {
   if (!n.includes(`"${b.skill}"`)) throw new Error('SkillID not set for ' + b.skill);
   templates += n + '\n';
 }
-const rtLsx = `<?xml version="1.0" encoding="utf-8"?>
+
+// 3b. Shadow merchants: one template per act (hooded Black Ring wizard; Merchants.lua spawns them and applies the
+//     shadow skin). Talking opens our dialog; its "trade" answer sets the StartTrade flag the vanilla story listens to.
+const MERCHANT_BASE = 'f063b117-d217-4ea1-b8d3-1e4d2609d6d5'; // Humans_Male_Blackring_Wizard_A
+const MERCHANT_DIALOG = 'SM_ShadowMerchant';
+const merchantNameH = handleFrom('merchant:name');
+strings.push({ handle: merchantNameH, text: 'Теневой торговец', key: 'merchant:name' });
+for (let act = 1; act <= 4; act++) {
+  let n = cutNode(vanillaNode(MERCHANT_BASE));
+  n = setAttr(n, 'MapKey', uuidFrom('merchant:act' + act));
+  n = setAttr(n, 'Name', 'SM_ShadowMerchant_Act' + act);
+  n = setText(n, 'DisplayName', merchantNameH, 'Теневой торговец');
+  n = n.replace(/(<attribute id="DisplayName" type="28"[^>]*\/>)/, `$1\n\t\t\t\t\t<attribute id="DefaultDialog" type="22" value="${MERCHANT_DIALOG}" />`);
+  n = n.replace(/<node id="Treasures">[\s\S]*?<\/node>/, `<node id="Treasures">\n\t\t\t\t\t\t\t<attribute id="TreasureItem" type="22" value="Empty" />\n\t\t\t\t\t\t</node>\n` +
+    `\t\t\t\t\t\t<node id="TradeTreasures">\n\t\t\t\t\t\t\t<attribute id="TreasureItem" type="22" value="ST_SM_Shop_Act${act}" />\n\t\t\t\t\t\t</node>`);
+  for (const must of [merchantNameH, MERCHANT_DIALOG, `ST_SM_Shop_Act${act}`]) if (!n.includes(must)) throw new Error(`merchant act ${act}: ${must} not set`);
+  templates += n + '\n';
+}
+
+// Merchant dialog (.lsj). Speaker 0 = the merchant, 1 = the player.
+{
+  const T = (type, value) => ({ type, value });
+  const line = (key, text) => { const handle = handleFrom('dlg:' + key); strings.push({ handle, text, key: 'dlg:' + key }); return { type: 28, value: text, handle }; };
+  const node = (key, ctor, speaker, text, children = [], end = false, startTrade = false) => ({
+    ShowOnce: T(19, false), UUID: T(22, uuidFrom('dlgnode:' + key)), addressedspeaker: T(4, -1), constructor: T(22, ctor),
+    endnode: T(19, end), exclusive: T(19, false), optional: T(19, false), speaker: T(4, speaker), stub: T(19, true),
+    transitionmode: T(1, 0), waittime: T(6, -1),
+    GameData: [{ CameraTarget: T(4, -1), CustomMovie: T(23, ''), Emotion: T(23, 'Default'), ExtraWaitTime: T(4, 0), SoundEvent: T(23, ''), AiPersonalities: [{}], MusicInstrumentSounds: [{}], OriginSound: [{}] }],
+    TaggedTexts: [{ TaggedText: [{ HasTagRule: T(19, true), RuleGroup: [{ TagCombineOp: T(1, 0), Rules: [{}] }], TagTexts: [{ TagText: [{ TagText: line(key, text), stub: T(19, true) }] }] }] }],
+    Tags: [{}], checkflags: [{}],
+    children: [children.length ? { child: children.map((c) => ({ UUID: T(22, uuidFrom('dlgnode:' + c)) })) } : {}],
+    editorData: [{}],
+    setflags: [startTrade ? { flaggroup: [{ type: T(22, 'Character'), flag: [{ name: T(22, 'StartTrade'), paramval: T(4, 1), value: T(19, true) }] }] } : {}],
+  });
+  const dialog = {
+    save: {
+      header: { time: 0, version: '2.0.8.2' },
+      regions: {
+        dialog: {
+          UUID: T(22, uuidFrom('dialog:' + MERCHANT_DIALOG)), automated: T(19, false), category: T(23, 'Generic NPC Dialog'),
+          nodes: [{
+            RootNodes: [{ RootNodes: T(22, uuidFrom('dlgnode:greet')) }],
+            node: [
+              node('greet', 'TagGreeting', 0, '*Тень склоняет голову.* Мой Монарх. Всё, что добыто во тьме, принадлежит вам.', ['ask', 'leave']),
+              node('ask', 'TagQuestion', 1, 'Покажи, что у тебя есть.', ['trade']),
+              node('trade', 'TagAnswer', 0, 'Выбирайте, мой Монарх.', [], true, true),
+              node('leave', 'TagQuestion', 1, '*Уйти.*', [], true),
+            ],
+          }],
+          speakerlist: [{ speaker: [{ index: T(22, '0'), list: T(23, uuidFrom('merchant:act1')) }, { index: T(22, '1'), list: T(23, 'e0d1ff71-04a8-4340-ae64-9684d846eb83') }] }],
+        },
+      },
+    },
+  };
+  write(`${MODS}/Story/Dialogs/${MERCHANT_DIALOG}.lsj`, JSON.stringify(dialog, null, '\t'));
+}
+
+const rtLsx =`<?xml version="1.0" encoding="utf-8"?>
 <save>
 	<version major="3" minor="6" revision="1" build="0" lslib_meta="v1,bswap_guids" />
 	<region id="Templates">
@@ -243,6 +300,10 @@ for (let act = 1; act <= 4; act++) {
   for (const g of GEAR[act]) {
     tt += `new subtable "1,1"\nobject category "I_${g}",1,0,0,0,0,1,0,0\n`;
   }
+  // Shadow merchant of this act: all class books so far + this act's gear.
+  tt += `\nnew treasuretable "ST_SM_Shop_Act${act}"\n`;
+  for (const b of BOOKS.filter((x) => x.act <= act)) tt += `new subtable "1,1"\nobject category "I_${bookStat(b)}",1,0,0,0,0,0,0,0\n`;
+  for (const g of GEAR[act]) tt += `new subtable "1,1"\nobject category "I_${g}",1,0,0,0,0,1,0,0\n`;
   tt += '\n';
 }
 write(path.join(PUB, 'Stats', 'Generated', 'TreasureTable.txt'), tt);
@@ -321,6 +382,9 @@ write(`${MODS}/OsiToolsConfig.json`, JSON.stringify({ RequiredExtensionVersion: 
     else write(path.join(MODS, 'Story', 'RawFiles', 'Lua', rel, e.name), fs.readFileSync(p, 'utf8'));
   }
 })(path.join(SRC, 'Lua'), '');
+// Data the Lua needs from the build (template GUIDs are derived here).
+write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-- Generated by tools/build.js\nSM = SM or {}\nSM.MerchantTemplates = {\n' +
+  [1, 2, 3, 4].map((a) => `    [${a}] = "SM_ShadowMerchant_Act${a}_${uuidFrom('merchant:act' + a)}",`).join('\n') + '\n}\n');
 
 // 8. meta.lsx
 write(`${MODS}/meta.lsx`, `<?xml version="1.0" encoding="UTF-8" ?>

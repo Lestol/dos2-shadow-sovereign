@@ -66,6 +66,14 @@ function Commands.arise()
     return "arise on " .. lastCorpse
 end
 
+-- merchant [act]: a shadow merchant 3 m in front of the host.
+function Commands.merchant(args)
+    local host = Host()
+    local x, y, z = Osi.GetPosition(host)
+    local m = SM.SpawnMerchant(tonumber(args[1] or "1"), x, y, z - 3, host)
+    return "merchant " .. tostring(m)
+end
+
 function Commands.army()
     SM.DebugArmy(Host())
     return "army"

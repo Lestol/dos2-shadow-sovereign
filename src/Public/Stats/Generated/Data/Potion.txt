@@ -78,6 +78,11 @@ data "ArmorBoost" "30"
 data "MagicArmorBoost" "20"
 data "DamageBoost" "10"
 
+new entry "Stats_SM_MERCHANT"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+
 new entry "Stats_SM_MONARCH"
 type "Potion"
 data "Act" "1"

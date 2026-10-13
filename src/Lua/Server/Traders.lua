@@ -33,6 +33,7 @@ end
 local function OnRestock(trader)
     local ch = Ext.GetCharacter(trader)
     if ch == nil then return end
+    if SM.IsMerchant(trader) then return end  -- shadow merchants stock from their own shop table
     local act = REGION_ACT[ch.CurrentLevel]
     if act == nil then return end
 

@@ -32,6 +32,8 @@ const STATUSES = [
     { Movement: 150, ArmorBoost: 25, MagicArmorBoost: 10 }, { Skills: 'Rush_SMS_Pounce' }],
   ['SMT_KNIGHT', 'Теневой рыцарь', 'Тень неведомого создания. Бьётся в первых рядах.', 'Skill_Warrior_CripplingBlow', 'Purple',
     { ArmorBoost: 30, MagicArmorBoost: 20, DamageBoost: 10 }, { Skills: 'Target_SMS_Cleave' }],
+  ['SM_MERCHANT', 'Теневой торговец', 'Тень, что торгует для Монарха добытым во тьме.', 'Skill_Summoning_ShadowInfusion', 'Purple',
+    {}, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX', MaterialType: 'Replacement', Material: SKIN, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
   // Monarch
   ['SM_MONARCH', 'Монарх Теней', 'Повелитель теневого войска: на поле до 8 теней одновременно (2 + уровень Призывания).', 'Skill_Summoning_ShadowInfusion', 'Purple',
     { MaxSummons: 7 }, {}],

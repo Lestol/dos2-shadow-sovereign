@@ -139,7 +139,7 @@ const COMPOSITES = [
 
 // One effect from parts: components are re-timed by the part's offset, put on their own tracks, given fresh ids;
 // dependencies are merged. The first part supplies the rest of the file (inputs, header).
-function compose(name, parts) {
+function compose(name, parts, opts = {}) {
   const crypto = require('crypto');
   const uuid = (s) => { const h = crypto.createHash('md5').update(s).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`; };
   const comps = [];
@@ -177,7 +177,7 @@ function compose(name, parts) {
   out = replaceChildren(out, 'EffectComponents', comps.map((c) => c.replace(/\r\n/g, '\n')).join(''));
   out = replaceChildren(out, 'Dependencies', [...deps].map((d) => `\t\t\t\t<node id="DependentResource">\n\t\t\t\t\t<attribute id="Object" type="22" value="${d}" />\n\t\t\t\t</node>\n`).join(''));
   // One phase that plays once: a part's own phases may loop forever (the shadow cloud is an ambient effect).
-  if (/<node id="Phases">/.test(out)) {
+  if (!opts.keepPhases && /<node id="Phases">/.test(out)) {
     out = replaceChildren(out, 'Phases', `\t\t\t\t\t\t<node id="Phase">\n\t\t\t\t\t\t\t<attribute id="Duration" type="6" value="${+duration.toFixed(4)}" />\n` +
       `\t\t\t\t\t\t\t<attribute id="PlayCount" type="4" value="1" />\n\t\t\t\t\t\t</node>\n`);
   }
@@ -195,7 +195,10 @@ module.exports = function forge(stage, modFolder) {
   const loops = vanillaLooping();
   const data = [];
   // Particles can attach another effect by name ("Attached Fx"); those are forged too, as SM_FX_Sub_*, in the parent's palette.
-  const queue = EFFECTS.concat(PREVIEW).map((e) => [...e]).concat(COMPOSITES.map(([name, parts]) => [name, null, null, null, parts]));
+  // A composite may replace a plain recolour of the same name (stats keep pointing at it through the vanilla swap).
+  const compNames = new Set(COMPOSITES.map((c) => c[0]));
+  const queue = EFFECTS.filter((e) => !compNames.has(e[0])).concat(PREVIEW).map((e) => [...e])
+    .concat(COMPOSITES.map(([name, parts, opts]) => [name, null, null, null, parts, opts || {}]));
   const forged = new Set(queue.map((e) => e[0]));
   const part = (src, palette, strip) => {
     let xml = recolour(stripComponents(toXml(findVanilla(src), src), strip), palette);
@@ -207,8 +210,8 @@ module.exports = function forge(stage, modFolder) {
     });
   };
   while (queue.length) {
-    const [name, src, palette, strip, parts] = queue.shift();
-    const xml = parts ? compose(name, parts.map(([s, p, offset, st, scale]) => ({ xml: part(s, p, st), offset: offset || 0, scale }))) : part(src, palette, strip);
+    const [name, src, palette, strip, parts, opts] = queue.shift();
+    const xml = parts ? compose(name, parts.map(([s, p, offset, st, scale]) => ({ xml: part(s, p, st), offset: offset || 0, scale })), opts) : part(src, palette, strip);
     const lsx = path.join(tmp, name + '.lsx');
     fs.writeFileSync(lsx, xml, 'utf8');
     divine('-a', 'convert-resource', '-s', lsx, '-d', path.join(outDir, name + '.lsfx'));
@@ -232,7 +235,7 @@ module.exports = function forge(stage, modFolder) {
     divine('-a', 'convert-resource', '-s', resLsx, '-d', path.join(resDir, id + '.lsf'));
     const duration = (xml.match(/<node id="Effect">\s*<attribute id="Duration" type="6" value="([^"]+)"/) || [])[1] || '2';
     data.push(`\t\t\t\t<node id="EffectData">\n\t\t\t\t\t<attribute id="Duration" type="6" value="${duration}" />\n` +
-      `\t\t\t\t\t<attribute id="Looping" type="19" value="${loops[src] || name.startsWith('SM_FX_P_') ? 'True' : 'False'}" />\n` +
+      `\t\t\t\t\t<attribute id="Looping" type="19" value="${loops[src] || (opts && opts.loop) || name.startsWith('SM_FX_P_') ? 'True' : 'False'}" />\n` +
       `\t\t\t\t\t<attribute id="MapKey" type="22" value="${name}" />\n\t\t\t\t</node>`);
   }
   const bank = `<?xml version="1.0" encoding="utf-8"?>\n<save>\n\t<version major="3" minor="6" revision="6" build="0" lslib_meta="v1,bswap_guids" />\n` +

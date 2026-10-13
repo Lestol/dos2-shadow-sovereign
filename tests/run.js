@@ -106,5 +106,15 @@ check('class gear is not Unique', Object.entries(entries)
   check('shadow effects exist and are registered', problems);
 }
 
+// 9. Status materials exist: ours (tools/matforge.js) or vanilla FX bank (a wrong GUID silently shows nothing).
+{
+  const mat = require(path.join(ROOT, 'tools', 'matforge.js'));
+  const ours = new Set(mat.MATERIALS.map((m) => mat.id(m[0])));
+  const bank = fs.readFileSync('C:/Users/Daniil/DOS2-ref/Mats/rs3_fx_materials.lsx', 'utf8');
+  check('status materials exist', Object.entries(entries)
+    .filter(([, e]) => e.fields.Material && !ours.has(e.fields.Material) && !bank.includes(`value="${e.fields.Material}"`))
+    .map(([n, e]) => `${n}: unknown material ${e.fields.Material}`));
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

@@ -4,16 +4,18 @@ const fs = require('fs');
 const path = require('path');
 const DATA = path.resolve(__dirname, '..', 'src', 'Public', 'Stats', 'Generated', 'Data');
 
-const NECROFIRE = 'fdb2aba4-7cac-450c-b412-b639911c309b';
-const VOID_SKIN = '2579fca6-ef03-45c5-ba41-1d978f234fdb'; // RS3_FX_OverlayMaterial_Void_01 (shadow-devil skin; the old ghost overlay was mint green)
+// Our materials (tools/matforge.js); vanilla Necrofire/Ghost looked like lava / mint ghosts, not shadows.
+const MAT = require('./matforge.js').id;
+const SKIN = MAT('SM_Mat_ShadowSkin');
+const SMOKE = MAT('SM_Mat_ShadowSmoke');
 
 // id, name, description, icon, color, potion boosts, extra status fields
 const STATUSES = [
   // Shadows
   ['SM_SHADOW', 'Тень Монарха', 'Солдат теневого войска. Сражается сам за своего Монарха.', 'Skill_Summoning_ShadowInfusion', 'Purple',
-    { PoisonResistance: 50, ArmorBoost: 10, MagicArmorBoost: 10 }, { MaterialType: 'Replacement', Material: NECROFIRE, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
+    { PoisonResistance: 50, ArmorBoost: 10, MagicArmorBoost: 10 }, { MaterialType: 'Replacement', Material: SKIN, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
   ['SM_SHADOW_ELITE', 'Элитная тень', 'Тень, извлечённая из могучего врага. Урон +25%, здоровье +25%.', 'Skill_Summoning_ShadowInfusion', 'Purple',
-    { PoisonResistance: 50, DamageBoost: 25, VitalityBoost: 25, ArmorBoost: 25, MagicArmorBoost: 25 }, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX', MaterialType: 'Overlay', Material: VOID_SKIN, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
+    { PoisonResistance: 50, DamageBoost: 25, VitalityBoost: 25, ArmorBoost: 25, MagicArmorBoost: 25 }, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX', MaterialType: 'Overlay', Material: SMOKE, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
   ['SMT_WARRIOR', 'Теневой воин', 'Тень человека. Раскалывает броню ударами оружия.', 'Skill_Warrior_CripplingBlow', 'Purple',
     { ArmorBoost: 40, MagicArmorBoost: 10 }, { Skills: 'Target_SMS_Cleave' }],
   ['SMT_HUNTER', 'Теневой охотник', 'Тень эльфа. Стреляет тёмными стрелами издалека.', 'Skill_Ranger_PiercingShot', 'Purple',
@@ -49,6 +51,7 @@ const STATUSES = [
   ['SM_DEVOTION', 'Вечная преданность', 'Вампиризм +25%.', 'Skill_Summoning_SoulMate', 'Green',
     { LifeSteal: 25 }, { StatusEffect: 'RS3_FX_GP_Status_VampiricHunger_01,KeepRot:Dummy_OverheadFX' }],
 ];
+
 
 let status = '';
 let potion = '';

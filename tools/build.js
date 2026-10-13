@@ -155,6 +155,7 @@ const statsSrc = path.join(SRC, 'Public', 'Stats', 'Generated');
 // 1b. Shadow Monarch effects: recoloured copies of vanilla effects; swap their names into our stats.
 const forge = require('./fxforge.js');
 forge(STAGE, MOD.folder);
+require('./matforge.js')(STAGE, MOD.folder);
 {
   const dataDirFx = path.join(STAGE, PUB, 'Stats', 'Generated', 'Data');
   const swaps = forge.EFFECTS.map(([name, src]) => [new RegExp(`\\b${src}\\b`, 'g'), name]);

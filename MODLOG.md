@@ -256,3 +256,10 @@
   `FX_PREVIEW=src[@palette],... node tools/build.js` → SM_FX_P_<i> (зациклены) и `tools/fxpreview.ps1`.
 - Короткие удары (0,1 с) смотреть в реальном касте: `tools/castshots.ps1 -Skills ... -Frames 36 -Interval 60` —
   серия кадров PrintWindow в одном процессе; удар по цели приходит через ~1–1,5 с после команды.
+- [x] 2026-10-14 вторая партия: общие подготовка/каст (SM_FX_Prepare_Root с keepPhases+loop, SM_FX_Cast_Root) и удар
+  SM_FX_Impact — составные под прежними именами (свап ванили в stats остаётся); свои: Shatter, Swap, Realm, Awaken, Burst,
+  Dread, Veil, Fade; SM_FX_Arise без зелёных нитей (Recall/Dismiss/Зов торговца). Проверено castshots в игре.
+- [!] Навык с `using` наследует эффекты базы: «Покров тени» (using Shout_ChameleonSkin) показывал оранжевые тотемы —
+  переопределены PrepareEffect/анимации. Проверять все поля *Effect у навыков с using.
+- [!] SM_FX_Fortified (Теневая броня): OverlayMaterial ванильного Fortified — каменная текстура, люди становились бурыми
+  статуями → компонент выкинут. Мерцание INVISIBLE — ванильное, не трогали.

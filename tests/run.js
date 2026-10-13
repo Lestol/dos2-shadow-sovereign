@@ -53,7 +53,8 @@ check('every skill has icon, animation and an effect', Object.entries(entries)
     const p = [];
     if (!e.fields.Icon) p.push(`${n}: no Icon`);
     if (!e.fields.CastAnimation && !n.startsWith('Shout_SM_Stealth')) p.push(`${n}: no CastAnimation`);
-    if (!['CastEffect', 'TargetEffect', 'PrepareEffect', 'SkillProperties'].some((k) => e.fields[k])) p.push(`${n}: no effect`);
+    if (!e.fields.CastEffect) p.push(`${n}: no CastEffect`);
+    if (/^(Target|Rush)_/.test(n) && !e.fields.TargetEffect) p.push(`${n}: no TargetEffect`);
     return p;
   }));
 

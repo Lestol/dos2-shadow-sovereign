@@ -1,0 +1,136 @@
+-- Developer bridge, off unless "Osiris Data\ShadowMonarch_dev.txt" exists.
+-- Every second it reads "Osiris Data\ShadowMonarch_cmd.txt", runs each line as a command,
+-- clears the file and writes results to ShadowMonarch_log.txt.
+local TIMER = "SM_DevPoll"
+local CMD_FILE = "ShadowMonarch_cmd.txt"
+local SKELETON = "05077899-85fa-4b30-97f6-4cd312b434bc"   -- Lizards_Female_Skeleton_Mage_A (Undead_Skeleton_Melee)
+local NULL = "NULL_00000000-0000-0000-0000-000000000000"
+
+local enabled = false
+local lastCorpse = nil
+
+local function Host()
+    return SM.Guid(Osi.CharacterGetHostCharacter())
+end
+
+local function Load(name)
+    local ok, text = pcall(Ext.LoadFile, name)
+    if ok then return text end
+    return nil
+end
+
+local Commands = {}
+
+-- corpse [templateGuid] [level]: spawn an enemy 3 m in front of the host and kill it.
+function Commands.corpse(args)
+    local host = Host()
+    local x, y, z = Osi.GetPosition(host)
+    local fx, fy, fz = Osi.FindValidPosition(x + 3, y, z, 5.0, host)
+    local c = Osi.CharacterCreateAtPosition(fx or x + 3, fy or y, fz or z, args[1] or SKELETON, 0)
+    if c == nil then return "create failed" end
+    c = SM.Guid(c)
+    if args[2] then Osi.CharacterLevelUpTo(c, tonumber(args[2])) end
+    Osi.SetFaction(c, "Evil NPC")
+    Osi.CharacterDie(c, 0, "Physical", NULL)
+    lastCorpse = c
+    return "corpse " .. SM.DisplayName(c) .. " lvl " .. SM.Level(c) .. " " .. c
+end
+
+function Commands.learn()
+    local host = Host()
+    for _, s in ipairs({ "Target_SM_Arise", "Shout_SM_ShadowArmy", "Rush_SM_ShadowRush", "Target_SM_Mutilation",
+        "Shout_SM_Stealth", "Target_SM_ShadowExchange", "Target_SM_RulersAuthority", "Shout_SM_KillingIntent",
+        "Shout_SM_MonarchDomain" }) do
+        Osi.CharacterAddSkill(host, s, 0)
+    end
+    return "learned all class skills"
+end
+
+function Commands.reward(args)
+    Osi.CharacterGiveReward(Host(), args[1], 1)
+    return "reward " .. args[1]
+end
+
+function Commands.level(args)
+    Osi.CharacterLevelUpTo(Host(), tonumber(args[1]))
+    return "level " .. args[1]
+end
+
+function Commands.arise()
+    if lastCorpse == nil then return "no corpse" end
+    SM.DebugArise(Host(), lastCorpse)
+    return "arise on " .. lastCorpse
+end
+
+function Commands.army()
+    SM.DebugArmy(Host())
+    return "army"
+end
+
+function Commands.dump()
+    local host = Host()
+    local vars = SM.Vars()
+    local lines = { "host " .. host .. " lvl " .. SM.Level(host) .. " region " .. tostring(Ext.GetCharacter(host).CurrentLevel) }
+    for i, r in ipairs(vars.Shadows[host] or {}) do
+        lines[#lines + 1] = string.format("  roster %d %s lvl %s %s", i, r.Name, tostring(r.Level), r.Template)
+    end
+    for _, g in ipairs(vars.Active[host] or {}) do
+        local ch = Ext.GetCharacter(g)
+        lines[#lines + 1] = string.format("  active %s alive=%s summon=%s lifetime=%s", g, tostring(SM.IsAlive(g)),
+            tostring(ch and ch.Summon), tostring(ch and ch.LifeTime))
+    end
+    return table.concat(lines, "\n")
+end
+
+-- inv: list the host's inventory stats ids (to check rewards).
+function Commands.inv()
+    local ch = Ext.GetCharacter(Host())
+    local out = {}
+    for _, g in ipairs(ch:GetInventoryItems()) do
+        local it = Ext.GetItem(g)
+        if it and it.StatsId and string.find(it.StatsId, "_SM_", 1, true) then
+            out[#out + 1] = it.StatsId .. " lvl " .. tostring(it.Stats and it.Stats.Level)
+        end
+    end
+    return "inv: " .. table.concat(out, ", ")
+end
+
+local function Run(line)
+    local words = {}
+    for w in string.gmatch(line, "%S+") do words[#words + 1] = w end
+    local name = table.remove(words, 1)
+    local fn = Commands[name]
+    if fn == nil then return "unknown command " .. tostring(name) end
+    local ok, res = pcall(fn, words)
+    return ok and tostring(res) or ("error: " .. tostring(res))
+end
+
+local function Poll()
+    local text = Load(CMD_FILE)
+    if text ~= nil and text ~= "" then
+        Ext.SaveFile(CMD_FILE, "")
+        for line in string.gmatch(text, "[^\r\n]+") do
+            SM.Log("> " .. line)
+            SM.Log(Run(line))
+        end
+    end
+    Osi.TimerLaunch(TIMER, 1000)
+end
+
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer == TIMER and enabled then
+        local ok, err = pcall(Poll)
+        if not ok then
+            SM.Log("poll error:", err)
+            Osi.TimerLaunch(TIMER, 1000)
+        end
+    end
+end)
+
+Ext.RegisterOsirisListener("GameStarted", 2, "after", function(level, editor)
+    enabled = Load("ShadowMonarch_dev.txt") ~= nil
+    if enabled then
+        SM.Log("dev bridge on, level", level)
+        Osi.TimerLaunch(TIMER, 1000)
+    end
+end)

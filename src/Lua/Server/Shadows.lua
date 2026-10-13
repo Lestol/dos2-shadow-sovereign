@@ -139,6 +139,9 @@ local function OnArmy(caster)
     end
 end
 
+SM.DebugArise = OnArise
+SM.DebugArmy = OnArmy
+
 Ext.RegisterOsirisListener("CharacterUsedSkillOnTarget", 5, "after", function(char, target, skill, skillType, element)
     if skill == SKILL_ARISE then
         local ok, err = pcall(OnArise, SM.Guid(char), SM.Guid(target))

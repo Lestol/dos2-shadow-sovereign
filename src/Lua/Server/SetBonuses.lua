@@ -77,25 +77,39 @@ Ext.RegisterOsirisListener("ItemEquipped", 2, "after", OnEquipChange)
 Ext.RegisterOsirisListener("ItemUnEquipped", 2, "after", OnEquipChange)
 
 -- On-hit set effects: a shadow carrying SMSET_<KEY>_<n>_S rolls the bonus's OnHit statuses on what it hits.
--- Damage over time and surfaces don't count (a poison tick would otherwise keep re-poisoning).
-local function OnHit(target, attacker, damage, handle)
-    if damage <= 0 or Osi.IsTagged(attacker, "SM_SHADOW") ~= 1 then return end
-    if Osi.NRD_StatusGetInt(target, handle, "DoT") == 1 or Osi.NRD_StatusGetInt(target, handle, "Surface") == 1 then return end
-    if Osi.ObjectIsCharacter(target) ~= 1 or Osi.CharacterIsDead(target) == 1 then return end
+-- Damage over time and surfaces don't count (a poison tick would otherwise keep re-poisoning). NRD_OnHit never fired
+-- for shadow hits, so this hooks BeforeCharacterApplyDamage and applies the statuses a moment later, outside the hit.
+local NOT_A_HIT = { StatusTick = true, StatusEnter = true, SurfaceMove = true, SurfaceCreate = true, SurfaceStatus = true }
+local HIT_TIMER = "SM_SetOnHit"
+local pending = {}
+
+local function OnHit(target, attacker, causeType)
+    if NOT_A_HIT[causeType] or Osi.IsTagged(attacker, "SM_SHADOW") ~= 1 then return end
     for _, set in ipairs(SM.Sets or {}) do
         for n, b in pairs(set.Bonus) do
             if #b.OnHit > 0 and Osi.HasActiveStatus(attacker, "SMSET_" .. set.Key .. "_" .. n .. "_S") == 1 then
                 for _, h in ipairs(b.OnHit) do
-                    if math.random(1, 100) <= h.Chance then Osi.ApplyStatus(target, h.Status, h.Seconds, 0, attacker) end
+                    if math.random(1, 100) <= h.Chance then pending[#pending + 1] = { target, h.Status, h.Seconds, attacker } end
                 end
             end
         end
     end
+    if #pending > 0 then Osi.TimerLaunch(HIT_TIMER, 50) end
 end
 
-Ext.RegisterOsirisListener("NRD_OnHit", 4, "after", function(target, attacker, damage, handle)
-    local ok, err = pcall(OnHit, SM.Guid(target), SM.Guid(attacker), damage, handle)
+Ext.RegisterListener("BeforeCharacterApplyDamage", function(target, attacker, hit, causeType)
+    if target == nil or attacker == nil or target.Character == nil or attacker.Character == nil then return end
+    local ok, err = pcall(OnHit, target.Character.MyGuid, attacker.Character.MyGuid, tostring(causeType))
     if not ok then SM.Log("set on-hit error:", err) end
+end)
+
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer ~= HIT_TIMER then return end
+    local list = pending
+    pending = {}
+    for _, p in ipairs(list) do
+        if SM.IsAlive(p[1]) then Osi.ApplyStatus(p[1], p[2], p[3], 0, p[4]) end
+    end
 end)
 
 -- Auras: every AURA_MS, enemies within the radius of a wearer of SMSET_<KEY>_<n> get SMSET_<KEY>_<n>_AURA for a few
@@ -119,14 +133,25 @@ local function PulseAuras()
             end
         end
     end
-    if #wearers == 0 then return end
+    -- Timed statuses on NPCs did not run out of combat (still there after 20 s), so leaving the radius removes it here.
+    local auraIds = {}
+    for _, set in ipairs(SM.Sets or {}) do
+        for n, b in pairs(set.Bonus) do
+            if b.Aura > 0 then auraIds[#auraIds + 1] = "SMSET_" .. set.Key .. "_" .. n .. "_AURA" end
+        end
+    end
     for _, c in pairs(all) do
         local g = SM.Guid(c)
         if Osi.CharacterIsDead(g) == 0 then
+            local inside = {}
             for _, w in ipairs(wearers) do
                 if Osi.CharacterIsEnemy(g, w[1]) == 1 and Osi.GetDistanceTo(g, w[1]) <= w[3] then
                     Osi.ApplyStatus(g, w[2], AURA_SECONDS, 1, w[1])
+                    inside[w[2]] = true
                 end
+            end
+            for _, id in ipairs(auraIds) do
+                if not inside[id] and Osi.HasActiveStatus(g, id) == 1 then Osi.RemoveStatus(g, id) end
             end
         end
     end

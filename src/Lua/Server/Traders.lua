@@ -24,7 +24,10 @@ local function GiveGoods(trader, treasure, level)
     Osi.GenerateTreasure(bag, treasure, level, trader)
     local ok, items = pcall(function() return Ext.GetItem(bag):GetInventoryItems() end)
     if ok and items ~= nil then
-        for _, it in ipairs(items) do Osi.ItemToInventory(it, trader, -1, 0, 0) end
+        for _, it in ipairs(items) do
+            Osi.NRD_ItemSetIdentified(it, 1)  -- GenerateTreasure leaves items unidentified (no "equip", "???" in shops)
+            Osi.ItemToInventory(it, trader, -1, 0, 0)
+        end
     end
     Osi.ItemRemove(bag)
 end

@@ -34,7 +34,7 @@ _Обновлено: 2026-10-14_
 ## Следующие шаги
 1. Прогнать `-Phase shadows` (по навыку каждого типа тени) и посмотреть скриншоты `shots\v\shadow_*.png`.
 2. Английские строки: заполнить `src/i18n/en.json` (ключи — `build/strings_ru.json`).
-3. Решение пользователя по арту (fal / локальная генерация) и Divinity Engine 2.
+3. Иконки ОТЛОЖЕНЫ (решение 2026-10-14). Divinity Engine 2 установлен: C:\Program Files (x86)\Steam\steamapps\common\The Divinity Engine 2\DivinityEngine2.exe (appid 664400) — можно использовать для своих эффектов частиц и правки шаблонов.
 
 ## Как тестировать
 1. `graphicSettings.lsx` → окно 1600x900 (см. MODLOG «Управление игрой»), `Osiris Data\ShadowMonarch_dev.txt` создать.

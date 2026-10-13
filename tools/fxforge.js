@@ -166,11 +166,14 @@ const COMPOSITES = [
     ['RS3_FX_Skills_Soul_Cast_Shout_Root_02', 'void', 0],
     ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.1],
+    ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_02', 'void', 0.15, ['Sound', 'CameraShake']],
   ]],
   // «Теневая завеса»: darkness pours out twice.
   ['SM_FX_Veil', [
     ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.35],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.25],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.5],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0],
     ['RS3_FX_Skills_Voodoo_Cast_Aoe_Voodoo_Purple_Root_01', 'void', 0],
   ]],
   // «Покров тени», «Теневой рывок»: the caster melts into shadow smoke.

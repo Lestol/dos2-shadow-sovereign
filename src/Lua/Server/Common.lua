@@ -50,7 +50,19 @@ function SM.DisplayName(char)
         local s = Ext.GetTranslatedString(handle, ref or "")
         if s ~= nil and s ~= "" then return s end
     end
-    return ref or "Тень"
+    return ref or SM.T("shadow")
+end
+
+-- A text in the game's language: SM.Texts (Generated.lua) holds its localization handle and the Russian fallback.
+function SM.T(key, ...)
+    local e = SM.Texts and SM.Texts[key]
+    local text = key
+    if e ~= nil then
+        local ok, s = pcall(Ext.GetTranslatedString, e[1], e[2])
+        text = (ok and s ~= nil and s ~= "") and s or e[2]
+    end
+    if select("#", ...) > 0 then return string.format(text, ...) end
+    return text
 end
 
 -- The Monarch: the player character who knows "Пленение тени".

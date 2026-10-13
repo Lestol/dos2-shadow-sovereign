@@ -85,7 +85,7 @@ end
 local function CallMerchant(monarch)
     local vars = SM.Vars()
     if Osi.CharacterIsInCombat(monarch) == 1 then
-        Osi.CharacterStatusText(monarch, "Не в бою")
+        Osi.CharacterStatusText(monarch, SM.T("notInCombat"))
         -- Give back the cooldown (not the AP: a scripted cast costs none, so a refund would be free AP).
         pcall(Osi.NRD_SkillSetCooldown, monarch, SKILL_CALL, 0.0)
         return

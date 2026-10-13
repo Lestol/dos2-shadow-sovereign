@@ -27,10 +27,8 @@ local TYPES = {
     { id = "WARLOCK",  status = "SMT_WARLOCK",  tags = { "LIZARD", "LIZARDS" },        names = { "Lizards_" } },
     { id = "WARRIOR",  status = "SMT_WARRIOR",  tags = { "HUMAN", "HUMANS" },          names = { "Humans_" } },
 }
-local TYPE_NAMES = {
-    SPAWN = "Теневое отродье", NECRO = "Теневой некромант", BEAST = "Теневой зверь", HUNTER = "Теневой охотник",
-    GUARDIAN = "Теневой страж", WARLOCK = "Теневой чернокнижник", WARRIOR = "Теневой воин", KNIGHT = "Теневой рыцарь",
-}
+-- Shadow type names come from the localization (SM.T, keys type_<TYPE>).
+local function TypeName(t) return SM.T("type_" .. (t or "KNIGHT")) end
 local TYPE_STATUS = { KNIGHT = "SMT_KNIGHT" }
 for _, t in ipairs(TYPES) do TYPE_STATUS[t.id] = t.status end
 
@@ -124,8 +122,8 @@ local function Dress(summon, owner, rec)
     Osi.SetTag(summon, "SM_SHADOW")
     Osi.ApplyStatus(summon, rec.Elite and "SM_SHADOW_ELITE" or "SM_SHADOW", -1.0, 1, owner)
     Osi.ApplyStatus(summon, TYPE_STATUS[rec.Type or "KNIGHT"] or "SMT_KNIGHT", -1.0, 1, owner)
-    local title = TYPE_NAMES[rec.Type or "KNIGHT"] or "Тень"
-    if rec.Elite then title = "Элита: " .. title end  -- no case changes: Lua strings are bytes, not UTF-8 letters
+    local title = TypeName(rec.Type)
+    if rec.Elite then title = SM.T("elite", title) end
     pcall(Osi.CharacterSetCustomName, summon, title .. " (" .. tostring(rec.Name) .. ")")
 end
 
@@ -205,9 +203,9 @@ local function OnArise(caster, corpse)
         vars.Fails[corpse] = fails
         if fails >= MAX_FAILS then
             Osi.SetTag(corpse, "SM_EXTRACT_LOCKED")
-            Osi.CharacterStatusText(caster, "Тень рассеялась...")
+            Osi.CharacterStatusText(caster, SM.T("lost"))
         else
-            Osi.CharacterStatusText(caster, "Тень сопротивляется (" .. fails .. "/" .. MAX_FAILS .. ")")
+            Osi.CharacterStatusText(caster, SM.T("resist", fails, MAX_FAILS))
         end
         return
     end
@@ -222,13 +220,13 @@ local function OnArise(caster, corpse)
         Elite = diff >= ELITE_LEVELS or Osi.IsBoss(corpse) == 1,
     }
     AddToRoster(caster, rec)
-    Osi.CharacterStatusText(caster, "Поднимись!")
+    Osi.CharacterStatusText(caster, SM.T("rise"))
 
     if #LiveShadows(caster) < ArmyCap(caster) then
         local x, y, z = Osi.GetPosition(corpse)
         Summon(caster, rec, x, y, z)
     else
-        Osi.ShowNotification(caster, (TYPE_NAMES[rec.Type] or "Тень") .. " вступает в войско")
+        Osi.ShowNotification(caster, SM.T("joins", TypeName(rec.Type)))
     end
 end
 
@@ -270,14 +268,14 @@ local function OnArmy(caster)
     EnsureMonarch(caster)
     local roster = SM.Vars().Shadows[caster] or {}
     if #roster == 0 then
-        Osi.CharacterStatusText(caster, "Войско пусто")
+        Osi.CharacterStatusText(caster, SM.T("armyEmpty"))
         return
     end
     local moved = GatherStragglers(caster)
     local free = ArmyCap(caster) - #LiveShadows(caster)
     local x, y, z = Osi.GetPosition(caster)
     local placed = SummonFromRoster(caster, free, x, y, z)
-    Osi.CharacterStatusText(caster, (placed + moved) == 0 and "Все тени уже здесь" or "Поднимитесь!")
+    Osi.CharacterStatusText(caster, (placed + moved) == 0 and SM.T("allHere") or SM.T("riseAll"))
 end
 
 -- "Return to my shadow": every shadow on the field dissolves; the army keeps them all.
@@ -288,7 +286,7 @@ local function OnDismiss(caster)
         ActiveMap(caster)[g] = nil
         Osi.CharacterDie(g, 0, "Physical", caster)
     end
-    Osi.CharacterStatusText(caster, #live > 0 and "Вернитесь в мою тень" or "Войско уже в тени")
+    Osi.CharacterStatusText(caster, #live > 0 and SM.T("dismiss") or SM.T("alreadyHidden"))
 end
 
 local function OnRecall(caster)
@@ -311,7 +309,7 @@ local function OnSacrifice(caster, shadow)
         Osi.CharacterSetHitpointsPercentage(caster, math.min(100, pct + 40))
     end
     Osi.CharacterAddSourcePoints(caster, 1)
-    Osi.CharacterStatusText(caster, "Тень поглощена")
+    Osi.CharacterStatusText(caster, SM.T("absorbed"))
 end
 
 -- After a map change summons are gone: raise the same number of shadows again next to their Monarch.

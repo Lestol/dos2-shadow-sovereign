@@ -101,6 +101,83 @@ function vanillaLooping() {
   return looping;
 }
 
+// Our own effects, assembled from parts of several vanilla ones: [name, [[vanilla source, palette, start offset (s),
+// component types to drop], ...]]. Each part's components keep their timing, shifted by the offset; the effect lasts
+// until the last part ends. Palette 'keep' leaves a part's own colours (the shadow cloud is already dark).
+const COMPOSITES = [
+  // «Пленение тени»: the corpse sinks into dark smoke, a void splash bursts out of the ground, souls rise.
+  ['SM_FX_Rise', [
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
+    ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0.1, ['Sound']],
+    ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.35, ['OverlayMaterial', 'Decal']],
+  ]],
+  // «Теневое войско»: a rift opens beside the caster and spills shadow smoke.
+  ['SM_FX_Gate', [
+    ['RS3_FX_Environment_Portal_02', 'keep', 0, ['Sound']],
+    ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0.1],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.5],
+  ]],
+  // «Теневые когти»: rending strikes of shadow on the target.
+  ['SM_FX_Claws', [
+    ['RS3_FX_Skills_Warrior_Impact_Weapon_02', 'void', 0, ['Sound']],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.05],
+    ['RS3_FX_GP_Combat_Hit_Void_01_Large', 'void', 0.12],
+  ]],
+  // «Казнь Повелителя»: a reaping blade, then the victim bursts into shadow.
+  ['SM_FX_Reap', [
+    ['RS3_FX_Skills_Soul_LivingEdge_Impact_01', 'void', 0],
+    ['RS3_FX_GP_Combat_CorpseExplosion_Void_01_Medium', 'void', 0.2, ['Sound']],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.3],
+  ]],
+];
+
+// One effect from parts: components are re-timed by the part's offset, put on their own tracks, given fresh ids;
+// dependencies are merged. The first part supplies the rest of the file (inputs, header).
+function compose(name, parts) {
+  const crypto = require('crypto');
+  const uuid = (s) => { const h = crypto.createHash('md5').update(s).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`; };
+  const comps = [];
+  const deps = new Set();
+  let track = 0;
+  let duration = 0;
+  parts.forEach(({ xml, offset }, pi) => {
+    for (const m of xml.matchAll(/<node id="DependentResource">\s*<attribute id="Object" type="22" value="([^"]+)" \/>/g)) deps.add(m[1]);
+    const partDuration = +((xml.match(/<node id="Effect">\s*<attribute id="Duration" type="6" value="([^"]+)"/) || [])[1] || 0);
+    duration = Math.max(duration, partDuration + offset);
+    let maxTrack = 0;
+    for (const m of xml.matchAll(/^(\t+)<node id="EffectComponent">[\s\S]*?^\1<\/node>\r?\n/gm)) {
+      let c = m[0];
+      const cut = c.indexOf('<children>');
+      let head = cut < 0 ? c : c.slice(0, cut);
+      const tail = cut < 0 ? '' : c.slice(cut);
+      head = head.replace(/(id="(?:StartTime|EndTime)" type="6" value=")([^"]+)(")/g, (x, a, v, b) => a + +(+v + offset).toFixed(4) + b);
+      head = head.replace(/(id="Track" type="5" value=")(\d+)(")/, (x, a, v, b) => { maxTrack = Math.max(maxTrack, +v); return a + (+v + track) + b; });
+      head = head.replace(/(id="ID" type="31" value=")([^"]+)(")/, (x, a, v, b) => a + uuid(`${name}:${pi}:${v}`) + b);
+      comps.push(head + tail);
+    }
+    track += maxTrack + 1;
+  });
+  let out = parts[0].xml.replace(/\r\n/g, '\n');
+  // Replace the children of a node found by its id, matching the closing tag by indentation (inner nodes are deeper).
+  const replaceChildren = (xml, nodeId, inner) => {
+    const m = new RegExp(`^(\\t*)<node id="${nodeId}">\\n`, 'm').exec(xml);
+    if (!m) throw new Error(`${name}: no ${nodeId}`);
+    const ind = m[1];
+    const open = xml.indexOf(`${ind}\t<children>\n`, m.index);
+    const close = xml.indexOf(`\n${ind}\t</children>\n`, open);
+    return xml.slice(0, open) + `${ind}\t<children>\n${inner}` + xml.slice(close + 1);
+  };
+  out = out.replace(/(<node id="Effect">\s*<attribute id="Duration" type="6" value=")[^"]+(")/, `$1${+duration.toFixed(4)}$2`);
+  out = replaceChildren(out, 'EffectComponents', comps.map((c) => c.replace(/\r\n/g, '\n')).join(''));
+  out = replaceChildren(out, 'Dependencies', [...deps].map((d) => `\t\t\t\t<node id="DependentResource">\n\t\t\t\t\t<attribute id="Object" type="22" value="${d}" />\n\t\t\t\t</node>\n`).join(''));
+  // One phase that plays once: a part's own phases may loop forever (the shadow cloud is an ambient effect).
+  if (/<node id="Phases">/.test(out)) {
+    out = replaceChildren(out, 'Phases', `\t\t\t\t\t\t<node id="Phase">\n\t\t\t\t\t\t\t<attribute id="Duration" type="6" value="${+duration.toFixed(4)}" />\n` +
+      `\t\t\t\t\t\t\t<attribute id="PlayCount" type="4" value="1" />\n\t\t\t\t\t\t</node>\n`);
+  }
+  return out;
+}
+
 // Dev preview: FX_PREVIEW=vanillaA,vanillaB node tools/build.js forges them unchanged as SM_FX_P_<n> (see tools/fxpreview.ps1).
 const PREVIEW = (process.env.FX_PREVIEW || '').split(',').filter(Boolean).map((src, i) => ['SM_FX_P_' + i, src, 'keep']);
 
@@ -112,17 +189,20 @@ module.exports = function forge(stage, modFolder) {
   const loops = vanillaLooping();
   const data = [];
   // Particles can attach another effect by name ("Attached Fx"); those are forged too, as SM_FX_Sub_*, in the parent's palette.
-  const queue = EFFECTS.concat(PREVIEW).map((e) => [...e]);
+  const queue = EFFECTS.concat(PREVIEW).map((e) => [...e]).concat(COMPOSITES.map(([name, parts]) => [name, null, null, null, parts]));
   const forged = new Set(queue.map((e) => e[0]));
-  while (queue.length) {
-    const [name, src, palette, strip] = queue.shift();
+  const part = (src, palette, strip) => {
     let xml = recolour(stripComponents(toXml(findVanilla(src), src), strip), palette);
     for (const [from, to] of Object.entries(MATERIAL_SWAP)) xml = xml.split(from).join(to);
-    xml = xml.replace(/(value="Attached Fx" \/>(?:(?!<node id="Property">)[\s\S])*?<attribute id="Value" type="22" value=")(RS3_FX_[^"]+)(")/g, (m, a, sub, b) => {
+    return xml.replace(/(value="Attached Fx" \/>(?:(?!<node id="Property">)[\s\S])*?<attribute id="Value" type="22" value=")(RS3_FX_[^"]+)(")/g, (m, a, sub, b) => {
       const subName = 'SM_FX_Sub_' + sub.replace(/^RS3_FX_(SubEffects_)?/, '');
       if (!forged.has(subName)) { forged.add(subName); queue.push([subName, sub, palette]); }
       return a + subName + b;
     });
+  };
+  while (queue.length) {
+    const [name, src, palette, strip, parts] = queue.shift();
+    const xml = parts ? compose(name, parts.map(([s, p, offset, st, scale]) => ({ xml: part(s, p, st), offset: offset || 0, scale }))) : part(src, palette, strip);
     const lsx = path.join(tmp, name + '.lsx');
     fs.writeFileSync(lsx, xml, 'utf8');
     divine('-a', 'convert-resource', '-s', lsx, '-d', path.join(outDir, name + '.lsfx'));
@@ -158,3 +238,4 @@ module.exports = function forge(stage, modFolder) {
   return [...forged];
 };
 module.exports.EFFECTS = EFFECTS;
+module.exports.COMPOSITES = COMPOSITES;

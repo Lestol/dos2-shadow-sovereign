@@ -15,7 +15,7 @@ local FAIL_PER_LEVEL = 20    -- % lost per level the corpse had above the caster
 local ELITE_LEVELS = 2       -- corpse this many levels above the caster (or a boss) gives an elite shadow
 local LIFETIME = 9999.0      -- seconds; topped up every minute
 
-local FX_RISE = "SM_FX_Arise"
+local FX_RISE = "SM_FX_Rise"
 
 -- Shadow types: status (look of the role + its skills), checked in this order.
 local TYPES = {

@@ -88,7 +88,7 @@ check('class gear is not Unique', Object.entries(entries)
 //    (bug: effects were packed but never played, because the engine looks them up via Content/Assets/Effects/*.lsf).
 {
   const fx = require(path.join(ROOT, 'tools', 'fxforge.js'));
-  const known = new Set(fx.EFFECTS.map((e) => e[0]));
+  const known = new Set(fx.EFFECTS.concat(fx.COMPOSITES).map((e) => e[0]));
   const used = new Set();
   const scan = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

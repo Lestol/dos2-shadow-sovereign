@@ -71,7 +71,7 @@ end
 -- "Зов теневого торговца": a merchant steps out of the Monarch's shadow and sinks back into the dark when the
 -- Monarch walks away (> LEAVE_DISTANCE), enters combat, changes map or calls him again.
 local SKILL_CALL = "Shout_SM_CallMerchant"
-local FX_CALL = "SM_FX_Arise"
+local FX_CALL = "SM_FX_Rise"
 local LEAVE_TIMER = "SM_MerchantLeave"
 local LEAVE_DISTANCE = 12.0
 

@@ -78,9 +78,9 @@ Ext.RegisterOsirisListener("ItemUnEquipped", 2, "after", OnEquipChange)
 
 -- On-hit set effects: a shadow carrying SMSET_<KEY>_<n>_S rolls the bonus's OnHit statuses on what it hits.
 -- Damage over time and surfaces don't count (a poison tick would otherwise keep re-poisoning). NRD_OnHit never fired
--- for shadow hits, so this hooks BeforeCharacterApplyDamage and applies the statuses a moment later, outside the hit.
+-- for shadow hits, so this hooks BeforeCharacterApplyDamage; the statuses are applied by the aura pulse (<= 2 s later):
+-- a TimerLaunch made inside the damage hook never fired.
 local NOT_A_HIT = { StatusTick = true, StatusEnter = true, SurfaceMove = true, SurfaceCreate = true, SurfaceStatus = true }
-local HIT_TIMER = "SM_SetOnHit"
 local pending = {}
 
 local function OnHit(target, attacker, causeType)
@@ -94,7 +94,6 @@ local function OnHit(target, attacker, causeType)
             end
         end
     end
-    if #pending > 0 then Osi.TimerLaunch(HIT_TIMER, 50) end
 end
 
 Ext.RegisterListener("BeforeCharacterApplyDamage", function(target, attacker, hit, causeType)
@@ -103,14 +102,15 @@ Ext.RegisterListener("BeforeCharacterApplyDamage", function(target, attacker, hi
     if not ok then SM.Log("set on-hit error:", err) end
 end)
 
-Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
-    if timer ~= HIT_TIMER then return end
+function SM.SetOnHitPending() return #pending end  -- dev: queued on-hit statuses
+
+local function ApplyPending()
     local list = pending
     pending = {}
     for _, p in ipairs(list) do
         if SM.IsAlive(p[1]) then Osi.ApplyStatus(p[1], p[2], p[3], 0, p[4]) end
     end
-end)
+end
 
 -- Auras: every AURA_MS, enemies within the radius of a wearer of SMSET_<KEY>_<n> get SMSET_<KEY>_<n>_AURA for a few
 -- seconds, so it fades soon after they leave the radius or the set is taken off.
@@ -159,7 +159,9 @@ end
 
 Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     if timer ~= AURA_TIMER then return end
-    local ok, err = pcall(PulseAuras)
+    local ok, err = pcall(ApplyPending)
+    if not ok then SM.Log("set on-hit error:", err) end
+    ok, err = pcall(PulseAuras)
     if not ok then SM.Log("set aura error:", err) end
     Osi.TimerLaunch(AURA_TIMER, AURA_MS)
 end)

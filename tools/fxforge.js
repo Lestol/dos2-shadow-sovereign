@@ -12,7 +12,7 @@ const CACHE = 'C:/Users/Daniil/DOS2-ref/fx/cache';
 // Glow colours (multiplied by the original brightness). Additive particles need light colours to show at all.
 const PALETTES = {
   void: [0.55, 0.18, 1.0],   // main Monarch violet
-  deep: [0.32, 0.05, 0.62],  // darker, for hands and auras
+  deep: [0.45, 0.1, 0.9],    // darker violet, for hands and auras (additive: too dark disappears)
   ghost: [0.72, 0.6, 1.0],   // pale spirits
   blood: [0.75, 0.08, 0.45], // magenta for debuffs
 };
@@ -22,7 +22,7 @@ const EFFECTS = [
   ['SM_FX_Prepare_Hand', 'RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Hand_01', 'void'],
   ['SM_FX_Cast_Root', 'RS3_FX_Skills_Voodoo_Cast_Aoe_Voodoo_Purple_Root_01', 'void'],
   ['SM_FX_Impact', 'RS3_FX_Skills_Voodoo_Curse_Impact_01', 'void'],
-  ['SM_FX_Arise', 'RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'ghost'],
+  ['SM_FX_Arise', 'RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', ['OverlayMaterial', 'Decal']], // green textures ignore tint
   ['SM_FX_Army', 'RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void'],
   ['SM_FX_Execute', 'RS3_FX_Skills_Soul_LivingEdge_Impact_01', 'void'],
   ['SM_FX_Absorb', 'RS3_FX_Skills_Soul_Impact_ReplenishSource_01', 'ghost'],
@@ -37,7 +37,12 @@ const EFFECTS = [
   ['SM_FX_Domain', 'RS3_FX_GP_Status_DeathResist_01', 'void'],
 ];
 
-const divine = (...a) => execFileSync(DIVINE, ['-g', 'dos2de', ...a], { stdio: 'pipe' });
+// Overlay materials whose texture has its own (non-violet) colour -> replacement material (GUID swap, incl. dependencies).
+const MATERIAL_SWAP = {
+  '30615386-2519-4b2e-ba3f-285adfa85506': '2579fca6-ef03-45c5-ba41-1d978f234fdb', // VoidWoken (greenish sheen) -> Void_01
+};
+
+const divine =(...a) => execFileSync(DIVINE, ['-g', 'dos2de', ...a], { stdio: 'pipe' });
 
 function findVanilla(name) {
   const banks = path.join(VANILLA, 'Effects_Banks');
@@ -58,6 +63,13 @@ function toXml(lsfx, tag) {
   const out = path.join(CACHE, tag + '.lsx');
   if (!fs.existsSync(out)) divine('-a', 'convert-resource', '-s', lsfx, '-d', out);
   return fs.readFileSync(out, 'utf8');
+}
+
+// Drops whole components whose texture is coloured (tinting cannot fix them). Optional 4th EFFECTS column.
+function stripComponents(xml, types) {
+  if (!types) return xml;
+  return xml.replace(/^(\t+)<node id="EffectComponent">[\s\S]*?^\1<\/node>\r?\n/gm,
+    (m) => (types.includes((m.match(/id="Type" type="23" value="([^"]+)"/) || [])[1]) ? '' : m));
 }
 
 function recolour(xml, palette) {
@@ -95,11 +107,30 @@ module.exports = function forge(stage, modFolder) {
   fs.mkdirSync(tmp, { recursive: true });
   const loops = vanillaLooping();
   const data = [];
-  for (const [name, src, palette] of EFFECTS) {
-    const xml = recolour(toXml(findVanilla(src), src), palette);
+  for (const [name, src, palette, strip] of EFFECTS) {
+    let xml = recolour(stripComponents(toXml(findVanilla(src), src), strip), palette);
+    for (const [from, to] of Object.entries(MATERIAL_SWAP)) xml = xml.split(from).join(to);
     const lsx = path.join(tmp, name + '.lsx');
     fs.writeFileSync(lsx, xml, 'utf8');
     divine('-a', 'convert-resource', '-s', lsx, '-d', path.join(outDir, name + '.lsfx'));
+    // The engine finds effects through an EffectBank resource (one .lsf per effect), not by file name alone.
+    const crypto = require('crypto');
+    const h = crypto.createHash('md5').update('SMFX:' + name).digest('hex');
+    const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+    const deps = [...xml.matchAll(/<node id="DependentResource">\s*<attribute id="Object" type="22" value="([^"]+)" \/>/g)]
+      .map((m) => `\t\t\t\t\t\t\t\t<node id="DependentResource">\n\t\t\t\t\t\t\t\t\t<attribute id="Object" type="22" value="${m[1]}" />\n\t\t\t\t\t\t\t\t</node>`);
+    const res = `<?xml version="1.0" encoding="utf-8"?>\n<save>\n\t<version major="3" minor="1" revision="8" build="0" lslib_meta="v1,bswap_guids" />\n` +
+      `\t<region id="EffectBank">\n\t\t<node id="EffectBank">\n\t\t\t<children>\n\t\t\t\t<node id="Resource">\n` +
+      `\t\t\t\t\t<attribute id="ID" type="22" value="${id}" />\n\t\t\t\t\t<attribute id="Localized" type="19" value="False" />\n` +
+      `\t\t\t\t\t<attribute id="EffectName" type="22" value="${name}" />\n\t\t\t\t\t<attribute id="Name" type="23" value="${name}" />\n` +
+      `\t\t\t\t\t<attribute id="SourceFile" type="30" value="Public/${modFolder}/Assets/Effects/Effects_Banks/${name}.lsfx" />\n` +
+      `\t\t\t\t\t<children>\n\t\t\t\t\t\t<node id="Dependencies">\n\t\t\t\t\t\t\t<children>\n${deps.join('\n')}\n\t\t\t\t\t\t\t</children>\n\t\t\t\t\t\t</node>\n\t\t\t\t\t</children>\n` +
+      `\t\t\t\t</node>\n\t\t\t</children>\n\t\t</node>\n\t</region>\n</save>\n`;
+    const resDir = path.join(stage, 'Public', modFolder, 'Content', 'Assets', 'Effects', '[PAK]_SM_Effects');
+    fs.mkdirSync(resDir, { recursive: true });
+    const resLsx = path.join(tmp, name + '.res.lsx');
+    fs.writeFileSync(resLsx, res, 'utf8');
+    divine('-a', 'convert-resource', '-s', resLsx, '-d', path.join(resDir, id + '.lsf'));
     const duration = (xml.match(/<node id="Effect">\s*<attribute id="Duration" type="6" value="([^"]+)"/) || [])[1] || '2';
     data.push(`\t\t\t\t<node id="EffectData">\n\t\t\t\t\t<attribute id="Duration" type="6" value="${duration}" />\n` +
       `\t\t\t\t\t<attribute id="Looping" type="19" value="${loops[src] ? 'True' : 'False'}" />\n` +

@@ -29,12 +29,26 @@ _Обновлено: 2026-10-14_
 - Торговцы на настоящих NPC (логика проверена на тестовом).
 - Видно ли CustomName теней в игре.
 - Насколько часто ИИ теней реально применяет навыки типа (ShadowAI пишет в лог строки `AI ...`).
-- Визуал проверялся скриншотами с ванильными эффектами; свои иконки/эффекты требуют fal или редактора.
+- Свои иконки требуют fal или редактора (отложены).
+
+## Свои эффекты (2026-10-14) — работают
+- `tools/fxforge.js` (зовётся из build.js): 17 ванильных .lsfx → перекраска в палитры void/deep/ghost/blood →
+  `Assets/Effects/Effects_Banks/SM_FX_*.lsfx` + effectsData.lsb + **EffectBank-ресурс на каждый эффект**
+  (`Content/Assets/Effects/[PAK]_SM_Effects/<uuid>.lsf`, без него эффект не рисуется). Имена ванили в Skill_/Status_
+  подменяются на SM_FX_* при сборке.
+- 4-я колонка EFFECTS — выкинуть компоненты (зелёные текстуры Arise), `MATERIAL_SWAP` — заменить материал-оверлей.
+- Проверка в игре: `powershell -File tools\fxshots.ps1` (все 17, или `-Fx a,b -Status X`) → `shots\fxall.png`.
+- Итог: фиолетовые Arise, Army (воронка), Execute, Absorb, Shout, SoulImpact, Prepare_Hand; тёмные Impact, Shattered;
+  Marked/Domain/Devotion видны. Prepare_Root/Cast_Root через PlayEffect не видны (у ванили так же — нужен реальный каст).
+  У Arise остались бледно-зелёные нити частиц (текстура) — можно доработать.
+- Элита: материал `RS3_FX_OverlayMaterial_Void_01` вместо мятного Ghost.
 
 ## Следующие шаги
 1. Прогнать `-Phase shadows` (по навыку каждого типа тени) и посмотреть скриншоты `shots\v\shadow_*.png`.
 2. Английские строки: заполнить `src/i18n/en.json` (ключи — `build/strings_ru.json`).
 3. Иконки ОТЛОЖЕНЫ (решение 2026-10-14). Divinity Engine 2 установлен: C:\Program Files (x86)\Steam\steamapps\common\The Divinity Engine 2\DivinityEngine2.exe (appid 664400) — можно использовать для своих эффектов частиц и правки шаблонов.
+4. Эффекты: посмотреть реальные касты в бою (Prepare/Cast_Root), при желании убрать зелёные нити у Arise,
+   дальше — свои шаблоны теней / торговец-тень.
 
 ## Как тестировать
 1. `graphicSettings.lsx` → окно 1600x900 (см. MODLOG «Управление игрой»), `Osiris Data\ShadowMonarch_dev.txt` создать.

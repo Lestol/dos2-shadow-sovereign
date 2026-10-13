@@ -50,6 +50,12 @@
    В следующий раз тестировать в ОТДЕЛЬНОМ профиле игры.
 5. Окружение после теста возвращено: graphicSettings.lsx (полный экран 1920x1080), удалены ShadowMonarch_dev.txt и
    ScriptExtenderSettings.json/OsirisExtenderSettings.json. Мод остался включён в профиле Mistres.
+6. СВОИ ЭФФЕКТЫ (.lsfx) НЕ ИГРАЮТ без EffectBank-ресурса: на каждый эффект нужен
+   `Public/<мод>/Content/Assets/Effects/[PAK]_<папка>/<uuid>.lsf` (регион EffectBank → Resource: ID, EffectName, Name,
+   SourceFile, Dependencies). Одних файлов в Effects_Banks и effectsData.lsb мало — эффект молча не рисуется. Делает tools/fxforge.js.
+7. Перекраска цвета не трогает ТЕКСТУРЫ: OverlayMaterial/Decal с цветной текстурой остаются зелёными. Лечится выкидыванием
+   компонента (4-я колонка EFFECTS) или заменой GUID материала (MATERIAL_SWAP). Аддитивные частицы с тёмной палитрой исчезают —
+   палитры должны быть яркими. Prepare/Cast *_Root эффекты через PlayEffect не видны и у ванили (нужна анимация каста).
 
 ## Управление игрой (1600x900, окно)
 - Главное меню: «Модификации» (1190,576).
@@ -163,3 +169,5 @@
     CharacterGiveReward на торговца, GetInventoryItems, уникальные предметы через ItemProgression*.
 
 - 2026-10-13: ЭТАП 0 начат. Собрано, но не проверено в игре: тестовые статусы SM_LOOK_1..6 (Void, VoidWoken, Ghost, DjinnGhost, Necrofire, Chameleon), dev-команды look N / totem / ally / enemy / units. Находка: статус может давать навыки (Skills) и WeaponOverride — так делать типы теней. СЛЕДУЮЩИЙ ШАГ: профиль SMTest в меню игры, туда сейв из backups\after-test-saves, затем look 1..6 и totem/ally/enemy. ВНИМАНИЕ: Osiris Data\ShadowMonarch_dev.txt ещё лежит (мост включён) — удалить, если не тестируем.
+- 2026-10-14: свои теневые эффекты заработали (EffectBank-ресурсы). Проверено скриншотами `tools\fxshots.ps1` все 17:
+  фиолетовые Arise/Army/Execute/Absorb/Shout/SoulImpact/Prepare_Hand, тёмные Impact/Shattered; элита — Void_01 вместо мятного призрака.

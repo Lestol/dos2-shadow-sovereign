@@ -84,5 +84,27 @@ check('item names without pipes', fs.readFileSync(path.join(DATA, 'ItemProgressi
 check('class gear is not Unique', Object.entries(entries)
   .filter(([n, e]) => /^(WPN|ARM)_SM_/.test(n) && e.fields.Unique === '1').map(([n]) => `${n}: Unique 1`));
 
+// 8. Every SM_FX_* name used anywhere is forged by fxforge, and fxforge writes the EffectBank resources
+//    (bug: effects were packed but never played, because the engine looks them up via Content/Assets/Effects/*.lsf).
+{
+  const fx = require(path.join(ROOT, 'tools', 'fxforge.js'));
+  const known = new Set(fx.EFFECTS.map((e) => e[0]));
+  const used = new Set();
+  const scan = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) scan(p);
+      else if (/\.(txt|lua|js|lsx)$/.test(e.name) && e.name !== 'fxforge.js') {
+        for (const m of fs.readFileSync(p, 'utf8').matchAll(/SM_FX_\w+/g)) used.add(m[0]);
+      }
+    }
+  };
+  scan(path.join(ROOT, 'src'));
+  scan(path.join(ROOT, 'tools'));
+  const problems = [...used].filter((n) => !known.has(n)).map((n) => `${n} is not in fxforge EFFECTS`);
+  if (!/EffectBank/.test(fs.readFileSync(path.join(ROOT, 'tools', 'fxforge.js'), 'utf8'))) problems.push('fxforge does not write EffectBank resources');
+  check('shadow effects exist and are registered', problems);
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

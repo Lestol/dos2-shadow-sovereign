@@ -179,15 +179,18 @@ const ICON_MAP = (() => {
   const used = new Set(BOOKS.map((b) => BOOK_BASE[b.school].icon));
   const statFiles = fs.readdirSync(dir).filter((f) => /^(Skill|Status)_/.test(f));
   for (const f of statFiles) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/data "Icon" "([^"]+)"/g)) used.add(m[1]);
+  // Gear keeps more of its own colour (soft style): otherwise every item turns the same violet.
   const visuals = path.join(dir, 'ItemProgressionVisuals.txt');
-  for (const m of fs.readFileSync(visuals, 'utf8').matchAll(/add namegroup "[^"]+","","([^"]+)"/g)) used.add(m[1]);
-  const map = require('./iconforge.js')(STAGE, MOD.folder, [...used]);
+  const gear = new Set();
+  for (const m of fs.readFileSync(visuals, 'utf8').matchAll(/add namegroup "[^"]+","","([^"]+)"/g)) gear.add(m[1]);
+  const maps = require('./iconforge.js')(STAGE, MOD.folder, [...used], [...gear]);
+  const map = maps.strong;
   for (const f of statFiles) {
     const p = path.join(dir, f);
     fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/data "Icon" "([^"]+)"/g, (m, i) => `data "Icon" "${map[i] || i}"`), 'utf8');
   }
-  fs.writeFileSync(visuals, fs.readFileSync(visuals, 'utf8').replace(/(add namegroup "[^"]+","",")([^"]+)(")/g, (m, a, i, b) => a + (map[i] || i) + b), 'utf8');
-  console.log(`icons: ${Object.keys(map).length} shadow-styled`);
+  fs.writeFileSync(visuals, fs.readFileSync(visuals, 'utf8').replace(/(add namegroup "[^"]+","",")([^"]+)(")/g, (m, a, i, b) => a + (maps.soft[i] || i) + b), 'utf8');
+  console.log(`icons: ${Object.keys(map).length} shadow-styled, ${Object.keys(maps.soft).length} gear (soft)`);
   return map;
 })();
 

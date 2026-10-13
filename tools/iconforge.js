@@ -131,7 +131,9 @@ function ramp(t) {
   }
   return STOPS[STOPS.length - 1][1];
 }
-function stylize(src) {
+// soft (gear): more of the item's own colour, lighter edges, thin rim — items stay told apart by colour.
+function stylize(src, soft = false) {
+  const keep = soft ? 0.72 : 0.15, edgeDark = soft ? 0.3 : 0.55, rim = soft ? [0.45] : [0.7, 0.35];
   const out = new Uint8Array(src.length);
   for (let y = 0; y < ICON; y++) {
     for (let x = 0; x < ICON; x++) {
@@ -140,16 +142,16 @@ function stylize(src) {
       const lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255;
       const c = ramp(Math.min(1, Math.pow(lum, 0.85) * 1.08));
       // Keep a little of the original colour so the drawing stays readable.
-      let rr = c[0] * 0.85 + r * 0.15, gg = c[1] * 0.85 + g * 0.15, bb = c[2] * 0.85 + b * 0.15;
+      let rr = c[0] * (1 - keep) + r * keep, gg = c[1] * (1 - keep) + g * keep, bb = c[2] * (1 - keep) + b * keep;
       // Darker towards the edges.
       const dx = (x + 0.5) / ICON - 0.5, dy = (y + 0.5) / ICON - 0.5;
       const d = Math.sqrt(dx * dx + dy * dy) / 0.7071;
-      const v = 1 - 0.55 * Math.max(0, Math.min(1, (d - 0.5) / 0.5)) ** 1.5;
+      const v = 1 - edgeDark * Math.max(0, Math.min(1, (d - 0.5) / 0.5)) ** 1.5;
       rr *= v; gg *= v; bb *= v;
       // Violet rim (2 px).
       const edge = Math.min(x, y, ICON - 1 - x, ICON - 1 - y);
-      if (edge < 2) {
-        const k = edge === 0 ? 0.7 : 0.35;
+      if (edge < rim.length) {
+        const k = rim[edge];
         rr = rr * (1 - k) + 150 * k; gg = gg * (1 - k) + 70 * k; bb = bb * (1 - k) + 255 * k;
       }
       out[o] = Math.round(Math.min(255, rr)); out[o + 1] = Math.round(Math.min(255, gg)); out[o + 2] = Math.round(Math.min(255, bb));
@@ -159,21 +161,22 @@ function stylize(src) {
   return out;
 }
 
-const newName = (v) => 'SMI_' + v;
+const newName = (v, soft) => (soft ? 'SMIS_' : 'SMI_') + v;
 
-function forge(stage, modFolder, names) {
-  const list = [...new Set(names)];
+// names: vanilla icons in the full shadow style; softNames: gear icons in the soft one. Returns { strong, soft } maps.
+function forge(stage, modFolder, names, softNames = []) {
+  const list = [...new Set(names)].map((n) => [n, false]).concat([...new Set(softNames)].map((n) => [n, true]));
   if (list.length > (ATLAS / ICON) ** 2) throw new Error('too many icons for one atlas: ' + list.length);
   const atlas = new Uint8Array(ATLAS * ATLAS * 4);
   const per = ATLAS / ICON;
   const uv = [];
-  list.forEach((name, i) => {
-    const img = stylize(vanillaIcon(name));
+  list.forEach(([name, soft], i) => {
+    const img = stylize(vanillaIcon(name), soft);
     const ax = (i % per) * ICON, ay = Math.floor(i / per) * ICON;
     for (let y = 0; y < ICON; y++) Buffer.from(img.buffer, y * ICON * 4, ICON * 4).copy(Buffer.from(atlas.buffer), ((ay + y) * ATLAS + ax) * 4);
     // Half-texel inset, like the vanilla UVs.
     const e = 0.5 / ATLAS;
-    uv.push({ key: newName(name), u1: ax / ATLAS + e, v1: ay / ATLAS + e, u2: (ax + ICON) / ATLAS - e, v2: (ay + ICON) / ATLAS - e });
+    uv.push({ key: newName(name, soft), u1: ax / ATLAS + e, v1: ay / ATLAS + e, u2: (ax + ICON) / ATLAS - e, v2: (ay + ICON) / ATLAS - e });
   });
   const ddsRel = `Public/${modFolder}/Assets/Textures/Icons/SM_Icons.dds`;
   fs.mkdirSync(path.join(stage, path.dirname(ddsRel)), { recursive: true });
@@ -250,7 +253,8 @@ ${nodes}
   execFileSync(path.resolve(__dirname, 'lslib', 'Packed', 'Tools', 'Divine.exe'),
     ['-g', 'dos2de', '-a', 'convert-resource', '-s', tmp, '-d', path.join(resDir, id + '.lsf')], { stdio: 'pipe' });
   fs.rmSync(tmp);
-  return Object.fromEntries(list.map((n) => [n, newName(n)]));
+  const pick = (soft) => Object.fromEntries(list.filter((e) => e[1] === soft).map(([n]) => [n, newName(n, soft)]));
+  return { strong: pick(false), soft: pick(true) };
 }
 
 module.exports = forge;
@@ -268,7 +272,8 @@ if (require.main === module && process.argv[2] === '--preview') {
   const img = new Uint8Array(W * H * 4).fill(30);
   for (let i = 3; i < img.length; i += 4) img[i] = 255;
   names.forEach((n, i) => {
-    const a = vanillaIcon(n), b = stylize(a);
+    const soft = n.startsWith('soft:'); if (soft) n = n.slice(5);
+    const a = vanillaIcon(n), b = stylize(a, soft);
     const ox = (i % cols) * (pair + 16) + 8, oy = Math.floor(i / cols) * (cell + 16) + 8;
     [a, b].forEach((src, k) => {
       for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) {

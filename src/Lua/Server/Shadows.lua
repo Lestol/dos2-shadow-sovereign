@@ -307,7 +307,10 @@ Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
     for _, g in pairs(Ext.GetAllCharacters()) do
         local ch = Ext.GetCharacter(g)
         if ch ~= nil and ch.IsPlayer and Osi.CharacterHasSkill(g, SKILL_ARISE) == 1 then
-            EnsureMonarch(g)
+            -- Re-apply on every load: a status instance saved by an older mod version keeps stale boosts
+            -- (the summon cap silently drops back to 1).
+            Osi.RemoveStatus(g, "SM_MONARCH")
+            Osi.ApplyStatus(g, "SM_MONARCH", -1.0, 1, g)
         end
     end
 end)

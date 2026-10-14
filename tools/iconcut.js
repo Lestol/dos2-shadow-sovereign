@@ -157,7 +157,8 @@ function sheet(rows, file) {
   fs.writeFileSync(file, encodePNG(W, H, img));
 }
 
-const keys = Object.keys(ALL).filter((k) => fs.existsSync(path.join(IN, `${k}_1.jpg`)));
+// Items wait for their own 3D models (user, 2026-10-15): pass --items to cut them anyway.
+const keys = Object.keys(ALL).filter((k) => fs.existsSync(path.join(IN, `${k}_1.jpg`)) && (ALL[k].kind !== 'item' || process.argv.includes('--items')));
 decodeAll(keys.flatMap((k) => [1, 2].map((v) => path.join(IN, `${k}_${v}.jpg`)).filter((f) => fs.existsSync(f))));
 const maskOf = skillMasks();
 const choiceFile = path.join(OUT, 'choice.json');

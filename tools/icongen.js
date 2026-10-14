@@ -1,6 +1,6 @@
 // Paid: generates the painted icon variants of tools/iconprompts.js with fal flux/dev (768², 2 per prompt, ~$0.03 a
 // prompt) into downloads/icons/<key>_1.jpg, <key>_2.jpg. Keys whose both files exist are skipped, so a rerun never pays
-// twice. Needs FAL_KEY in the environment.   node tools/icongen.js [key ...]
+// twice. Needs FAL_KEY in the environment.   node tools/icongen.js [key ...]  (no keys: skills + statuses, 50 prompts ≈ $1.5)
 const fs = require('fs');
 const path = require('path');
 const { ALL } = require('./iconprompts.js');
@@ -31,7 +31,8 @@ async function one(key) {
 (async () => {
   if (!process.env.FAL_KEY) throw new Error('FAL_KEY not set');
   fs.mkdirSync(OUT, { recursive: true });
-  const keys = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(ALL);
+  // Items wait for their own 3D models (user, 2026-10-15): only skills and statuses unless keys are given.
+  const keys = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(ALL).filter((k) => ALL[k].kind !== 'item');
   for (const k of keys) if (!ALL[k]) throw new Error('unknown key ' + k);
   const queue = [...keys];
   let made = 0, failed = 0;

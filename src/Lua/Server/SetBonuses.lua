@@ -41,8 +41,27 @@ local function Keep(target, status, on, source)
     end
 end
 
+-- The set's own look (SMSET_<KEY>_LOOK: a material overlay on the armour) for the set with the most pieces worn,
+-- from 2 pieces on; one look at a time so overlays never stack.
+local LOOK_FROM = 2
+local function RefreshLook(char)
+    local have = Worn(char)
+    local best, bestCount = nil, LOOK_FROM - 1
+    for _, set in ipairs(SM.Sets or {}) do
+        local count = 0
+        for _, p in ipairs(set.Pieces) do
+            if have[p] then count = count + 1 end
+        end
+        if count > bestCount then best, bestCount = set, count end
+    end
+    for _, set in ipairs(SM.Sets or {}) do
+        Keep(char, "SMSET_" .. set.Key .. "_LOOK", set == best, char)
+    end
+end
+
 function SM.RefreshSets(char)
     if not SM.Exists(char) then return end
+    RefreshLook(char)
     local shadows = SM.LiveShadows and SM.LiveShadows(char) or {}
     for _, r in ipairs(Reached(char)) do
         local id = "SMSET_" .. r.Set.Key .. "_" .. r.N

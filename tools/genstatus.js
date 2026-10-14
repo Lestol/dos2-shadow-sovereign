@@ -76,6 +76,20 @@ for (const s of require('./gengear.js').SETS) {
   }
 }
 
+// Each set's look (SetBonuses.lua RefreshLook): an overlay material on the wearer's armour, no boosts.
+const LOOKS = {
+  DUSK: ['SM_Mat_SetDusk', 'Броня окутана сумеречной дымкой.'],
+  CRIMSON: ['SM_Mat_SetCrimson', 'Броня тлеет алым туманом.'],
+  SWARM: ['SM_Mat_SetSwarm', 'Броня сочится ядовитой дымкой роя.'],
+  SOVEREIGN: ['SM_Mat_SetSovereign', 'Броня обращается в теневую материю.'],
+};
+for (const s of require('./gengear.js').SETS) {
+  const look = LOOKS[s.key];
+  if (!look) continue;
+  STATUSES.push([`SMSET_${s.key}_LOOK`, `Облик «${s.name}»`, look[1], 'Skill_Summoning_ShadowInfusion', 'Green', {},
+    { MaterialType: 'Overlay', Material: MAT(look[0]), MaterialApplyBody: 'No', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'No', MaterialApplyNormalMap: 'No' }]);
+}
+
 let status = '';
 let potion = '';
 for (const [id, name, desc, icon, color, boosts, extra] of STATUSES) {

@@ -361,3 +361,8 @@
   dialog, speaker) — DialogStartOneSpeakerDialog из Lua не вызывается. В диалоге цифры клавиатуры выбирают строку
   (scanmode). <font color> в строке диалога не красит (серый) — пометка «(на поле)» текстом. Старым Повелителям
   Order и ArmyMenu выдаются в GameStarted (Shadows.lua).
+- [x] 2026-10-14 облик комплектов: статус SMSET_<KEY>_LOOK (MaterialType Overlay, только броня) с материалами
+  SM_Mat_Set{Dusk,Crimson,Swarm,Sovereign} — клоны туманного материала cf65b4c2 (Deathfog) в цветах комплектов; Void_01
+  (2579fca6) на броне НЕ виден. SetBonuses.lua RefreshLook: облик комплекта с наибольшим числом надетых частей, от 2.
+  Проверка tools/looktest.sh (генерирует ST_SM_Gear_T<n> и надевает части). Статус облика появляется после события
+  экипировки (~1–2 с), проверять с задержкой.

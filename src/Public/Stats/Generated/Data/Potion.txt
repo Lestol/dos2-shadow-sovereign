@@ -266,3 +266,23 @@ data "EarthResistance" "-10"
 data "AirResistance" "-10"
 data "PoisonResistance" "-10"
 
+new entry "Stats_SMSET_DUSK_LOOK"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+
+new entry "Stats_SMSET_CRIMSON_LOOK"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+
+new entry "Stats_SMSET_SWARM_LOOK"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+
+new entry "Stats_SMSET_SOVEREIGN_LOOK"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+

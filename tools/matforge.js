@@ -15,6 +15,12 @@ const MATERIALS = [
   ['SM_Mat_ShadowSkin', '2579fca6-ef03-45c5-ba41-1d978f234fdb', { CubeMap: '0.35 0.08 0.9', SecondaryCubeMapBrightness: 3 }],
   // Elite shadows (Overlay on top of the skin): drifting violet smoke (vanilla "Deathfog" fog skin, recoloured).
   ['SM_Mat_ShadowSmoke', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.004 0 0.012', Color02: '0.12 0.02 0.35', ColorBorder: '0.45 0.1 1' }],
+  // Gear set looks (Overlay on the armour only, SMSET_<KEY>_LOOK): the same drifting fog in each set's colour, and
+  // near-black with a bright violet rim for the Sovereign set (the Void_01 shell did not show on armour).
+  ['SM_Mat_SetDusk', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.003 0 0.008', Color02: '0.08 0.015 0.22', ColorBorder: '0.35 0.08 0.8' }],
+  ['SM_Mat_SetCrimson', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.006 0 0.001', Color02: '0.18 0.005 0.025', ColorBorder: '0.9 0.06 0.1' }],
+  ['SM_Mat_SetSwarm', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.001 0.003 0', Color02: '0.02 0.09 0.01', ColorBorder: '0.3 0.75 0.05' }],
+  ['SM_Mat_SetSovereign', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0 0 0', Color02: '0.015 0 0.04', ColorBorder: '0.7 0.25 1' }],
 ];
 
 const id = (name) => {

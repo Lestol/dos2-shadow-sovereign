@@ -74,6 +74,10 @@ function Commands.merchant(args)
     return "merchant " .. tostring(m)
 end
 
+-- test <name|all>: run an in-game test (Tests.lua); tests: list them.
+function Commands.test(args) return SM.Tests.Run(args[1] or "all") end
+function Commands.tests() return table.concat(SM.Tests.order, " ") end
+
 function Commands.army()
     SM.DebugArmy(Host())
     return "army"

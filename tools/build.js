@@ -508,6 +508,8 @@ write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-
   `SM.TierLevel = { ${Object.values(TIER_LEVEL).join(', ')} }  -- tier N of class goods opens at this Monarch level\n` +
   'SM.Texts = {\n' + Object.entries(LUA_TEXT).map(([k, t]) => `    ${k} = { "${handleFrom('lua:' + k)}", "${t}" },`).join('\n') + '\n}\n' +
   `SM.ArmyMenu = { Dialog = "${ARMY_DIALOG}", Slots = { ${Array.from({ length: ARMY_SLOTS }, (_, i) => '"' + handleFrom('dlg:army_slot_' + (i + 1)) + '"').join(', ')} } }\n` +
+  // Class gear with its sales tier (in-game tests roll every item from its tier table).
+  'SM.Gear = {\n' + [1, 2, 3, 4].flatMap((t) => GEAR[t].map((id) => `    { Id = "${id}", Tier = ${t} },`)).join('\n') + '\n}\n' +
   'SM.MerchantTemplates = {\n' +
   [1, 2, 3, 4].map((a) => `    [${a}] = "SM_ShadowMerchant_Act${a}_${uuidFrom('merchant:act' + a)}",`).join('\n') + '\n}\n' +
   // Gear sets (tools/gengear.js): pieces and, per piece count, which statuses exist and the Lua-only effects.

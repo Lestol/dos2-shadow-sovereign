@@ -1,0 +1,65 @@
+#!/bin/sh
+# Run in-game tests (src/Lua/Server/Tests.lua) and print their results.
+#   sh tools/intest.sh [test ...]        default: all tests; reuses a running game, otherwise starts one (test env)
+#   BUILD=1  close the game, build and install the mod first (the .pak is locked while the game runs)
+#   CLOSE=1  close the game and restore the user's settings afterwards (tools/testenv.ps1 off)
+#   TEST_TIMEOUT=600  seconds per test
+# Exit code: 0 all passed, 1 a check failed or a test timed out, 2 the game or the build did not come up.
+cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
+OD="$USERPROFILE/Documents/Larian Studios/Divinity Original Sin 2 Definitive Edition/Osiris Data"
+LOG="$OD/ShadowSovereign_log.txt"
+RES="$OD/ShadowSovereign_test.txt"
+BIN="/c/Program Files (x86)/Steam/steamapps/common/Divinity Original Sin 2/DefEd/bin"
+ps1() { powershell -NoProfile -ExecutionPolicy Bypass -File "$@"; }
+running() { tasklist | grep -qi EoCApp; }
+send() { printf '%s\n' "$1" > "$OD/ShadowSovereign_cmd.txt"; }
+
+if [ -n "$BUILD" ]; then
+  taskkill //IM EoCApp.exe //F >/dev/null 2>&1; sleep 3
+  node tools/build.js > build/last_build.txt 2>&1 || { tail -20 build/last_build.txt; echo "BUILD FAILED"; exit 2; }
+  tail -1 build/last_build.txt
+fi
+
+if ! running; then
+  ps1 tools/testenv.ps1 on >/dev/null
+  : > "$LOG"
+  # Start-Process: the game must not inherit this script's output, or a caller's pipe never closes.
+  powershell -NoProfile -Command "Start-Process -FilePath '$(cygpath -w "$BIN")\\EoCApp.exe' -WorkingDirectory '$(cygpath -w "$BIN")'" >/dev/null
+  # Main menu -> "Continue" (the last save of profile SMTest), then wait for the dev bridge instead of fixed sleeps.
+  i=0; until grep -aq "dev bridge on" "$LOG" 2>/dev/null; do
+    i=$((i + 1)); [ $i -gt 60 ] && { echo "GAME DID NOT LOAD (no 'dev bridge on' in 5 min)"; exit 2; }
+    running || { echo "GAME EXITED"; exit 2; }
+    [ $i -ge 8 ] && [ $((i % 4)) -eq 0 ] && ps1 tools/drive.ps1 focus "click 1162 340" >/dev/null
+    sleep 5
+  done
+  send "lua local h=Osi.CharacterGetHostCharacter() pcall(Osi.DialogRequestStop,h) return 'ready'"; sleep 3
+fi
+
+if [ $# -eq 0 ]; then
+  set -- $(sh tools/cmd.sh tests 3 | tail -1 | sed 's/^.*Sovereign. //')
+fi
+FAILED=0
+for name in "$@"; do
+  rm -f "$RES"
+  send "test $name"
+  START=$(date +%s); SHOTS=""
+  while :; do
+    sleep 1
+    if [ -f "$RES" ]; then
+      for s in $(grep -a "^SHOT " "$RES" | cut -d' ' -f2); do
+        case " $SHOTS " in *" $s "*) ;; *) SHOTS="$SHOTS $s"; ps1 tools/shot.ps1 "shots/test_$s.png" -Scale 0.5 >/dev/null ;; esac
+      done
+      grep -aq "^END $name " "$RES" && break
+    fi
+    if [ $(( $(date +%s) - START )) -gt "${TEST_TIMEOUT:-600}" ]; then echo "TIMEOUT $name"; FAILED=1; break; fi
+    running || { echo "GAME EXITED during $name"; exit 2; }
+  done
+  [ -f "$RES" ] && { cat "$RES"; echo; grep -aq "FAIL" "$RES" && FAILED=1; }
+done
+
+if [ -n "$CLOSE" ]; then
+  taskkill //IM EoCApp.exe //F >/dev/null 2>&1
+  ps1 tools/testenv.ps1 off >/dev/null
+fi
+[ $FAILED -eq 0 ] && echo "ALL PASSED" || echo "SOME CHECKS FAILED"
+exit $FAILED

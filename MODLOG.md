@@ -463,3 +463,14 @@
 - База _TwoHandedSwords (IsTwoHanded Yes), требование как у всех вещей класса (Constitution 0), продажа по ярусу автоматически.
 - Грабли теста: CharacterEquipItem молча не надевает (1) предмет выше уровня персонажа, (2) неопознанный предмет из
   GenerateTreasure — сначала NRD_ItemSetIdentified(item,1). Osi.ItemToInventory(item, char, 1, 0, 0) — количество 1.
+
+## Тесты в игре: Tests.lua + tools/intest.sh (2026-10-14)
+- Почему ломались ручные проверки: FindValidPosition → nil; CharacterEquipItem молча игнорирует неопознанное и
+  выше уровня; кавычки lua через bash/PowerShell; sleep наугад; ход героя — клик по экрану; AttackedByObject ~2 раза
+  на удар; повторный раскол уже расколотой цели не даёт CharacterStatusApplied.
+- Игру из скрипта запускать через PowerShell Start-Process: процесс, запущенный из sh с &, наследует вывод, и
+  вызывающий пайп (| tail) не закрывается — фоновая задача «висит», хотя тест закончился.
+- Готовность игры — строка «dev bridge on» в журнале (вместо sleep 50+50). Холодный старт + тест first_blade = 158 с.
+- Ход игрока в бою завершается Osi.EndTurn(char). Удары оружием считать по BeforeCharacterApplyDamage с hit.HitWithWeapon.
+- Результаты: Osiris Data/ShadowSovereign_test.txt (текущий тест), строки «TEST …» в журнале.
+- Первые тесты: weapons (все 20 оружий/щитов: выпадают, надеваются, руки) — 96/96; first_blade — 9/9.

@@ -201,7 +201,7 @@ function T.Run(name)
     end
     local fn = T.tests[name]
     if fn == nil then return "no test " .. tostring(name) end
-    cur = { name = name, lines = {}, passed = 0, total = 0, ev = {}, spawned = {}, heroTurn = false, strikes = 0 }
+    cur = { name = name, lines = {}, passed = 0, total = 0, ev = {}, spawned = {}, heroTurn = false, strikes = 0, errors = 0, lastError = "" }
     local ctx = setmetatable({}, Ctx)
     cur.co = coroutine.create(function() fn(ctx) end)
     Out("BEGIN " .. name)
@@ -212,6 +212,21 @@ end
 Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     if timer == TICK then Step() end
 end)
+
+-- Lua errors logged by the mod while a test runs (handlers log "<name> error: ..." through SM.Log).
+local LogOrig = SM.Log
+SM.Log = function(...)
+    LogOrig(...)
+    if cur then
+        local p = {}
+        for i = 1, select("#", ...) do p[#p + 1] = tostring(select(i, ...)) end
+        local line = table.concat(p, " ")
+        if string.find(line, "error", 1, true) and string.sub(line, 1, 5) ~= "TEST " then
+            cur.errors = cur.errors + 1
+            cur.lastError = string.sub(line, 1, 160)
+        end
+    end
+end
 
 -- Event recording (only while a test runs).
 Ext.RegisterOsirisListener("CharacterStatusApplied", 3, "after", function(char, status, causer)
@@ -235,6 +250,171 @@ end)
 -- ======================================================================================================
 -- Tests
 -- ======================================================================================================
+
+-- ---------- skills cast the way the hotbar button does (CharacterUseSkill ..., 0, 0, 0: no forced checks) ----------
+Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
+    if cur then cur.ev[#cur.ev + 1] = { "cast", SM.Guid(char), skill } end
+end)
+Ext.RegisterOsirisListener("DialogStarted", 2, "after", function(dialog, inst)
+    if cur then cur.ev[#cur.ev + 1] = { "dialog", dialog, inst } end
+end)
+
+-- Returns fn() truthy within timeoutMs (checked every 250 ms), false otherwise (no abort).
+function Ctx:Soon(fn, timeoutMs)
+    local waited = 0
+    while true do
+        local ok, v = pcall(fn)
+        if ok and v then return v end
+        if waited >= timeoutMs then return false end
+        coroutine.yield(250); waited = waited + 250
+    end
+end
+
+-- Casts like the hotbar: cooldowns reset, AP and Source topped up first (only so that one turn can test them all).
+function Ctx:Cast(skill, target)
+    local h = self:Host()
+    self:Wait(1200)  -- the previous cast animation must finish, or the engine drops the new order
+    Osi.CharacterResetCooldowns(h)
+    Osi.CharacterAddActionPoints(h, 20)
+    Osi.CharacterAddSourcePoints(h, 3)
+    local before = self:Events("cast", function(e) return e[2] == h and e[3] == skill end)
+    local errsBefore = cur.errors
+    Osi.CharacterUseSkill(h, skill, target or h, 0, 0, 0)
+    local function done() return self:Events("cast", function(e) return e[2] == h and e[3] == skill end) > before end
+    local cast = self:Soon(done, 8000)
+    if not cast then
+        -- The engine drops an order given while the hero still moves/animates; a player would just click again.
+        self:Wait(2000)
+        Osi.CharacterUseSkill(h, skill, target or h, 0, 0, 0)
+        cast = self:Soon(done, 8000)
+        if cast then self:Note(skill .. " needed a second click (hero was busy)") end
+    end
+    self:Check(cast, skill .. " is cast")
+    self:Wait(1500)  -- skill properties and Lua handlers land
+    if cur.errors > errsBefore then self:Check(false, skill .. " without Lua errors (" .. cur.lastError .. ")") end
+    return cast
+end
+
+function Ctx:Vitality(c) local ch = Ext.GetCharacter(c) return ch and ch.Stats.CurrentVitality or 0 end
+
+T.Add("skills", function(t)
+    local h = t:Host()
+    t:Level(16)
+    if Osi.CharacterGetAbility(h, "Summoning") < 5 then Osi.CharacterAddAbility(h, "Summoning", 5 - Osi.CharacterGetAbility(h, "Summoning")) end
+    for _, s in ipairs({ "Target_SM_Arise", "Shout_SM_ShadowArmy", "Shout_SM_Recall", "Shout_SM_Command", "Shout_SM_DarkRestoration",
+        "Shout_SM_MonarchDomain", "Shout_SM_Awakening", "Shout_SM_ShadowBurst", "Shout_SM_KillingIntent", "Shout_SM_Stealth",
+        "Shout_SM_ShadowArmor", "Shout_SM_Devotion", "Shout_SM_DarkVeil", "Shout_SM_Dismiss", "Shout_SM_CallMerchant", "Shout_SM_Order",
+        "Shout_SM_Eclipse", "Shout_SM_ArmyMenu", "Target_SM_ShadowExchange", "Target_SM_Sacrifice", "Target_SM_RulersAuthority",
+        "Target_SM_CrushingGrip", "Target_SM_ArmorBreak", "Target_SM_Repulse", "Target_SM_Execute", "Target_SM_ShadowClaws",
+        "Target_SM_MarkOfMonarch", "Target_SM_ShadowCollapse", "Rush_SM_ShadowRush" }) do
+        if Osi.CharacterHasSkill(h, s) == 0 then Osi.CharacterAddSkill(h, s, 0) end
+    end
+    t:Dismiss()
+    -- Fort Joy's collar (SOURCE_MUTED) blocks every Source skill and the max is 1 point there: lift both for the test.
+    if Osi.HasActiveStatus(h, "SOURCE_MUTED") == 1 then t:Note("hero wears the Fort Joy collar (SOURCE_MUTED): Source skills are blocked in normal play there") end
+    Osi.RemoveStatus(h, "SOURCE_MUTED")
+    pcall(Osi.CharacterOverrideMaxSourcePoints, h, 3)
+
+    -- Out of combat
+    local dialogs = t:Events("dialog")
+    if t:Cast("Shout_SM_ArmyMenu") then
+        t:Check(t:Soon(function() return t:Events("dialog") > dialogs end, 4000), "Army menu dialog opens")
+        pcall(Osi.DialogRequestStop, h)
+        t:Wait(1000)
+    end
+    local mode = SM.OrderMode and SM.OrderMode(h)
+    if t:Cast("Shout_SM_Order") then t:Check(SM.OrderMode(h) ~= mode, "Order switches the army mode (" .. tostring(mode) .. " -> " .. tostring(SM.OrderMode(h)) .. ")") end
+    while SM.OrderMode(h) ~= "ATTACK" do Osi.CharacterUseSkill(h, "Shout_SM_Order", h, 1, 1, 1) t:Wait(800) end
+    local function merchant() for _, g in pairs(Ext.GetAllCharacters()) do if Osi.IsTagged(g, "SM_MERCHANT") == 1 and SM.IsAlive(g) then return g end end end
+    if t:Cast("Shout_SM_CallMerchant") then t:Check(t:Soon(merchant, 4000), "Call Merchant brings a merchant") end
+
+    -- Corpse to bind and an enemy to hit
+    local corpse = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 3, angle = 180 })
+    Osi.CharacterDie(corpse, 0, "Physical", h)
+    t:Until(function() return Osi.CharacterIsDead(corpse) == 1 end, 4000, "corpse ready")
+    local enemy = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 16, faction = "Evil NPC", immortal = true, dist = 3 })
+    local function fresh()  -- full health, no armour, no leftover statuses: effects become measurable
+        Osi.CharacterSetHitpointsPercentage(enemy, 100)
+        pcall(Osi.CharacterSetArmorPercentage, enemy, 0)
+        pcall(Osi.CharacterSetMagicArmorPercentage, enemy, 0)
+        for _, s in ipairs({ "SM_SHATTERED", "SM_MARKED", "KNOCKED_DOWN", "FEAR", "BLIND", "BLEEDING" }) do Osi.RemoveStatus(enemy, s) end
+        t:Wait(600)  -- the engine applies the new hit points a moment later
+        return Ext.GetCharacter(enemy).Stats.CurrentVitality
+    end
+    local function hits(skill, statuses)
+        local hp = fresh()
+        if t:Cast(skill, enemy) then
+            if hp ~= nil then t:Check(t:Vitality(enemy) < hp, skill .. " damages the target") end
+            for _, s in ipairs(statuses or {}) do t:Check(Osi.HasActiveStatus(enemy, s) == 1, skill .. " applies " .. s) end
+        end
+    end
+    local function onEnemy(skill, statuses)  -- no damage expected
+        fresh()
+        if t:Cast(skill, enemy) then for _, s in ipairs(statuses) do t:Check(Osi.HasActiveStatus(enemy, s) == 1, skill .. " applies " .. s) end end
+    end
+    local function onSelf(skill, status)
+        if t:Cast(skill, h) and status then t:Check(Osi.HasActiveStatus(h, status) == 1, skill .. " gives " .. status) end
+    end
+
+    t:Fight(enemy, 1, function(t)
+        local roster = #(SM.Vars().Shadows[h] or {})
+        if t:Cast("Target_SM_Arise", corpse) then
+            t:Check(#(SM.Vars().Shadows[h] or {}) > roster or Osi.IsTagged(corpse, "SM_EXTRACTED") == 1 or Osi.IsTagged(corpse, "SM_EXTRACT_LOCKED") == 1, "Bind Shadow takes the corpse")
+        end
+        if t:Cast("Shout_SM_Dismiss", h) then t:Check(t:Soon(function() return #SM.LiveShadows(h) == 0 end, 5000), "Dismiss sends the army away") end
+        if t:Cast("Shout_SM_ShadowArmy", h) then t:Check(t:Soon(function() return #SM.LiveShadows(h) > 0 end, 8000), "Shadow Army summons shadows") end
+        local live = SM.LiveShadows(h)
+        local s1 = live[1]
+        if s1 then
+            local x, y, z = Osi.GetPosition(h)
+            Osi.TeleportToPosition(s1, x + 15, y, z, "", 0, 0)
+            t:Wait(800)
+            if t:Cast("Shout_SM_Recall", h) then t:Check(t:Soon(function() return Osi.GetDistanceTo(s1, h) < 6 end, 4000), "Recall brings shadows back") end
+            if t:Cast("Shout_SM_Command", s1) then t:Check(Osi.HasActiveStatus(s1, "SM_COMMAND") == 1, "Command: shadow gets SM_COMMAND") end
+            if t:Cast("Shout_SM_Awakening", s1) then t:Check(Osi.HasActiveStatus(s1, "SM_AWAKENED") == 1, "Awakening: shadow gets SM_AWAKENED") end
+            if t:Cast("Shout_SM_Devotion", s1) then t:Check(Osi.HasActiveStatus(s1, "SM_DEVOTION") == 1, "Devotion: shadow gets SM_DEVOTION") end
+            local hx, _, hz = Osi.GetPosition(h)
+            if t:Cast("Target_SM_ShadowExchange", s1) then
+                local nx, _, nz = Osi.GetPosition(h)
+                t:Check(math.abs(nx - hx) + math.abs(nz - hz) > 0.5, "Shadow Exchange swaps places")
+            end
+        else
+            t:Check(false, "a shadow on the field for summon-target skills")
+        end
+        Osi.CharacterSetHitpointsPercentage(h, 50)
+        t:Wait(600)
+        local hhp = t:Vitality(h)
+        if t:Cast("Shout_SM_DarkRestoration", h) then t:Check(t:Vitality(h) > hhp, "Dark Restoration heals the Sovereign") end
+        onSelf("Shout_SM_MonarchDomain", "SM_MONARCH_DOMAIN")
+        onSelf("Shout_SM_ShadowArmor", "SM_SHADOW_ARMOR")
+        onSelf("Shout_SM_Eclipse", "SM_ECLIPSE")
+        onSelf("Shout_SM_Stealth", "INVISIBLE")
+        Osi.RemoveStatus(h, "INVISIBLE")
+        Osi.RemoveStatus(h, "SM_ECLIPSE")
+
+        hits("Target_SM_CrushingGrip", { "SM_SHATTERED" })
+        hits("Target_SM_ArmorBreak", { "SM_SHATTERED" })
+        hits("Target_SM_RulersAuthority", { "KNOCKED_DOWN" })
+        hits("Target_SM_ShadowClaws", { "BLEEDING" })
+        hits("Target_SM_Execute")
+        hits("Target_SM_ShadowCollapse", { "SM_SHATTERED", "KNOCKED_DOWN" })
+        hits("Rush_SM_ShadowRush")
+        hits("Shout_SM_ShadowBurst")
+        local ex, _, ez = Osi.GetPosition(enemy)
+        hits("Target_SM_Repulse")
+        local mx, _, mz = Osi.GetPosition(enemy)
+        t:Check(math.abs(mx - ex) + math.abs(mz - ez) > 0.5, "Repulse pushes the target")
+        onEnemy("Target_SM_MarkOfMonarch", { "SM_MARKED" })
+        onEnemy("Shout_SM_KillingIntent", { "FEAR" })
+        onEnemy("Shout_SM_DarkVeil", { "BLIND" })
+
+        live = SM.LiveShadows(h)
+        if live[1] then
+            local n = #live
+            if t:Cast("Target_SM_Sacrifice", live[1]) then t:Check(t:Soon(function() return #SM.LiveShadows(h) < n end, 4000), "Sacrifice consumes the shadow") end
+        end
+    end)
+end)
 
 -- Hot reload must not duplicate listeners: one timer event reaches exactly one handler, whatever the reload count.
 Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)

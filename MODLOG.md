@@ -391,3 +391,8 @@
     собраны заново (Netherswap disappear overlay, всплески Пустоты): без дыма-квадрата они стали невидимы.
   Важно: fxshots снимает в фиксированный момент — короткие эффекты то видны, то нет; сравнивать по нескольким кадрам
   и реальным кастом (castbatch).
+- [x] 2026-10-14 создание персонажа: PreviewEquipmentSet = Class_ShadowSovereign_Preview (src/Public/Stats/Generated/
+  Equipment.txt: 5 частей Dusk + WPN_SM_HunterStaff) — проверено, на всех расах один набор. Панель шаблона показывает
+  ровно 3 навыка: 6 навыков в SkillSet сдвигали значки → SkillSet = Arise, ShadowArmy, CrushingGrip; Dismiss/Order/
+  ArmyMenu выдаёт SM.GrantUtility (GameStarted и CharacterLearnedSkill Arise) — проверено новой игрой.
+  Шаблон в списке листается стрелкой «влево» (x 1262, y 676), «Повелитель Теней» — 11-й после «Боец».

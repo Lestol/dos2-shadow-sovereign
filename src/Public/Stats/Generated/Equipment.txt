@@ -1,0 +1,14 @@
+new equipment "Class_ShadowSovereign_Preview"
+add equipmentgroup
+add equipment entry "ARM_SM_ShadowHood"
+add equipmentgroup
+add equipment entry "ARM_SM_DuskCoat"
+add equipmentgroup
+add equipment entry "ARM_SM_DuskGloves"
+add equipmentgroup
+add equipment entry "ARM_SM_DuskPants"
+add equipmentgroup
+add equipment entry "ARM_SM_DuskBoots"
+add equipmentgroup
+add equipment entry "WPN_SM_HunterStaff"
+

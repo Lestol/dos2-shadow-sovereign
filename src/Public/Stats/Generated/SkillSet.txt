@@ -1,7 +1,4 @@
 new skillset "Class_ShadowSovereign"
 add skill "Target_SM_Arise"
 add skill "Shout_SM_ShadowArmy"
-add skill "Shout_SM_Dismiss"
-add skill "Shout_SM_Order"
-add skill "Shout_SM_ArmyMenu"
 add skill "Target_SM_CrushingGrip"

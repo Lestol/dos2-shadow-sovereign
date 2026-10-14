@@ -48,6 +48,15 @@ end
 
 -- The game allows one summon; SM_MONARCH lifts MaxSummons by 9. The army size is limited by ArmyCap
 -- (2 + Summoning + gear set bonuses, at most 10).
+-- Free utility skills of every Monarch. Not in the class skill set: the character creation panel shows only 3 skills
+-- (more pushed the icons out of place), so they are granted here (load, and when «Пленение тени» is learned).
+local UTILITY = { "Shout_SM_Dismiss", "Shout_SM_Order", "Shout_SM_ArmyMenu" }
+function SM.GrantUtility(char)
+    for _, s in ipairs(UTILITY) do
+        if Osi.CharacterHasSkill(char, s) == 0 then Osi.CharacterAddSkill(char, s, 0) end
+    end
+end
+
 local function EnsureMonarch(char)
     if Osi.HasActiveStatus(char, "SM_MONARCH") == 0 then
         Osi.ApplyStatus(char, "SM_MONARCH", -1.0, 1, char)
@@ -492,9 +501,7 @@ Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
         if ch ~= nil and ch.IsPlayer and Osi.CharacterHasSkill(g, SKILL_ARISE) == 1 then
             -- Re-apply on every load: a status instance saved by an older mod version keeps stale boosts
             -- (the summon cap silently drops back to 1).
-            for _, s in ipairs({ SKILL_ORDER, "Shout_SM_ArmyMenu" }) do
-                if Osi.CharacterHasSkill(g, s) == 0 then Osi.CharacterAddSkill(g, s, 0) end
-            end
+            SM.GrantUtility(g)
             Osi.RemoveStatus(g, "SM_MONARCH")
             Osi.ApplyStatus(g, "SM_MONARCH", -1.0, 1, g)
         end
@@ -508,7 +515,10 @@ Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "before", function(obj)
 end)
 
 Ext.RegisterOsirisListener("CharacterLearnedSkill", 2, "after", function(char, skill)
-    if skill == SKILL_ARISE then EnsureMonarch(SM.Guid(char)) end
+    if skill == SKILL_ARISE then
+        EnsureMonarch(SM.Guid(char))
+        SM.GrantUtility(SM.Guid(char))
+    end
 end)
 
 local function Guarded(name, fn, ...)

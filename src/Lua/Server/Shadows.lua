@@ -139,7 +139,7 @@ local function Dress(summon, owner, rec)
     if SM.OrderMode and SM.OrderMode(owner) == "HOLD" then Osi.ApplyStatus(summon, "SM_HOLD", -1.0, 1, owner) end
     local title = TypeName(rec.Type)
     if rec.Elite then title = SM.T("elite", title) end
-    pcall(Osi.CharacterSetCustomName, summon, title .. " (" .. tostring(rec.Name) .. ")")
+    pcall(Osi.CharacterSetCustomName, summon, title .. " (" .. SM.RecName(rec) .. ")")
 end
 
 -- The engine scales a summon by its owner's level and Summoning only when it is created, so every shadow remembers
@@ -164,6 +164,11 @@ local function Summon(owner, rec, x, y, z, fx)
         return nil
     end
     summon = SM.Guid(summon)
+    if rec.NameHandle == nil then
+        -- Older roster entries kept only the text: the fresh summon still carries its template's name handle.
+        local _, handle = SM.DisplayName(summon)
+        rec.NameHandle = handle
+    end
     if rec.Type == nil then
         -- Roster entries from old mod versions have no type: read it from the risen body (its template's race tags).
         rec.Type = Classify(summon, nil)
@@ -209,7 +214,7 @@ local function OnArise(caster, corpse)
 
     local fullTemplate = Osi.GetTemplate(corpse) or ""
     local template = SM.Guid(fullTemplate)
-    local name = SM.DisplayName(corpse)
+    local name, nameHandle = SM.DisplayName(corpse)
     local corpseLevel = SM.Level(corpse)
     local diff = corpseLevel - SM.Level(caster)
     local chance = 100
@@ -238,6 +243,7 @@ local function OnArise(caster, corpse)
     local rec = {
         Template = template,
         Name = name,
+        NameHandle = nameHandle,
         Level = corpseLevel,
         Type = Classify(corpse, fullTemplate),
         Elite = diff >= ELITE_LEVELS or Osi.IsBoss(corpse) == 1,
@@ -656,7 +662,7 @@ end
 function SM.ShadowTitle(rec)
     local title = TypeName(rec.Type)
     if rec.Elite then title = SM.T("elite", title) end
-    return title .. " (" .. tostring(rec.Name) .. ")"
+    return title .. " (" .. SM.RecName(rec) .. ")"
 end
 
 -- One chosen shadow rises next to its Monarch (false when the army is at its cap).

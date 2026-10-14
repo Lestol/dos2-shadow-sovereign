@@ -48,9 +48,19 @@ function SM.DisplayName(char)
     local handle, ref = Osi.CharacterGetDisplayName(char)
     if handle ~= nil then
         local s = Ext.GetTranslatedString(handle, ref or "")
+        if s ~= nil and s ~= "" then return s, handle end
+    end
+    return ref or SM.T("shadow"), handle
+end
+
+-- Name of the enemy a shadow was made from, in the current game language (the roster keeps the localization
+-- handle; plain Name is the text from the language the shadow was bound in, used as fallback).
+function SM.RecName(rec)
+    if rec.NameHandle ~= nil then
+        local s = Ext.GetTranslatedString(rec.NameHandle, "")
         if s ~= nil and s ~= "" then return s end
     end
-    return ref or SM.T("shadow")
+    return tostring(rec.Name)
 end
 
 -- A text in the game's language: SM.Texts (Generated.lua) holds its localization handle and the Russian fallback.

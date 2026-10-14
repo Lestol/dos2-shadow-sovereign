@@ -221,6 +221,9 @@ local function SafeSpot(shadow)
 end
 
 -- Higher ground for a hunter (DOS2 gives a damage bonus from height): a spot within 4 m at least 1.2 m higher.
+local climbed = {}  -- [hunter] = true after it climbed in this fight
+Ext.RegisterOsirisListener("ObjectLeftCombat", 2, "after", function(obj) climbed[SM.Guid(obj)] = nil end)
+
 local function HighGround(shadow)
     local x, y, z = Osi.GetPosition(shadow)
     local best, bx, bz = y + 1.2, nil, nil
@@ -277,7 +280,8 @@ local function Position(shadow, role, owner)
                 SM.Log("AI KITE", role, string.sub(shadow, 1, 8), "from", string.sub(threat, 1, 8))
                 return true
             end
-        elseif role == "HUNTER" and #Around(shadow, RANGE.Target_SMS_Arrow, true) > 0 then
+        elseif role == "HUNTER" and not climbed[shadow] and #Around(shadow, RANGE.Target_SMS_Arrow, true) > 0 then
+            climbed[shadow] = true  -- once per fight: no climbing every turn instead of shooting
             local x, y, z = HighGround(shadow)
             if x ~= nil and MoveThen(shadow, x, y, z) then
                 SM.Log("AI HIGH", role, string.sub(shadow, 1, 8))
@@ -308,6 +312,23 @@ Act = function(shadow, moved)
     if skill == nil or Osi.CharacterHasSkill(shadow, skill) ~= 1 then return end
     defendAround = (SM.OrderMode and owner and SM.OrderMode(owner) == "DEFEND") and owner or nil
     local target = ChooseTarget(shadow, role, skill, owner)
+    -- Spread out: a melee shadow whose target is already taken by another shadow (or that has none in reach) walks to
+    -- a free enemy within 8 m instead of queueing behind its allies, then acts there.
+    if not moved and MELEE[role] and role ~= "BEAST" and SM.OrderMode(owner) == "ATTACK"
+        and (target == nil or Crowd(target, shadow) >= 1) then
+        local free = Pick(Around(shadow, 8, true), function(g)
+            if g == target or InHazard(g) or Crowd(g, shadow) > 0 then return nil end
+            return Value(g, owner) - Dist(shadow, g) * 5
+        end)
+        if free ~= nil then
+            local x, y, z = Away(free, shadow, -1.3)  -- next to the free enemy, on our side
+            if MoveThen(shadow, x, y, z) then
+                defendAround = nil
+                SM.Log("AI SPREAD", role, string.sub(shadow, 1, 8), "->", string.sub(free, 1, 8))
+                return
+            end
+        end
+    end
     defendAround = nil
     if target == nil then return end
     if target ~= shadow and role ~= "NECRO" and Osi.CharacterIsEnemy(shadow, target) == 1 and HpPct(target) < FINISH_HP then
@@ -317,7 +338,7 @@ Act = function(shadow, moved)
     end
     -- No forced cooldown reset and no ignored checks: AP, cooldown and range still apply.
     Osi.CharacterUseSkill(shadow, skill, target, 0, 0, 0)
-    SM.Log("AI", role, string.sub(shadow, 1, 8), skill, "->", string.sub(target, 1, 8))
+    SM.Log("AI", role, string.sub(shadow, 1, 8), skill, "->", string.sub(target, 1, 8), MELEE[role] and ("crowd " .. Crowd(target, shadow)) or "")
 end
 
 -- Remember what the Monarch hits (attacks and skills alike).

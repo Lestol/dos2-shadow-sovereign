@@ -118,11 +118,14 @@ _Обновлено: 2026-10-14 (сессия с нового аккаунта)_
 
 ## ТЕКУЩЕЕ: Divinity Engine 2 (2026-10-14, пользователь разрешил, делаю автономно)
 План: подключить мод проектом → проверить, что открывается → тестовый эффект частиц в Effect Editor → встроить в сборку.
-СОЗДАНО в папке игры (Data = C:Program Files (x86)SteamsteamappscommonDivinity Original Sin 2DefEdData) — убрать после работы,
-иначе игра может грузить мод дважды (рыхлые файлы + pak):
-  DataModsShadowSovereign_320052ae-…, DataPublicShadowSovereign_320052ae-…, DataProjectsShadowSovereign_320052ae-…
-  (до нас в Data были: ModsDivinityOrigins_1301db3d-… (создал редактор 2026-10-13), пустая Editor; Public и Projects не было).
-Редактор: Config.xml DataPath = Data игры; DataEditor пуст → нет гизмо/сферы предпросмотра (в журнале ошибки, не критично).
+СОЗДАНО в папке игры (Data = `C:\Program Files (x86)\Steam\steamapps\common\Divinity Original Sin 2\DefEd\Data`) — убрать
+после работы, иначе игра может грузить мод дважды (рыхлые файлы + pak):
+  `Data\Mods\ShadowSovereign_320052ae-…`, `Data\Public\ShadowSovereign_320052ae-…`, `Data\Projects\ShadowSovereign`
+  (папка проекта = имя мода БЕЗ UUID, иначе редактор не видит проект: «Could not load project at path …/Projects/ShadowSovereign»).
+  До нас в Data были: `Mods\DivinityOrigins_1301db3d-…` (создал редактор 2026-10-13), пустая `Editor`; Public и Projects не было.
+Редактор: `DefEd\Config\Config.xml` DataPath = Data игры; `Data\Editor` пуст → нет гизмо/сферы предпросмотра (ошибки в
+журнале, не критично). Журналы: `The Divinity Engine 2\DefEd\log.txt`, `errors.txt`. Скриншоты: `tools/shot.ps1 … -Proc DivinityEngine2`,
+клики: WinDrive.ps1 `-Proc DivinityEngine2` (список проектов листается `wheel`).
 
 ## Тестовое место (2026-10-14)
 Профиль SMTest, «Продолжить» = QuickSave_1: Форт Радость, пустой песчаный пляж (181, −17.2, 80), ближе 40 м никого.

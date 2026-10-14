@@ -1,7 +1,7 @@
 # Screenshot of the game window's client area (PrintWindow with PW_RENDERFULLCONTENT, works for DX11 windows).
-#   powershell -File tools\shot.ps1 shots\name.png [-Scale 0.5]
-# Writes the full image and <name>_small.png scaled by -Scale.
-param([string]$Out = "shots\shot.png", [double]$Scale = 0.5)
+#   powershell -File tools\shot.ps1 shots\name.png [-Scale 0.5] [-Proc DivinityEngine2]
+# Writes the full image and <name>_small.png scaled by -Scale. -Proc picks another window (default: the game).
+param([string]$Out = "shots\shot.png", [double]$Scale = 0.5, [string]$Proc = "EoCApp")
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -11,7 +11,7 @@ public static class Cap {
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
 }
 "@
-$p = Get-Process EoCApp -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+$p = Get-Process $Proc -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if (-not $p) { Write-Output "no window"; exit 1 }
 $h = $p.MainWindowHandle
 $r = New-Object Cap+RECT

@@ -166,7 +166,7 @@ const SETS = [
     bonus: {
       2: { text: '+1 Призывание', monarch: { Summoning: 1 } },
       3: { text: '+1 Память, +2 Инициатива', monarch: { Memory: 1, Initiative: 2 } },
-      5: { text: '«Пробуждение»: шанс пленения тени +20%, тени наносят +10% урона; враги в 4 м теряют 10% точности', arise: 20,
+      5: { text: '«Пробуждение»: шанс пленения тени +20%, тени наносят +10% урона; у врагов в 4 м −10% точности', arise: 20,
         shadow: { DamageBoost: 10 }, aura: { radius: 4, name: 'Ужас пробуждённого', text: 'Точность −10%.', boosts: { AccuracyBoost: -10 } } },
     } },
   { key: 'CRIMSON', name: 'Алый рыцарь',
@@ -190,7 +190,7 @@ const SETS = [
     bonus: {
       2: { text: '+2 Память', monarch: { Memory: 2 } },
       3: { text: '+1 тень в войске', army: 1 },
-      5: { text: '«Владыка тьмы»: +1 Призывание, тени наносят +25% урона и получают +20% здоровья; враги в 5 м теряют 15% физического и 10% стихийного сопротивления',
+      5: { text: '«Владыка тьмы»: +1 Призывание, тени наносят +25% урона и получают +20% здоровья; у врагов в 5 м −15% физического и −10% стихийного сопротивления',
         monarch: { Summoning: 1 }, shadow: { DamageBoost: 25, VitalityBoost: 20 },
         aura: { radius: 5, name: 'Гнёт тьмы', text: 'Физическое сопротивление −15%, сопротивление огню, воде, земле, воздуху и яду −10%.',
           boosts: { PhysicalResistance: -15, FireResistance: -10, WaterResistance: -10, EarthResistance: -10, AirResistance: -10, PoisonResistance: -10 } } },
@@ -244,7 +244,7 @@ const EN_ITEMS = {
 const EN_SETS = {
   DUSK: { name: 'Duskwalker', bonus: {
     2: '+1 Summoning', 3: '+1 Memory, +2 Initiative',
-    5: '“Awakening”: shadow binding chance +20%, shadows deal +10% damage; enemies within 4m lose 10% Accuracy' },
+    5: '“Awakening”: shadow binding chance +20%, shadows deal +10% damage; enemies within 4m: −10% Accuracy' },
     aura: ['Dread of the Awakened', 'Accuracy −10%.'] },
   CRIMSON: { name: 'Crimson Knight', bonus: {
     2: '+1 Leadership', 3: 'shadows: Physical Armour +20%',
@@ -254,7 +254,7 @@ const EN_SETS = {
     5: '“Devourer”: shadows deal +20% damage and move 1m further, their hits have a 30% chance to poison and a 30% chance to cause bleeding' } },
   SOVEREIGN: { name: 'Shadow Sovereign', bonus: {
     2: '+2 Memory', 3: '+1 shadow in the army',
-    5: '“Lord of Darkness”: +1 Summoning, shadows deal +25% damage and gain +20% Vitality; enemies within 5m lose 15% Physical and 10% elemental resistance' },
+    5: '“Lord of Darkness”: +1 Summoning, shadows deal +25% damage and gain +20% Vitality; enemies within 5m: −15% Physical and −10% elemental resistance' },
     aura: ['Weight of Darkness', 'Physical Resistance −15%, Fire, Water, Earth, Air and Poison Resistance −10%.'] },
 };
 const setTextEn = (s) => `“${EN_SETS[s.key].name}” set (5 pieces): ` +

@@ -396,3 +396,10 @@
   ровно 3 навыка: 6 навыков в SkillSet сдвигали значки → SkillSet = Arise, ShadowArmy, CrushingGrip; Dismiss/Order/
   ArmyMenu выдаёт SM.GrantUtility (GameStarted и CharacterLearnedSkill Arise) — проверено новой игрой.
   Шаблон в списке листается стрелкой «влево» (x 1262, y 676), «Повелитель Теней» — 11-й после «Боец».
+- [x] 2026-10-14 создание персонажа НЕ рисует визуалы статусов (материалы, StatusEffect) — статусы SMSET_* ставятся
+  (Lua там работает, события экипировки приходят), но не видны. PlayLoopEffect рисуется → SetBonuses.lua в уровне
+  *Character_Creation* играет SM_FX_Set<Key> петлёй (CREATION_FX) и снимает при смене набора. Проверено (shots/cc12z.png).
+  tools/cctest.sh — создание персонажа с нашим шаблоном (листает список, сравнивая название с shots/cc_ref_name.png).
+  Однажды SE показал «Script Extender update failed» (нет сети) — в том запуске Lua мода не загрузился; перезапуск помог.
+- [x] 2026-10-14 описания: build.js colorize — число со знаком −/- красное (#E05A5A) вместе со знаком; фразы «теряют N%»
+  в бонусах комплектов переписаны через минус.

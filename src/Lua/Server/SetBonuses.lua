@@ -44,6 +44,9 @@ end
 -- The set's own look (SMSET_<KEY>_LOOK: a material overlay on the armour) for the set with the most pieces worn,
 -- from 2 pieces on; one look at a time so overlays never stack. The full set adds SMSET_<KEY>_FULL (flame aura).
 local LOOK_FROM = 2
+local creationFx = {}  -- [char] = { fx, handle } of the loop aura shown in character creation
+local CREATION_FX = { DUSK = "SM_FX_SetDusk", CRIMSON = "SM_FX_SetCrimson", SWARM = "SM_FX_SetSwarm", SOVEREIGN = "SM_FX_SetSovereign" }
+
 local function RefreshLook(char)
     local have = Worn(char)
     local best, bestCount = nil, LOOK_FROM - 1
@@ -54,9 +57,24 @@ local function RefreshLook(char)
         end
         if count > bestCount then best, bestCount = set, count end
     end
+    local full = nil
     for _, set in ipairs(SM.Sets or {}) do
+        local isFull = set == best and bestCount >= #set.Pieces
+        if isFull then full = set end
         Keep(char, "SMSET_" .. set.Key .. "_LOOK", set == best, char)
-        Keep(char, "SMSET_" .. set.Key .. "_FULL", set == best and bestCount >= #set.Pieces, char)  -- full-set aura
+        Keep(char, "SMSET_" .. set.Key .. "_FULL", isFull, char)  -- full-set aura
+    end
+    -- Character creation does not draw status visuals: there the full-set aura plays as a plain loop effect instead.
+    local ch = Ext.GetCharacter(char)
+    local inCreation = ch ~= nil and string.find(tostring(ch.CurrentLevel), "Character_Creation", 1, true) ~= nil
+    local want = (inCreation and full) and CREATION_FX[full.Key] or nil
+    local cur = creationFx[char]
+    if cur ~= nil and cur.fx ~= want then
+        pcall(Osi.StopLoopEffect, cur.handle)
+        creationFx[char] = nil
+    end
+    if want ~= nil and creationFx[char] == nil then
+        creationFx[char] = { fx = want, handle = Osi.PlayLoopEffect(char, want, "Dummy_BodyFX") }
     end
 end
 

@@ -463,19 +463,21 @@ ${nodes}
 const EN_FILE = path.join(SRC, 'i18n', 'en.json');
 const en = { ...GEAR.EN, ...(fs.existsSync(EN_FILE) ? JSON.parse(fs.readFileSync(EN_FILE, 'utf8')) : {}) };
 for (const b of BOOKS) if (en[`${b.skill}_DisplayName`]) en[`book:${b.skill}`] = `Skillbook: ${en[`${b.skill}_DisplayName`]}`;
-// Tooltip colours (Odinblade-style): effect names purple, physical gold, magic blue, numbers green.
-const C = { name: '#B57DFF', phys: '#D9B15C', magic: '#6FA8FF', num: '#7FD97F' };
+// Tooltip colours (Odinblade-style): effect names purple, physical gold, magic blue, numbers green — negative numbers
+// (debuffs: «−20%») red, sign included.
+const C = { name: '#B57DFF', phys: '#D9B15C', magic: '#6FA8FF', num: '#7FD97F', neg: '#E05A5A' };
 const font = (c, s) => `<font color='${c}'>${s}</font>`;
+const num = (pre, sign, n) => pre + (sign ? font(C.neg, sign + n) : font(C.num, n));
 function colorize(text) {
   return text
-    .replace(/(^|[\s(+−-])(\d+(?:[.,]\d+)?\s?(?:%|м)?)(?=[\s.,;:)!]|$)/g, (m, pre, n) => pre + font(C.num, n))
+    .replace(/(^|[\s(+])([−-]?)(\d+(?:[.,]\d+)?\s?(?:%|м)?)(?=[\s.,;:)!]|$)/g, (m, pre, sign, n) => num(pre, sign, n))
     .replace(/«[^»]+»/g, (m) => font(C.name, m))
     .replace(/(физическ[а-яё]*(?:\s(?:брон[а-яё]*|урон[а-яё]*|сопротивлени[а-яё]*))?)/gi, (m) => font(C.phys, m))
     .replace(/(магическ[а-яё]*(?:\s(?:брон[а-яё]*))?)/gi, (m) => font(C.magic, m));
 }
 function colorizeEn(text) {
   return text
-    .replace(/(^|[\s(+−-])(\d+(?:[.,]\d+)?\s?(?:%|m)?)(?=[\s.,;:)!]|$)/g, (m, pre, n) => pre + font(C.num, n))
+    .replace(/(^|[\s(+])([−-]?)(\d+(?:[.,]\d+)?\s?(?:%|m)?)(?=[\s.,;:)!]|$)/g, (m, pre, sign, n) => num(pre, sign, n))
     .replace(/“[^”]+”/g, (m) => font(C.name, m))
     .replace(/\b(physical(?:\s(?:armour|damage|resistance))?)/gi, (m) => font(C.phys, m))
     .replace(/\b(magic(?:\s(?:armour))?)/gi, (m) => font(C.magic, m));

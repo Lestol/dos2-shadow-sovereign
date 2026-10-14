@@ -354,3 +354,10 @@
   GP_Combat_Hit_Void_Large (красный). Хорошо видны: Earth_Cast_Aoe_Divine_Void (кольцо), Earthquake_Root_01 (воронка),
   BlindingRadiance_Cast_Root в dusk (тёмный круг), DeathResist (аура). Void_Dagger/Splash_02 — короткие, видны в касте.
   tools/fxcandidates.sh — предпросмотр ванильных кандидатов в палитре.
+- [x] 2026-10-14 «Смотр войска» (Shout_SM_ArmyMenu, ArmyMenu.lua, диалог SM_ArmyMenu из build.js): 16 строк-ячеек,
+  текст каждой Lua переписывает перед открытием — Ext.L10N.CreateTranslatedStringHandle(handle, text) (handle из
+  SM.ArmyMenu.Slots, Generated.lua); видимость — checkflags Global SM_ArmySlot_<i>; выбор ставит Global SM_ArmyPick_<i>
+  → GlobalFlagSet в Lua → призвать/отпустить → меню открывается снова через 400 мс. Открытие: Osi.Proc_StartDialog(0,
+  dialog, speaker) — DialogStartOneSpeakerDialog из Lua не вызывается. В диалоге цифры клавиатуры выбирают строку
+  (scanmode). <font color> в строке диалога не красит (серый) — пометка «(на поле)» текстом. Старым Повелителям
+  Order и ArmyMenu выдаются в GameStarted (Shadows.lua).

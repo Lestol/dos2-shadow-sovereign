@@ -253,6 +253,8 @@ for (const b of BOOKS) {
 //     shadow skin). Talking opens our dialog; its "trade" answer sets the StartTrade flag the vanilla story listens to.
 const MERCHANT_BASE = 'f063b117-d217-4ea1-b8d3-1e4d2609d6d5'; // Humans_Male_Blackring_Wizard_A
 const MERCHANT_DIALOG = 'SM_ShadowMerchant';
+const ARMY_DIALOG = 'SM_ArmyMenu';
+const ARMY_SLOTS = 16;  // the army holds up to 16 shadows
 const merchantNameH = handleFrom('merchant:name');
 strings.push({ handle: merchantNameH, text: 'Теневой торговец', key: 'merchant:name' });
 
@@ -261,6 +263,7 @@ strings.push({ handle: merchantNameH, text: 'Теневой торговец', k
 const LUA_TEXT = {
   notInCombat: 'Не в бою', shadow: 'Тень', elite: 'Элита: %s', resist: 'Тень сопротивляется (%d/%d)', lost: 'Тень рассеялась...',
   rise: 'Поднимись!', riseAll: 'Поднимитесь!', joins: '%s вступает в войско', armyEmpty: 'Войско пусто', allHere: 'Все тени уже здесь',
+  army_field: '(на поле)', level_short: 'ур. %d', armyFull: 'Войско полно', armyNone: 'Войско пусто — пленяйте тени павших',
   order_ATTACK: 'Войско: атака', order_DEFEND: 'Войско: защита', order_HOLD: 'Войско: держать позицию',
   dismiss: 'Вернитесь в мою тень', alreadyHidden: 'Войско уже в тени', absorbed: 'Тень поглощена',
   type_SPAWN: 'Теневое отродье', type_NECRO: 'Теневой некромант', type_BEAST: 'Теневой зверь', type_HUNTER: 'Теневой охотник',
@@ -293,16 +296,20 @@ for (let act = 1; act <= 4; act++) {
 {
   const T = (type, value) => ({ type, value });
   const line = (key, text) => { const handle = handleFrom('dlg:' + key); strings.push({ handle, text, key: 'dlg:' + key }); return { type: 28, value: text, handle }; };
-  const node = (key, ctor, speaker, text, children = [], end = false, startTrade = false) => ({
+  // flags: { check: [[type, name, value]], set: [[type, name, value]] } — type 'Global' or 'Character'.
+  const flagGroups = (list) => list && list.length
+    ? { flaggroup: [...new Set(list.map((f) => f[0]))].map((type) => ({ type: T(22, type), flag: list.filter((f) => f[0] === type).map(([, name, value]) => (type === 'Character' ? { name: T(22, name), paramval: T(4, 1), value: T(19, value) } : { name: T(22, name), value: T(19, value) })) })) }
+    : {};
+  const node = (key, ctor, speaker, text, children = [], end = false, startTrade = false, flags = {}) => ({
     ShowOnce: T(19, false), UUID: T(22, uuidFrom('dlgnode:' + key)), addressedspeaker: T(4, -1), constructor: T(22, ctor),
     endnode: T(19, end), exclusive: T(19, false), optional: T(19, false), speaker: T(4, speaker), stub: T(19, true),
     transitionmode: T(1, 0), waittime: T(6, -1),
     GameData: [{ CameraTarget: T(4, -1), CustomMovie: T(23, ''), Emotion: T(23, 'Default'), ExtraWaitTime: T(4, 0), SoundEvent: T(23, ''), AiPersonalities: [{}], MusicInstrumentSounds: [{}], OriginSound: [{}] }],
     TaggedTexts: [{ TaggedText: [{ HasTagRule: T(19, true), RuleGroup: [{ TagCombineOp: T(1, 0), Rules: [{}] }], TagTexts: [{ TagText: [{ TagText: line(key, text), stub: T(19, true) }] }] }] }],
-    Tags: [{}], checkflags: [{}],
+    Tags: [{}], checkflags: [flagGroups(flags.check)],
     children: [children.length ? { child: children.map((c) => ({ UUID: T(22, uuidFrom('dlgnode:' + c)) })) } : {}],
     editorData: [{}],
-    setflags: [startTrade ? { flaggroup: [{ type: T(22, 'Character'), flag: [{ name: T(22, 'StartTrade'), paramval: T(4, 1), value: T(19, true) }] }] } : {}],
+    setflags: [flagGroups((startTrade ? [['Character', 'StartTrade', true]] : []).concat(flags.set || []))],
   });
   const dialog = {
     save: {
@@ -325,6 +332,38 @@ for (let act = 1; act <= 4; act++) {
     },
   };
   write(`${MODS}/Story/Dialogs/${MERCHANT_DIALOG}.lsj`, JSON.stringify(dialog, null, '\t'));
+
+  // «Смотр войска»: one-speaker dialog of the Monarch with his army. ARMY_SLOTS lines, one per shadow of the army;
+  // Lua (ArmyMenu.lua) rewrites each line's text before opening and shows only filled slots (Global SM_ArmySlot_<i>).
+  // Picking a line sets SM_ArmyPick_<i>: Lua summons or dismisses that shadow and opens the menu again.
+  const slots = [];
+  for (let i = 1; i <= ARMY_SLOTS; i++) {
+    slots.push(node('army_slot_' + i, 'TagQuestion', 0, '—', [], true, false,
+      { check: [['Global', 'SM_ArmySlot_' + i, true]], set: [['Global', 'SM_ArmyPick_' + i, true]] }));
+  }
+  const army = {
+    save: {
+      header: { time: 0, version: '2.0.8.2' },
+      regions: {
+        dialog: {
+          UUID: T(22, uuidFrom('dialog:' + ARMY_DIALOG)), automated: T(19, false), category: T(23, 'Generic NPC Dialog'),
+          nodes: [{
+            RootNodes: [{ RootNodes: T(22, uuidFrom('dlgnode:army_menu')) }],
+            node: [
+              node('army_menu', 'TagGreeting', 0, '*Тени войска ждут приказа.* Кого призвать, кого отпустить?',
+                slots.map((_, i) => 'army_slot_' + (i + 1)).concat(['army_all', 'army_none', 'army_close'])),
+              ...slots,
+              node('army_all', 'TagQuestion', 0, '*Призвать сильнейших, сколько вместит войско.*', [], true, false, { set: [['Global', 'SM_ArmyPick_All', true]] }),
+              node('army_none', 'TagQuestion', 0, '*Отпустить всех в тень.*', [], true, false, { set: [['Global', 'SM_ArmyPick_None', true]] }),
+              node('army_close', 'TagQuestion', 0, '*Закрыть.*', [], true),
+            ],
+          }],
+          speakerlist: [{ speaker: [{ index: T(22, '0'), list: T(23, 'e0d1ff71-04a8-4340-ae64-9684d846eb83') }] }],
+        },
+      },
+    },
+  };
+  write(`${MODS}/Story/Dialogs/${ARMY_DIALOG}.lsj`, JSON.stringify(army, null, '\t'));
 }
 
 const rtLsx =`<?xml version="1.0" encoding="utf-8"?>
@@ -466,6 +505,7 @@ write(`${MODS}/OsiToolsConfig.json`, JSON.stringify({ RequiredExtensionVersion: 
 write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-- Generated by tools/build.js\nSM = SM or {}\n' +
   `SM.TierLevel = { ${Object.values(TIER_LEVEL).join(', ')} }  -- tier N of class goods opens at this Monarch level\n` +
   'SM.Texts = {\n' + Object.entries(LUA_TEXT).map(([k, t]) => `    ${k} = { "${handleFrom('lua:' + k)}", "${t}" },`).join('\n') + '\n}\n' +
+  `SM.ArmyMenu = { Dialog = "${ARMY_DIALOG}", Slots = { ${Array.from({ length: ARMY_SLOTS }, (_, i) => '"' + handleFrom('dlg:army_slot_' + (i + 1)) + '"').join(', ')} } }\n` +
   'SM.MerchantTemplates = {\n' +
   [1, 2, 3, 4].map((a) => `    [${a}] = "SM_ShadowMerchant_Act${a}_${uuidFrom('merchant:act' + a)}",`).join('\n') + '\n}\n' +
   // Gear sets (tools/gengear.js): pieces and, per piece count, which statuses exist and the Lua-only effects.

@@ -492,7 +492,9 @@ Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
         if ch ~= nil and ch.IsPlayer and Osi.CharacterHasSkill(g, SKILL_ARISE) == 1 then
             -- Re-apply on every load: a status instance saved by an older mod version keeps stale boosts
             -- (the summon cap silently drops back to 1).
-            if Osi.CharacterHasSkill(g, SKILL_ORDER) == 0 then Osi.CharacterAddSkill(g, SKILL_ORDER, 0) end
+            for _, s in ipairs({ SKILL_ORDER, "Shout_SM_ArmyMenu" }) do
+                if Osi.CharacterHasSkill(g, s) == 0 then Osi.CharacterAddSkill(g, s, 0) end
+            end
             Osi.RemoveStatus(g, "SM_MONARCH")
             Osi.ApplyStatus(g, "SM_MONARCH", -1.0, 1, g)
         end
@@ -624,4 +626,42 @@ function SM.CycleOrder(owner)
     ApplyOrder(owner, mode)
     Osi.CharacterStatusText(owner, SM.T("order_" .. mode))
     SM.Log("order", mode)
+end
+SM.Army = OnArmy
+SM.Dismiss = OnDismiss
+
+-- For «Смотр войска» (ArmyMenu.lua): the army in roster order with the summon on the field, if any.
+function SM.ArmyList(owner)
+    local field = {}
+    for g, key in pairs(ActiveMap(owner)) do
+        if SM.IsAlive(g) then field[key] = g end
+    end
+    local list = {}
+    for _, rec in ipairs(SM.Vars().Shadows[owner] or {}) do
+        list[#list + 1] = { Rec = rec, Summon = field[RecKey(rec)] }
+    end
+    return list
+end
+
+function SM.ShadowTitle(rec)
+    local title = TypeName(rec.Type)
+    if rec.Elite then title = SM.T("elite", title) end
+    return title .. " (" .. tostring(rec.Name) .. ")"
+end
+
+-- One chosen shadow rises next to its Monarch (false when the army is at its cap).
+function SM.SummonOne(owner, rec)
+    if #LiveShadows(owner) >= ArmyCap(owner) then return false end
+    local x, y, z = Osi.GetPosition(owner)
+    local a = math.random() * 2 * math.pi
+    Summon(owner, rec, x + math.cos(a) * 2.5, y, z + math.sin(a) * 2.5, FX_EMERGE)
+    return true
+end
+
+-- One chosen shadow returns into the Monarch's shadow; the army keeps it.
+function SM.DismissOne(owner, g)
+    if ActiveMap(owner)[g] == nil then return end
+    Osi.PlayEffect(g, FX_EMERGE, "")
+    ActiveMap(owner)[g] = nil
+    Osi.CharacterDie(g, 0, "Physical", owner)
 end

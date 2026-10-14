@@ -112,9 +112,31 @@ function itemIcon(px) {
       }
     }
     px[i * 4 + 3] = a;
-    if (a > 40) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
   }
-  if (maxX < 0) return null;
+  // Keep only the biggest opaque piece: stray specks of background left near the edges would widen the box and push
+  // the object off centre in the slot.
+  const comp = new Int32Array(SRC * SRC).fill(-1);
+  let best = -1, bestSize = 0;
+  for (let s = 0, id = 0; s < SRC * SRC; s++) {
+    if (comp[s] >= 0 || px[s * 4 + 3] <= 40) continue;
+    let size = 0; const st = [s]; comp[s] = id;
+    while (st.length) {
+      const i = st.pop(), x = i % SRC, y = (i / SRC) | 0; size++;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (nx < 0 || ny < 0 || nx >= SRC || ny >= SRC) continue;
+        const j = ny * SRC + nx;
+        if (comp[j] < 0 && px[j * 4 + 3] > 40) { comp[j] = id; st.push(j); }
+      }
+    }
+    if (size > bestSize) { bestSize = size; best = id; }
+    id++;
+  }
+  if (best < 0) return null;
+  for (let i = 0; i < SRC * SRC; i++) {
+    if (comp[i] !== best) { if (comp[i] >= 0) px[i * 4 + 3] = 0; continue; }
+    const x = i % SRC, y = (i / SRC) | 0;
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  }
   // Fit the object into 58 px, centred in the 64 px icon.
   const w = maxX - minX + 1, h = maxY - minY + 1, s = 58 / Math.max(w, h);
   const tw = Math.max(1, Math.round(w * s)), th = Math.max(1, Math.round(h * s));

@@ -55,7 +55,7 @@ add namegroup "WPN_SM_BoneShield","","Item_WPN_Dwarves_Shield_A"
 new itemgroup "WPN_SM_DuskBlade"
 
 add levelgroup 0,0,"All"
-add rootgroup "81052131-7079-e3d9-b1b6-2f43d2b8d9e1",""
+add rootgroup "3e9b9eb5-b6c6-4f9b-9bd2-de84fec24a09",""
 add namegroup "WPN_SM_DuskBlade","","Item_WPN_Dwarves_Sword_1H_C"
 
 new itemgroup "WPN_SM_DuskGreatsword"

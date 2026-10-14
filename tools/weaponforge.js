@@ -20,7 +20,8 @@ const uuid = (s) => { const h = crypto.createHash('md5').update('SMMODEL:' + s).
 // name -> the vanilla visual, material and root template it is modelled on, and the item it dresses.
 const MODELS = {
   SM_DuskBlade: { visual: '857bc6f8-0950-42c1-9bea-c047da383ff0', material: '31de37f5-0012-4d37-9d55-84c9fa01d125',
-    template: '3e9b9eb5-b6c6-4f9b-9bd2-de84fec24a09', item: 'WPN_SM_DuskBlade' },
+    template: '3e9b9eb5-b6c6-4f9b-9bd2-de84fec24a09', item: 'WPN_SM_DuskBlade',
+    enabled: false },  // the GR2 does not render yet (MODLOG 2026-10-15): the item keeps its vanilla look
 };
 for (const [name, m] of Object.entries(MODELS)) m.ourTemplate = uuid('template:' + name);
 

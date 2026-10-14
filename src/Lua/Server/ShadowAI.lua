@@ -98,10 +98,27 @@ local function InHazard(g)
 end
 
 -- Value of an enemy as a damage target: focus > exposed > dangerous > nearly dead > wounded.
+-- Enemies that hit the Monarch: when he is badly hurt (<40%) they come first.
+local threats = {}  -- [owner] = { [enemy] = true }
+local function Threat(g, owner)
+    return owner ~= nil and threats[owner] ~= nil and threats[owner][g] and HpPct(owner) < 40
+end
+
+-- Enemies that cannot defend themselves right now are free damage.
+local HELPLESS = { "KNOCKED_DOWN", "STUNNED", "FROZEN", "PETRIFIED", "ENWEBBED", "SLEEPING", "CHARMED" }
+local function Helpless(g)
+    for _, st in ipairs(HELPLESS) do
+        if Osi.HasActiveStatus(g, st) == 1 then return true end
+    end
+    return false
+end
+
 local function Value(g, owner)
     local hp = HpPct(g)
     local v = 100 - hp
+    if Threat(g, owner) then v = v + 400 end
     if IsFocus(g, owner) then v = v + 200 end
+    if Helpless(g) then v = v + 80 end
     if Exposed(g) then v = v + 100 end
     if Armor(g) == 0 then v = v + 60 end
     if Dangerous(g) then v = v + 50 end
@@ -117,6 +134,18 @@ local function Crowd(g, shadow)
         if a ~= shadow and Dist(a, g) <= 2.2 then n = n + 1 end
     end
     return n
+end
+
+-- What a plain attack must still chew through (vitality + physical armour), and a rough plain hit of a shadow
+-- (vanilla scaling: about 8 per level for a level-matched melee hit).
+local function Remaining(g)
+    local ch = Ext.GetCharacter(g)
+    if ch == nil or ch.Stats == nil then return 999999 end
+    return (ch.Stats.CurrentVitality or 0) + (ch.Stats.CurrentArmor or 0)
+end
+local function PlainHit(shadow)
+    local ch = Ext.GetCharacter(shadow)
+    return ch and ch.Stats and (ch.Stats.Level or 1) * 8 or 0
 end
 
 local function Pick(list, score)
@@ -166,6 +195,7 @@ local function ChooseTarget(shadow, role, skill, owner)
         return Pick(enemies, function(g)
             if InHazard(g) then return nil end
             local worth = IsFocus(g, owner) or Exposed(g) or Armor(g) == 0 or HpPct(g) < 25 or Dangerous(g)
+                or Threat(g, owner) or Helpless(g)
             return worth and (Value(g, owner) - math.max(0, Crowd(g, shadow) - 1) * 40) or nil
         end)
     end
@@ -221,8 +251,38 @@ local function SafeSpot(shadow)
 end
 
 -- Higher ground for a hunter (DOS2 gives a damage bonus from height): a spot within 4 m at least 1.2 m higher.
+local regrouped = {}
+local startSize = {}  -- [owner] = live shadows at the start of the fight
+local Broken
 local climbed = {}  -- [hunter] = true after it climbed in this fight
-Ext.RegisterOsirisListener("ObjectLeftCombat", 2, "after", function(obj) climbed[SM.Guid(obj)] = nil end)
+Ext.RegisterOsirisListener("ObjectLeftCombat", 2, "after", function(obj)
+    local g = SM.Guid(obj)
+    climbed[g] = nil
+    if SM.Vars().Active[g] ~= nil then startSize[g], regrouped[g], threats[g] = nil, nil, nil end
+end)
+
+-- Formation when a fight starts: guards and warriors step 2 m towards the enemy, hunters, necromancers and warlocks
+-- 2 m behind the Monarch. Only a short step (out of combat they follow him in a loose crowd).
+local FRONT = { GUARDIAN = true, KNIGHT = true, WARRIOR = true, SPAWN = true, BEAST = true }
+Ext.RegisterOsirisListener("ObjectEnteredCombat", 2, "after", function(obj, combatId)
+    local g = SM.Guid(obj)
+    local ok, err = pcall(function()
+        if SM.Vars().Active[g] ~= nil and startSize[g] == nil then startSize[g] = #SM.LiveShadows(g) end  -- the Monarch
+        if Osi.IsTagged(g, "SM_SHADOW") ~= 1 then return end
+        local key = SM.ShadowRole(g)
+        if key == nil or not SM.IsAlive(key.Owner) or SM.OrderMode(key.Owner) == "HOLD" then return end
+        local enemy = Nearest(key.Owner, Around(key.Owner, 20, true))
+        if enemy == nil then return end
+        local x, y, z
+        if FRONT[key.Type] then x, y, z = Away(key.Owner, enemy, -2) else x, y, z = Away(key.Owner, enemy, 2) end
+        local vx, vy, vz = Osi.FindValidPosition(x, y, z, 2.5, g)
+        if vx ~= nil then
+            Osi.CharacterMoveToPosition(g, vx, vy, vz, 1, "")
+            SM.Log("AI FORM", key.Type, string.sub(g, 1, 8), FRONT[key.Type] and "front" or "back")
+        end
+    end)
+    if not ok then SM.Log("AI error:", err) end
+end)
 
 local function HighGround(shadow)
     local x, y, z = Osi.GetPosition(shadow)
@@ -236,8 +296,21 @@ local function HighGround(shadow)
     return nil
 end
 
+-- Army size when the fight began; with half of it lost the rest regroup around the Monarch (as in «Защита»).
+Broken = function(owner)
+    if owner == nil or startSize[owner] == nil or startSize[owner] < 2 then return false end
+    return #SM.LiveShadows(owner) * 2 <= startSize[owner]
+end
+
 local function Position(shadow, role, owner)
     local mode = SM.OrderMode and owner and SM.OrderMode(owner) or "ATTACK"
+    if mode == "ATTACK" and Broken(owner) then
+        mode = "DEFEND"
+        if not regrouped[owner] then
+            regrouped[owner] = true
+            SM.Log("AI REGROUP", "half the army is lost: defend the Monarch")
+        end
+    end
     -- Standing in fire, poison...: step out first (even when holding position).
     if InHazard(shadow) then
         local x, y, z = SafeSpot(shadow)
@@ -310,11 +383,11 @@ Act = function(shadow, moved)
     if not moved and Position(shadow, role, owner) then return end
     local skill = SKILL_BY_ROLE[role]
     if skill == nil or Osi.CharacterHasSkill(shadow, skill) ~= 1 then return end
-    defendAround = (SM.OrderMode and owner and SM.OrderMode(owner) == "DEFEND") and owner or nil
+    defendAround = (SM.OrderMode and owner and (SM.OrderMode(owner) == "DEFEND" or Broken(owner))) and owner or nil
     local target = ChooseTarget(shadow, role, skill, owner)
     -- Spread out: a melee shadow whose target is already taken by another shadow (or that has none in reach) walks to
     -- a free enemy within 8 m instead of queueing behind its allies, then acts there.
-    if not moved and MELEE[role] and role ~= "BEAST" and SM.OrderMode(owner) == "ATTACK"
+    if not moved and MELEE[role] and role ~= "BEAST" and SM.OrderMode(owner) == "ATTACK" and not Broken(owner)
         and (target == nil or Crowd(target, shadow) >= 1) then
         local free = Pick(Around(shadow, 8, true), function(g)
             if g == target or InHazard(g) or Crowd(g, shadow) > 0 then return nil end
@@ -331,7 +404,8 @@ Act = function(shadow, moved)
     end
     defendAround = nil
     if target == nil then return end
-    if target ~= shadow and role ~= "NECRO" and Osi.CharacterIsEnemy(shadow, target) == 1 and HpPct(target) < FINISH_HP then
+    if target ~= shadow and role ~= "NECRO" and Osi.CharacterIsEnemy(shadow, target) == 1
+        and (HpPct(target) < FINISH_HP or Remaining(target) <= PlainHit(shadow)) then
         Osi.CharacterAttack(shadow, target)
         SM.Log("AI FINISH", role, string.sub(shadow, 1, 8), "->", string.sub(target, 1, 8))
         return
@@ -344,6 +418,13 @@ end
 -- Remember what the Monarch hits (attacks and skills alike).
 Ext.RegisterOsirisListener("AttackedByObject", 5, "after", function(defender, attackerOwner, attacker)
     local a = SM.Guid(attacker)
+    local victim = SM.Guid(defender)
+    -- Who hits the Monarch is remembered (his guard turns on them when he is in danger).
+    if victim ~= nil and a ~= nil and SM.Vars().Active[victim] ~= nil and Osi.CharacterIsEnemy(victim, a) == 1 then
+        threats[victim] = threats[victim] or {}
+        if not threats[victim][a] then SM.Log("AI threat", string.sub(a, 1, 8)) end
+        threats[victim][a] = true
+    end
     if a == nil or Osi.CharacterHasSkill(a, "Target_SM_Arise") ~= 1 then return end
     local d = SM.Guid(defender)
     if d ~= nil and d ~= focus[a] and Osi.CharacterIsEnemy(a, d) == 1 then

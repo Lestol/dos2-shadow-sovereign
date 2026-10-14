@@ -2,6 +2,7 @@
 // tools/nexusart.ps1). Cover variants on flux-pro 1.1 ultra ($0.06 each), section banners on flux/dev 1536x512
 // (~$0.02 each, 2 variants). Files: downloads/art/<key>[_n].jpg; existing files are skipped, so a rerun never pays
 // twice. Needs FAL_KEY.   node tools/artgen.js [key ...]
+// Runs on load — never require() it to "check" it (that started a paid run once, 2026-10-15); use node --check.
 const fs = require('fs');
 const path = require('path');
 

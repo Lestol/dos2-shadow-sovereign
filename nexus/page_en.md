@@ -1,8 +1,9 @@
 # Nexus page — English (Divinity: Original Sin 2 Definitive Edition)
 
-Author's house style for every mod: cover = game frame without HUD, bottom darkening, serif title with a glow,
-italic subtitle, "by DaeronAira" in the corner (tools/nexusart.ps1); gallery = clean game frames + icon sheets
-(tools/nexusicons.ps1). Rebuild everything: `sh tools/nexuspage.sh` → downloads/nexus/.
+Author's house style (DaeronAira), like Odinblade's pages but our own: painted art (fal, tools/artgen.js) or game frames
+graded black/violet in slanted panels with gold seams, Cinzel capitals gold-to-lilac with a dark outline and violet
+glow, "DAERONAIRA'S" kicker on the cover, crown sigil + DAERONAIRA in the top-right corner. Build: powershell -File
+tools/nexusgallery.ps1 → downloads/nexus/gallery. Fonts: tools/fonts/Cinzel.ttf (SIL OFL, tools/fonts/OFL.txt).
 
 | Field | Value |
 |---|---|
@@ -17,8 +18,8 @@ italic subtitle, "by DaeronAira" in the corner (tools/nexusart.ps1); gallery = c
 | Requirements | Script Extender (Norbyte) — off-site: https://github.com/Norbyte/ositools |
 | AI content | Yes — declare honestly (skill, status and book icons were generated). Do NOT mention it in the description. |
 | Adult content | No |
-| Primary image | downloads/nexus/cover.jpg |
-| Gallery | g1_summon, g2_set_aura, g3_skillbook, g4_skills, g5_battle (.jpg) |
+| Primary image | downloads/nexus/gallery/01_cover.jpg |
+| Gallery (in order) | 01_cover, 02_skills, 03_class, 04_army, 05_shadows, 06_merchants, 07_sets, 08_ai (downloads/nexus/gallery) |
 | Tags | Classes, Skills, Summoning, Gameplay, Overhaul (no), Items, Armour, Weapons, Russian |
 
 ## File

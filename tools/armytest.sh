@@ -3,6 +3,8 @@
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
 N=${1:-army}
 taskkill //IM EoCApp.exe //F >/dev/null 2>&1; sleep 5
+# Windowed 1600x900 + dev bridge; the user's own settings come back at the end (never launch fullscreen).
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/testenv.ps1 on >/dev/null
 node tools/build.js 2>&1 | tail -1; node tests/run.js 2>&1 | tail -1
 (cd "/c/Program Files (x86)/Steam/steamapps/common/Divinity Original Sin 2/DefEd/bin" && ./EoCApp.exe >/dev/null 2>&1 &); sleep 50
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/drive.ps1 focus "click 1162 340" >/dev/null; sleep 50
@@ -16,3 +18,5 @@ sh tools/cmd.sh "lua $S Osi.CharacterUseSkill(h,'Shout_SM_ShadowArmy',h,1,1,1) r
 L=""; for i in 1 2 3 4 5 6 7 8; do powershell -NoProfile -ExecutionPolicy Bypass -File tools/shot.ps1 shots/${N}_$i.png -Scale 0.35 >/dev/null; L="$L shots/${N}_${i}_small.png"; sleep 0.2; done
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/montage.ps1 -Out shots/$N.png -Cols 4 -Width 480 $L | tail -1
 sh tools/cmd.sh "lua $S return 'LIVE '..#SM.LiveShadows(h)" 3 | grep -a LIVE | tail -1
+taskkill //IM EoCApp.exe //F >/dev/null 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/testenv.ps1 off >/dev/null

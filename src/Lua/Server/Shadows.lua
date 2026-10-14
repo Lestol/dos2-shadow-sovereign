@@ -164,8 +164,8 @@ local function Summon(owner, rec, x, y, z, fx)
     local vx, vy, vz = Osi.FindValidPosition(x, y, z, 3.0, summon)
     Osi.TeleportToPosition(summon, vx or x, vy or y, vz or z, "", 0, 0)
     Dress(summon, owner, rec)
-    -- The light effect wraps the shadow itself (overlay on its body); the big one plays where it rises.
-    if fx == FX_EMERGE then Osi.PlayEffect(summon, fx, "")
+    -- Mass summons rise one by one with their own effect (SM.QueueReveal); a single bound shadow gets the big one.
+    if fx == FX_EMERGE then SM.QueueReveal(summon)
     elseif fx then Osi.PlayEffectAtPosition(fx, vx or x, vy or y, vz or z) end
     ActiveMap(owner)[summon] = RecKey(rec)
     Stamps()[summon] = Power(owner)
@@ -242,6 +242,27 @@ local function OnArise(caster, corpse)
     else
         Osi.ShowNotification(caster, SM.T("joins", TypeName(rec.Type)))
     end
+end
+
+-- An army rises one shadow at a time: each is summoned at once (logic, positions) but hidden, then shown with its
+-- effect every REVEAL_STEP ms. Reads as an army rising and spreads the effects over time (ten at once dropped the FPS).
+local REVEAL_TIMER = "SM_ShadowReveal"
+local REVEAL_STEP = 200
+local revealQueue = {}
+
+function SM.QueueReveal(g)
+    Osi.SetVisible(g, 0)
+    revealQueue[#revealQueue + 1] = g
+    if #revealQueue == 1 then Osi.TimerLaunch(REVEAL_TIMER, 150) end  -- let the portal open first
+end
+
+local function RevealNext()
+    local g = table.remove(revealQueue, 1)
+    if g ~= nil and SM.Exists(g) then
+        Osi.SetVisible(g, 1)
+        Osi.PlayEffect(g, FX_EMERGE, "")
+    end
+    if #revealQueue > 0 then Osi.TimerLaunch(REVEAL_TIMER, REVEAL_STEP) end
 end
 
 local function SummonFromRoster(caster, count, x, y, z)
@@ -355,6 +376,7 @@ local function RestoreArmies()
             for _, g in ipairs(live) do
                 Free(g)
                 Bind(g, owner)
+                Osi.SetVisible(g, 1)  -- saved halfway through a reveal
             end
             -- No cap here: right after a load the Summoning stat may not be recalculated yet.
             local missing = before - #live
@@ -450,6 +472,9 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
         ok, err = pcall(UpdateStale)
         if not ok then SM.Log("update error:", err) end
         Osi.TimerLaunch(FOLLOW_TIMER, 2000)
+    elseif timer == REVEAL_TIMER then
+        local ok, err = pcall(RevealNext)
+        if not ok then SM.Log("reveal error:", err) end
     elseif timer == RESTORE_TIMER then
         local ok, err = pcall(RestoreArmies)
         if not ok then SM.Log("restore error:", err) end

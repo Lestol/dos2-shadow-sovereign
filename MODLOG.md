@@ -371,3 +371,10 @@
   (097f892e) и Cursed (a2f0f3c2) — не видны вовсе, Void_01 тоже. Оставлен туман Deathfog (Body+Armor). Полный комплект:
   SMSET_<KEY>_FULL со StatusEffect SM_FX_Set<Key> = ElementalDevil_Shadow БЕЗ OverlayMaterial (с ним — сплошная заливка
   фигуры одним цветом, детали брони пропадают). Палитры crimson, venom добавлены в fxforge.
+- [x] 2026-10-14 визуальные баги эффектов (пользователь: «справа квадратно, как четвертинка без эффекта»; мод пойдёт на
+  Nexus — такие баги исправлять везде): fxforge ALWAYS_STRIP — у ShadowCloud выкидывается Billboard (огромный спрайт к
+  камере, обрезанный сценой → квадрат с жёстким краем), у Earth_Cast_Aoe_Divine_Void — Billboard и Model (каменный
+  блок → тёмная коробка у ног в «Теневом восстановлении»). Дым входит почти во все эффекты, правка общая.
+  Проверка: castbatch (Сокрушающая/Незримая длань), fxlook (Restore, Army, Command, Recall, Realm, Eclipse, Gate…).
+  Сокрушающая длань: + втягивающий всплеск (Kraken Burrow); Незримая длань: + высокий всплеск Пустоты.
+  fxpreview.ps1: параметры -Lead/-Step по умолчанию (были пустые → ошибки Start-Sleep).

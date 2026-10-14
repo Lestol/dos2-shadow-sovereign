@@ -3,7 +3,7 @@
 # Dev bridge on, game running, out of combat. Vanilla effects played by name mostly do not render (no EffectBank
 # resource): forge them first with FX_PREVIEW=... node tools/build.js and preview SM_FX_P_<i>. Each effect runs as a
 # loop effect (PlayLoopEffectAtPosition) while the frames are taken, so short bursts are not missed.
-param([string[]]$Fx, [int]$Frames = 2, [string]$Out = "shots\fxprev.png")
+param([string[]]$Fx, [int]$Frames = 2, [string]$Out = "shots\fxprev.png", [int]$Lead = 900, [int]$Step = 400)
 $od = "$env:USERPROFILE\Documents\Larian Studios\Divinity Original Sin 2 Definitive Edition\Osiris Data"
 $log = "$od\ShadowSovereign_log.txt"
 $root = Split-Path $PSScriptRoot

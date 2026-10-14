@@ -274,6 +274,7 @@ const COMPOSITES = [
   // «Сокрушающая длань»: the dark hand clenches — two crushing void strikes and a burst of the void beneath.
   // (The soul impact came out cyan-white: its textures are coloured.)
   ['SM_FX_Grip', [
+    ['RS3_FX_Char_Creatures_Head_Kraken_A_Burrow_VoidSplashDissappear_01', 'void', 0, ['Sound']],
     ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0, ['Sound', 'CameraShake']],
     ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0.15, ['Sound']],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.15],
@@ -282,6 +283,7 @@ const COMPOSITES = [
   ]],
   // «Незримая длань»: an unseen blow from above — the void bursts out under the target, a dark stain stays.
   ['SM_FX_Slam', [
+    ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0, ['Sound']],
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_02', 'void', 0, ['Sound']],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0],
     ['RS3_FX_SubEffects_VoidDecal_01', 'void', 0, ['Sound']],
@@ -400,7 +402,15 @@ module.exports = function forge(stage, modFolder) {
   const queue = EFFECTS.filter((e) => !compNames.has(e[0])).concat(PREVIEW, EDITOR_EFFECTS).map((e) => [...e])
     .concat(COMPOSITES.map(([name, parts, opts]) => [name, null, null, null, parts, opts || {}]));
   const forged = new Set(queue.map((e) => e[0]));
+  // Components always dropped from some parts (visual bugs in game): the shadow cloud's big camera-facing Billboard showed
+  // a hard-edged square ("a quarter without the effect"); the void ring's Billboard and its rising rock (Model) showed
+  // as a dark block at the feet.
+  const ALWAYS_STRIP = {
+    RS3_FX_Environment_Spooke_ShadowCloud: ['Billboard'],
+    RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void: ['Billboard', 'Model'],
+  };
   const part = (src, palette, strip) => {
+    if (ALWAYS_STRIP[src]) strip = (strip || []).concat(ALWAYS_STRIP[src]);
     if (src.startsWith('@file:')) {  // editor-made effect: as compiled, no recolour
       const out = path.join(tmp, path.basename(src) + '.lsx');
       divine('-a', 'convert-resource', '-s', src.slice(6), '-d', out);

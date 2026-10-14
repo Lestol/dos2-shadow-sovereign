@@ -72,7 +72,15 @@ _Обновлено: 2026-10-14 (сессия с нового аккаунта)_
 - [x] Пользователь сменил первую вещь для 3D на «Клинок сумеречного дозора» (WPN_SM_DuskBlade, ярус 1 — получит раньше).
       4 концепта (flux dev ~$0.10, request 01a13c20-ab23-7841-a8d8-0d45dcd21d2a): downloads/duskblade/, лист
       shots/duskblade_concepts.png. ЖДЁМ ВЫБОР. Концепты Клинка первого Повелителя остаются на потом.
-- [ ] 3D по выбранному: убрать фон (bria ~$0.02) → Trellis ($0.02) и Hunyuan3D 2.1 ($0.30) → GLB → GR2 (LSLib) → в игру.
+- [x] Выбран концепт 4. Фон убран (bria, request 01a13c23-e211-7953-b051-aac9c23a6e1b), 3D — Trellis (request
+      01a13c24-3363-7931-9656-b4bfdf38d429): downloads/duskblade/model.glb, 1293 верш./1684 треуг., 1 текстура PNG,
+      без нормалей, высота 1.0. Просмотр: preview «model-preview» (tools/serve.js, .claude/launch.json) →
+      /duskblade/view.html; кадр shots/duskblade_3d.jpg. hunyuan3d-v21 для аккаунта недоступен (и textured ×3 = $0.90).
+      Образец ванильного меча: DOS2-ref/models/.../WPN_Dwarves_Sword_1H_C.GR2 (визуал 857bc6f8, банк
+      Public/Shared/Content/Assets/Items/Weapons/[PAK]_WPN_Dwarves/_merged.lsf в Shared.pak). Потрачено ~$0.14.
+- [ ] Встраивание в игру: GLB → GR2 (LSLib, SharpGLTF есть), текстура → DDS, свои ресурсы Visual/Material/Texture,
+      свой root template оружия с новым VisualTemplate, ItemProgressionVisuals для WPN_SM_DuskBlade. Ждём ОК пользователя на модель.
+- [ ] (старое) 3D по выбранному: убрать фон (bria ~$0.02) → Trellis ($0.02) и Hunyuan3D 2.1 ($0.30) → GLB → GR2 (LSLib) → в игру.
 - [ ] Затем иконки (~$3–6): сначала проба 3 навыков ×2 и лист «ваниль | наша».
 
 ## ПРЕДЫДУЩАЯ ЗАДАЧА (2026-10-14, порядок пользователя «2 → 3 → 1»)

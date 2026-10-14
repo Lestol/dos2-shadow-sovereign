@@ -522,6 +522,19 @@ Ext.RegisterOsirisListener("CharacterUsedSkillOnTarget", 5, "after", function(ch
     end
 end)
 
+-- «Затмение»: the stats give SM_ECLIPSE to allies in 13 m; enemies there are blinded for 2 turns (ultimate: no save).
+local SKILL_ECLIPSE = "Shout_SM_Eclipse"
+local function OnEclipse(caster)
+    local n = 0
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        if Osi.CharacterIsDead(g) == 0 and Osi.CharacterIsEnemy(caster, g) == 1 and Osi.GetDistanceTo(g, caster) <= 13 then
+            Osi.ApplyStatus(g, "BLIND", 12.0, 1, caster)
+            n = n + 1
+        end
+    end
+    SM.Log("Eclipse blinded", n)
+end
+
 Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
     if skill == SKILL_ARMY then
         Guarded("Army", OnArmy, SM.Guid(char))
@@ -531,6 +544,8 @@ Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
         Guarded("Dismiss", OnDismiss, SM.Guid(char))
     elseif skill == SKILL_ORDER then
         Guarded("Order", SM.CycleOrder, SM.Guid(char))
+    elseif skill == SKILL_ECLIPSE then
+        Guarded("Eclipse", OnEclipse, SM.Guid(char))
     end
 end)
 

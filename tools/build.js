@@ -61,12 +61,14 @@ const BOOK_LIST = [
   ['Shout_SM_ShadowBurst', 'Теневой взрыв', 'Summoning 2', 2],
   ['Shout_SM_KillingIntent', 'Жажда убийства', 'Summoning 2', 2],
   ['Target_SM_Execute', 'Казнь Повелителя', 'Summoning 3', 3],
+  ['Target_SM_ShadowCollapse', 'Теневой обвал', 'Summoning 4', 4],
   // Владыка тьмы (поддержка)
   ['Target_SM_MarkOfMonarch', 'Метка Повелителя', 'Summoning 1', 1],
   ['Shout_SM_Stealth', 'Покров тени', 'Summoning 1', 1],
   ['Shout_SM_ShadowArmor', 'Теневая броня', 'Summoning 1', 1],
   ['Shout_SM_Devotion', 'Вечная преданность', 'Summoning 3', 3],
   ['Shout_SM_DarkVeil', 'Теневая завеса', 'Summoning 3', 3],
+  ['Shout_SM_Eclipse', 'Затмение', 'Summoning 4', 4],
   // Утилита
   ['Shout_SM_CallMerchant', 'Зов теневого торговца', 'Summoning 2', 2],
 ];

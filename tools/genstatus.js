@@ -50,6 +50,8 @@ const STATUSES = [
     {}, {}],
   ['SM_HOLD', 'Держать позицию', 'Приказ Повелителя: не сходить с места.', 'Skill_Ranger_TacticalRetreat', 'Green',
     { Movement: -10000 }, {}],
+  ['SM_ECLIPSE', 'Затмение', 'Тьма укрывает: урон +20%, уклонение +15.', 'Skill_Air_Skillcrafting_SmokeCover', 'Green',
+    { DamageBoost: 20, DodgeBoost: 15 }, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX' }],
   ['SM_AWAKENED', 'Пробуждение', 'Урон +50%, +2 ОД каждый ход.', 'Skill_Summoning_Supercharge', 'Green',
     { DamageBoost: 50, APRecovery: 2 }, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX' }],
   ['SM_MONARCH_DOMAIN', 'Царство теней', 'Урон +20%.', 'Skill_Summoning_PowerInfusion', 'Green',

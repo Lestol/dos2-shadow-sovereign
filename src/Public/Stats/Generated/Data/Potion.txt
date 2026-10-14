@@ -126,6 +126,13 @@ data "Act" "1"
 data "Act part" "0"
 data "Movement" "-10000"
 
+new entry "Stats_SM_ECLIPSE"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+data "DamageBoost" "20"
+data "DodgeBoost" "15"
+
 new entry "Stats_SM_AWAKENED"
 type "Potion"
 data "Act" "1"

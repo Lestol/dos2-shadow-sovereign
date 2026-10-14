@@ -130,6 +130,12 @@ add levelgroup 0,0,"All"
 add rootgroup "374cf6c2-3606-49a9-875b-be0adf103807",""
 add namegroup "WPN_SM_CrimsonSword","","Item_WPN_Human_Normal_BastardSword_A"
 
+new itemgroup "WPN_SM_ExecutionerSword"
+
+add levelgroup 0,0,"All"
+add rootgroup "16600f2c-3817-42e7-be9d-5804f8ac77c8",""
+add namegroup "WPN_SM_ExecutionerSword","","Item_WPN_Human_Normal_2H_Sword_A"
+
 new itemgroup "ARM_SM_CrimsonRing"
 
 add levelgroup 0,0,"All"
@@ -279,6 +285,12 @@ new itemgroup "WPN_SM_FirstBlade"
 add levelgroup 0,0,"All"
 add rootgroup "81c2251b-097f-43b7-8138-9a70a2716788",""
 add namegroup "WPN_SM_FirstBlade","","Item_WPN_Dwarves_Sword_1H_D"
+
+new itemgroup "WPN_SM_AbyssRift"
+
+add levelgroup 0,0,"All"
+add rootgroup "3220d68f-2651-4f88-b387-5bfa36514f3b",""
+add namegroup "WPN_SM_AbyssRift","","Item_WPN_Dwarves_Sword_2H_C"
 
 new itemgroup "ARM_SM_MonarchRing"
 

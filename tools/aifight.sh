@@ -6,8 +6,7 @@ S='local SM=Mods.ShadowSovereign.SM local h=Osi.CharacterGetHostCharacter()'
 HUMAN=7212fd4c-a5ec-42ef-b637-9b1d72da5656
 FI=${2:-2}
 if ! tasklist | grep -qi EoCApp; then
-  (cd "/c/Program Files (x86)/Steam/steamapps/common/Divinity Original Sin 2/DefEd/bin" && ./EoCApp.exe >/dev/null 2>&1 &); sleep 45
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools/drive.ps1 focus "click 1162 340" >/dev/null; sleep 50
+  sh tools/gamestart.sh >/dev/null || exit 1
   sh tools/cmd.sh "learn" 2 >/dev/null
   sh tools/cmd.sh "lua $S pcall(Osi.DialogRequestStop,h) Osi.CharacterLevelUpTo(h,6) Osi.CharacterAddAbility(h,'Summoning',3) return 'p'" 4 >/dev/null
   for T in $1; do sh tools/cmd.sh "corpse $T 4" 3 >/dev/null; sh tools/cmd.sh "arise" 4 >/dev/null; done

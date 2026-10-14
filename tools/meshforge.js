@@ -151,9 +151,22 @@ console.log(`${name}: ${n} verts, ${icount / 3} tris, scale ${scale.toFixed(3)},
       </mesh>
     </geometry>
   </library_geometries>
+  <library_controllers>
+    <controller id="${name}-skin" name="${name}">
+      <skin source="#${name}-mesh">
+        <bind_shape_matrix>1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1</bind_shape_matrix>
+        <source id="${name}-joints"><Name_array id="${name}-joints-a" count="1">Dummy_${name}</Name_array><technique_common><accessor source="#${name}-joints-a" count="1" stride="1"><param name="JOINT" type="name"/></accessor></technique_common></source>
+        <source id="${name}-ibm"><float_array id="${name}-ibm-a" count="16">1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1</float_array><technique_common><accessor source="#${name}-ibm-a" count="1" stride="16"><param name="TRANSFORM" type="float4x4"/></accessor></technique_common></source>
+        <source id="${name}-w"><float_array id="${name}-w-a" count="1">1</float_array><technique_common><accessor source="#${name}-w-a" count="1" stride="1"><param name="WEIGHT" type="float"/></accessor></technique_common></source>
+        <joints><input semantic="JOINT" source="#${name}-joints"/><input semantic="INV_BIND_MATRIX" source="#${name}-ibm"/></joints>
+        <vertex_weights count="${n}"><input semantic="JOINT" source="#${name}-joints" offset="0"/><input semantic="WEIGHT" source="#${name}-w" offset="1"/><vcount>${Array(n).fill(1).join(" ")}</vcount><v>${Array(n).fill("0 0").join(" ")}</v></vertex_weights>
+      </skin>
+    </controller>
+  </library_controllers>
   <library_visual_scenes>
     <visual_scene id="Scene" name="Scene">
-      <node id="${name}" name="${name}" type="NODE"><instance_geometry url="#${name}-mesh"/></node>
+      <node id="Dummy_${name}" name="Dummy_${name}" sid="Dummy_${name}" type="JOINT"/>
+      <node id="${name}" name="${name}" type="NODE"><instance_controller url="#${name}-skin"><skeleton>#Dummy_${name}</skeleton></instance_controller></node>
     </visual_scene>
   </library_visual_scenes>
   <scene><instance_visual_scene url="#Scene"/></scene>
@@ -162,7 +175,8 @@ console.log(`${name}: ${n} verts, ${icount / 3} tris, scale ${scale.toFixed(3)},
   const daeFile = path.join(outDir, name + '.dae');
   fs.writeFileSync(daeFile, dae);
   try {
-    const out = execFileSync(DIVINE, ['-g', 'dos2de', '-a', 'convert-model', '-s', path.resolve(daeFile), '-d', path.resolve(gr2)], { stdio: 'pipe' }).toString();
+    // DOS2 has no QTangent vertex format (BG3 only): plain normals + tangents, or the mesh is invisible in game.
+    const out = execFileSync(DIVINE, ['-g', 'dos2de', '-a', 'convert-model', '-s', path.resolve(daeFile), '-d', path.resolve(gr2), '-e', 'disable-qtangents'], { stdio: 'pipe' }).toString();
     console.log('dae -> gr2:', out.split('\n').filter((l) => /error|fatal|warn|dummy/i.test(l)).join(' | ') || 'ok');
   } catch (e) { console.log('dae convert failed:', (e.stdout || '').toString().split('\n').slice(0, 4).join('\n')); }
 }

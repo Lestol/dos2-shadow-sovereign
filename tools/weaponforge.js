@@ -94,13 +94,13 @@ module.exports = function forge(stage, modFolder) {
     });
     for (const p of Object.keys(maps)) if (!mat.includes(tex[p])) throw new Error(`${name}: material has no ${p}`);
     materials.push(mat);
-    // Visual: the vanilla visual with our GR2 (LSLib's generated skeleton is "Dummy_Root") and material.
+    // Visual: the vanilla visual with our GR2 (one-bone skeleton "Dummy_<name>" from meshforge) and material.
     const visId = uuid('vis:' + name);
     let vis = resource(bank, m.visual);
     vis = setAttr(vis, 'ID', visId);
     vis = setAttr(vis, 'Name', name);
     vis = setAttr(vis, 'SourceFile', gr2Rel);
-    vis = setAttr(vis, 'Template', `${gr2Rel}.Dummy_Root.0`);
+    vis = setAttr(vis, 'Template', `${gr2Rel}.Dummy_${name}.0`);  // skeleton "Dummy_<name>", like vanilla weapons
     vis = vis.replace(/(<attribute id="MaterialID" type="22") value="[^"]*"/g, `$1 value="${matId}"`)
       .replace(/(<attribute id="ObjectID" type="22") value="[^"]*"/g, `$1 value="${name}.${name}.0"`);
     visuals.push(vis);

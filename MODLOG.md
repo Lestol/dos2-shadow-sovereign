@@ -493,3 +493,15 @@
   - tools/weaponforge.js (из build.js): GR2, 4 DDS (своя basecolor, плоская нормаль, physical, пустая маска), один
     _merged.lsf с MaterialBank/TextureBank/VisualBank, root template-клон; gengear берёт его rootgroup.
   - Ось клинка (+Y) и параметры physicalmap — догадка, проверяется кадрами (tools/modeltest.sh).
+  2026-10-15, продолжение (меч в игре НЕ виден — модель не рисуется, остальное работает):
+  - Предмет получает наш root template (проверено), материал и текстуры рабочие: тот же визуал с ВАНИЛЬНЫМ GR2 и
+    нашим материалом виден в руке и на земле (тёмно-фиолетовый, наша текстура на чужой развёртке).
+  - Значит, не грузится сам наш GR2. DE2 (Root Template Manager → наш шаблон) пишет: «InstantiateVisualFromName:
+    Cannot create visual with parameters: …/SM_DuskBlade.GR2.Dummy_SM_DuskBlade.0».
+  - Пробовали: без скелета (LSLib делает «Unnamed»), скелет из одной кости Dummy_<имя> (IsRigid), без QTangent
+    (-e disable-qtangents; DOS2 их не знает), формат файла как у ванили (-g bg3 даёт тот же magic e5 9b 49 5e, что у
+    ванильного меча; -g dos2de даёт e5 2f 4a e1). Не помогло ни одно.
+  - Неизвестно: какие поля GR2 ждёт движок у оружия (имя модели, привязка к кости, формат вершин). Ванильный GR2
+    сжат — LSLib без granny2.dll его не читает, сравнить не с чем.
+  - Варианты дальше: (а) импорт GR2 через Resource Manager в DE2 (редактор сам проставит Template/Objects — сравнить);
+    (б) найти несжатый оружейный GR2 в чужом моде как образец; (в) отложить 3D.

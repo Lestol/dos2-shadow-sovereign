@@ -265,7 +265,7 @@ const LUA_TEXT = {
   rise: 'Поднимись!', riseAll: 'Поднимитесь!', joins: '%s вступает в войско', armyEmpty: 'Войско пусто', allHere: 'Все тени уже здесь',
   army_field: '(на поле)', level_short: 'ур. %d', armyFull: 'Войско полно', armyNone: 'Войско пусто — пленяйте тени павших',
   order_ATTACK: 'Войско: атака', order_DEFEND: 'Войско: защита', order_HOLD: 'Войско: держать позицию',
-  dismiss: 'Вернитесь в мою тень', alreadyHidden: 'Войско уже в тени', absorbed: 'Тень поглощена',
+  dismiss: 'Вернитесь в мою тень', noShadowsNear: 'Рядом нет теней — навык не потрачен', noEnemiesNear: 'Рядом нет врагов — навык не потрачен', alreadyHidden: 'Войско уже в тени', absorbed: 'Тень поглощена',
   type_SPAWN: 'Теневое отродье', type_NECRO: 'Теневой некромант', type_BEAST: 'Теневой зверь', type_HUNTER: 'Теневой охотник',
   type_GUARDIAN: 'Теневой страж', type_WARLOCK: 'Теневой чернокнижник', type_WARRIOR: 'Теневой воин', type_KNIGHT: 'Теневой рыцарь',
 };

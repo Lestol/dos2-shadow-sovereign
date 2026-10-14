@@ -201,7 +201,7 @@ function T.Run(name)
     end
     local fn = T.tests[name]
     if fn == nil then return "no test " .. tostring(name) end
-    cur = { name = name, lines = {}, passed = 0, total = 0, ev = {}, spawned = {}, heroTurn = false, strikes = 0, errors = 0, lastError = "" }
+    cur = { name = name, lines = {}, passed = 0, total = 0, ev = {}, spawned = {}, heroTurn = false, strikes = 0, errors = 0, lastError = "", logs = {} }
     local ctx = setmetatable({}, Ctx)
     cur.co = coroutine.create(function() fn(ctx) end)
     Out("BEGIN " .. name)
@@ -221,6 +221,7 @@ SM.Log = function(...)
         local p = {}
         for i = 1, select("#", ...) do p[#p + 1] = tostring(select(i, ...)) end
         local line = table.concat(p, " ")
+        cur.logs[#cur.logs + 1] = line
         if string.find(line, "error", 1, true) and string.sub(line, 1, 5) ~= "TEST " then
             cur.errors = cur.errors + 1
             cur.lastError = string.sub(line, 1, 160)
@@ -324,7 +325,14 @@ T.Add("skills", function(t)
     end
     local mode = SM.OrderMode and SM.OrderMode(h)
     if t:Cast("Shout_SM_Order") then t:Check(SM.OrderMode(h) ~= mode, "Order switches the army mode (" .. tostring(mode) .. " -> " .. tostring(SM.OrderMode(h)) .. ")") end
-    while SM.OrderMode(h) ~= "ATTACK" do Osi.CharacterUseSkill(h, "Shout_SM_Order", h, 1, 1, 1) t:Wait(800) end
+    -- Back to ATTACK one order at a time: orders given faster than they resolve pile up in the engine's queue and the
+    -- skills cast after them run late.
+    for _ = 1, 3 do
+        local m0 = SM.OrderMode(h)
+        if m0 == "ATTACK" then break end
+        Osi.CharacterUseSkill(h, "Shout_SM_Order", h, 1, 1, 1)
+        t:Soon(function() return SM.OrderMode(h) ~= m0 end, 4000)
+    end
     local function merchant() for _, g in pairs(Ext.GetAllCharacters()) do if Osi.IsTagged(g, "SM_MERCHANT") == 1 and SM.IsAlive(g) then return g end end end
     if t:Cast("Shout_SM_CallMerchant") then t:Check(t:Soon(merchant, 4000), "Call Merchant brings a merchant") end
 
@@ -413,6 +421,38 @@ T.Add("skills", function(t)
             local n = #live
             if t:Cast("Target_SM_Sacrifice", live[1]) then t:Check(t:Soon(function() return #SM.LiveShadows(h) < n end, 4000), "Sacrifice consumes the shadow") end
         end
+    end)
+end)
+
+-- Area skills with nobody to act on: hint over the hero, cooldown back, and in combat the AP back.
+T.Add("skill_hints", function(t)
+    local h = t:Host()
+    t:Level(16)
+    for _, s in ipairs({ "Shout_SM_Command", "Shout_SM_ShadowBurst" }) do if Osi.CharacterHasSkill(h, s) == 0 then Osi.CharacterAddSkill(h, s, 0) end end
+    local function hinted(key, from) for i = from + 1, #cur.logs do if string.find(cur.logs[i], "hint " .. key, 1, true) then return true end end return false end
+    t:Dismiss()
+    local mark = #cur.logs
+    t:Cast("Shout_SM_Command", h)
+    t:Check(hinted("noShadowsNear", mark), "Command with no shadows: hint shown")
+    t:Check((Osi.NRD_SkillGetCooldown(h, "Shout_SM_Command") or 1) == 0, "Command with no shadows: cooldown given back")
+    local enemy = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 16, faction = "Evil NPC", immortal = true, dist = 14 })
+    t:Fight(enemy, 1, function(t)
+        local ch = Ext.GetCharacter(h)
+        t:Wait(1200)
+        Osi.CharacterResetCooldowns(h)
+        local ap = ch.Stats.CurrentAP
+        mark = #cur.logs
+        Osi.CharacterUseSkill(h, "Shout_SM_ShadowBurst", h, 0, 0, 0)
+        t:Soon(function() return hinted("noEnemiesNear", mark) end, 6000)
+        t:Wait(800)
+        t:Check(hinted("noEnemiesNear", mark), "Shadow Burst with no enemy near: hint shown")
+        t:Check(ch.Stats.CurrentAP == ap, "Shadow Burst with no enemy near: AP given back (" .. ap .. " -> " .. ch.Stats.CurrentAP .. ")")
+        local x, y, z = t:Near(2)
+        Osi.TeleportToPosition(enemy, x, y, z, "", 0, 0)
+        t:Wait(800)
+        mark = #cur.logs
+        t:Cast("Shout_SM_ShadowBurst", h)
+        t:Check(not hinted("noEnemiesNear", mark), "Shadow Burst with an enemy near: no hint")
     end)
 end)
 

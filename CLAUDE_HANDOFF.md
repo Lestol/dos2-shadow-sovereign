@@ -7,7 +7,12 @@ _Обновлено: 2026-10-14 поздно (первый аккаунт, ли�
 
 ## ИКОНКИ: проба сделана (2026-10-15, $0.09, flux/dev 768², запросы 01a13c76/01a13c77-10f6/01a13c77-3d36): 3 навыка ×2,
 ## downloads/icons_pilot/pilot_sheet.png (tools/iconpilot.ps1: кроп 90%, 64 px, альфа = маска ванильной иконки).
-## Итог пробы: наши темнее и «сценой», ваниль — крупный яркий символ. ЖДЁМ решение пользователя по стилю.
+## Итог пробы 1: наши темнее и «сценой», ваниль — крупный яркий символ.
+## Проба 2 (2026-10-15, ещё $0.09, запросы 01a13c7d-fb1b/01a13c7e-1c9f/01a13c7e-3d71): крупный план, ярко, без сцены —
+## downloads/icons_pilot2/pilot_sheet.png. Заметно ближе к ванили. Шаблон промпта: «game ability icon: <объект>, extreme
+## close-up, one bold object filling the whole frame, high contrast, vivid saturated purple and pale lilac glow against deep
+## black, painterly hand-painted RPG spell icon in the style of Divinity Original Sin 2, thick brush strokes, simple readable
+## silhouette, no background scene, no text, no frame». Всего на иконки $0.18. ЖДЁМ выбор/согласие на полный набор (~$3–3.5).
 
 ## ОТЛОЖЕНО ПОЛЬЗОВАТЕЛЕМ (2026-10-15) — иконки и облик книг, вернёмся позже:
 - Иконки через fal (flux/dev, 768², ~$0.015/шт): проба ~$0.12 = 3 навыка + 2 обложки книг, по 2 варианта, лист «ваниль | наша»;

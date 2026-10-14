@@ -126,7 +126,7 @@ _Обновлено: 2026-10-14 (сессия с нового аккаунта)_
   Песочница создаёт `Levels\_TMPL_Sandbox` внутри `Data\Mods\ShadowSovereign_…` — тоже убрать.
   Мета проекта (`Data\Projects\ShadowSovereign\meta.lsx`) — свой маленький формат: Module = UUID мода, Name, Type Add-on,
   UUID проекта (образец — Patch8.pak: Projects/ArmorSets/meta.lsx). С ним проект виден в списке и открывается.
-**БЛОКЕР (2026-10-14):** песочница падает (CrashDump в `The Divinity Engine 2\DefEd`) на ЛЮБОМ проекте, и нашем, и ванильном,
+**БЛОКЕР СНЯТ (2026-10-14): пользователь включил DLC — песочница грузится, наш проект открыт.** Было: песочница падала (CrashDump в `The Divinity Engine 2\DefEd`) на ЛЮБОМ проекте, и нашем, и ванильном,
 сразу после загрузки уровня (пустые меши; нет `Data\Editor\Gizmos\TexturePlane.gr2`, `Preview\Preview_Sphere.gr2`).
 Причина: не установлено бесплатное DLC игры **«Divinity Engine 2 Data»** (docs.larian.game/Setup:_Editor_Steam).
 Установлены только 715950 (Divine Ascension: артбук, саундтрек) и 880640 (142 байта). НУЖНО ОТ ПОЛЬЗОВАТЕЛЯ: Steam →

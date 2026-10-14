@@ -8,6 +8,7 @@ local SKILL_ARMY = "Shout_SM_ShadowArmy"
 local SKILL_RECALL = "Shout_SM_Recall"
 local SKILL_SACRIFICE = "Target_SM_Sacrifice"
 local SKILL_DISMISS = "Shout_SM_Dismiss"
+local SKILL_ORDER = "Shout_SM_Order"
 
 local MAX_ROSTER = 16        -- shadows kept in the army
 local MAX_FAILS = 3          -- failed attempts before a corpse is lost
@@ -125,6 +126,7 @@ local function Dress(summon, owner, rec)
     Osi.SetTag(summon, "SM_SHADOW")
     Osi.ApplyStatus(summon, rec.Elite and "SM_SHADOW_ELITE" or "SM_SHADOW", -1.0, 1, owner)
     Osi.ApplyStatus(summon, TYPE_STATUS[rec.Type or "KNIGHT"] or "SMT_KNIGHT", -1.0, 1, owner)
+    if SM.OrderMode and SM.OrderMode(owner) == "HOLD" then Osi.ApplyStatus(summon, "SM_HOLD", -1.0, 1, owner) end
     local title = TypeName(rec.Type)
     if rec.Elite then title = SM.T("elite", title) end
     pcall(Osi.CharacterSetCustomName, summon, title .. " (" .. tostring(rec.Name) .. ")")
@@ -457,6 +459,7 @@ Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
         if ch ~= nil and ch.IsPlayer and Osi.CharacterHasSkill(g, SKILL_ARISE) == 1 then
             -- Re-apply on every load: a status instance saved by an older mod version keeps stale boosts
             -- (the summon cap silently drops back to 1).
+            if Osi.CharacterHasSkill(g, SKILL_ORDER) == 0 then Osi.CharacterAddSkill(g, SKILL_ORDER, 0) end
             Osi.RemoveStatus(g, "SM_MONARCH")
             Osi.ApplyStatus(g, "SM_MONARCH", -1.0, 1, g)
         end
@@ -493,6 +496,8 @@ Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
         Guarded("Recall", OnRecall, SM.Guid(char))
     elseif skill == SKILL_DISMISS then
         Guarded("Dismiss", OnDismiss, SM.Guid(char))
+    elseif skill == SKILL_ORDER then
+        Guarded("Order", SM.CycleOrder, SM.Guid(char))
     end
 end)
 
@@ -541,3 +546,34 @@ Ext.RegisterOsirisListener("CharacterStatusRemoved", 3, "after", function(char, 
     local g = SM.Guid(char)
     if SM.Vars().Active[g] ~= nil then pcall(HideArmy, g, false) end
 end)
+
+-- Army orders, cycled by "Order the Army": ATTACK (default) -> DEFEND -> HOLD. The mode is shown as a status on the
+-- Monarch; under HOLD every shadow carries SM_HOLD (no movement), the AI reads the mode (ShadowAI.lua).
+local ORDERS = { "ATTACK", "DEFEND", "HOLD" }
+local ORDER_STATUS = { DEFEND = "SM_ORDER_DEFEND", HOLD = "SM_ORDER_HOLD" }
+
+function SM.OrderMode(owner)
+    local vars = SM.Vars()
+    vars.Order = vars.Order or {}
+    return vars.Order[owner] or "ATTACK"
+end
+
+local function ApplyOrder(owner, mode)
+    for m, st in pairs(ORDER_STATUS) do
+        if m == mode then Osi.ApplyStatus(owner, st, -1.0, 1, owner) else Osi.RemoveStatus(owner, st) end
+    end
+    for _, g in ipairs(LiveShadows(owner)) do
+        if mode == "HOLD" then Osi.ApplyStatus(g, "SM_HOLD", -1.0, 1, owner) else Osi.RemoveStatus(g, "SM_HOLD") end
+    end
+end
+
+function SM.CycleOrder(owner)
+    local mode = SM.OrderMode(owner)
+    for i, m in ipairs(ORDERS) do
+        if m == mode then mode = ORDERS[i % #ORDERS + 1] break end
+    end
+    SM.Vars().Order[owner] = mode
+    ApplyOrder(owner, mode)
+    Osi.CharacterStatusText(owner, SM.T("order_" .. mode))
+    SM.Log("order", mode)
+end

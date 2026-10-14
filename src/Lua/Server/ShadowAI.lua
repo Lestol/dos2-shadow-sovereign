@@ -32,12 +32,16 @@ local function HpPct(g)
     return ch.Stats.CurrentVitality * 100 / ch.Stats.MaxVitality
 end
 
+local defendAround = nil  -- set during a DEFEND turn: enemies must stand within 8 m of this Monarch
+
 local function Around(shadow, radius, wantEnemy)
     local out = {}
     for _, g in pairs(Ext.GetAllCharacters()) do
         if g ~= shadow and Osi.CharacterIsDead(g) == 0 and Dist(shadow, g) <= radius then
             local enemy = Osi.CharacterIsEnemy(shadow, g) == 1
-            if enemy == wantEnemy then out[#out + 1] = g end
+            if enemy == wantEnemy and not (enemy and defendAround and Dist(defendAround, g) > 8) then
+                out[#out + 1] = g
+            end
         end
     end
     return out
@@ -174,6 +178,16 @@ local Act
 
 -- Positioning before the action. Returns true when the shadow moves first (it acts again when the move is done).
 local function Position(shadow, role, owner)
+    local mode = SM.OrderMode and owner and SM.OrderMode(owner) or "ATTACK"
+    if mode == "HOLD" then return false end  -- SM_HOLD keeps them in place; act from where they stand
+    if mode == "DEFEND" and owner ~= nil and SM.IsAlive(owner) and Dist(shadow, owner) > 6 then
+        -- Defend: fall back to the Monarch first.
+        local x, y, z = Away(owner, shadow, -2)  -- 2 m from the Monarch, on the shadow's side
+        if MoveThen(shadow, x, y, z) then
+            SM.Log("AI DEFEND", role, string.sub(shadow, 1, 8), "back to the Monarch")
+            return true
+        end
+    end
     if KITERS[role] then
         -- Hunters and necromancers step back out of melee reach, then shoot/heal.
         local threat = Nearest(shadow, Around(shadow, 3, true))
@@ -206,7 +220,9 @@ Act = function(shadow, moved)
     if not moved and Position(shadow, role, owner) then return end
     local skill = SKILL_BY_ROLE[role]
     if skill == nil or Osi.CharacterHasSkill(shadow, skill) ~= 1 then return end
+    defendAround = (SM.OrderMode and owner and SM.OrderMode(owner) == "DEFEND") and owner or nil
     local target = ChooseTarget(shadow, role, skill, owner)
+    defendAround = nil
     if target == nil then return end
     -- No forced cooldown reset and no ignored checks: AP, cooldown and range still apply.
     Osi.CharacterUseSkill(shadow, skill, target, 0, 0, 0)

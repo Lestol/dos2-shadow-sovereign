@@ -259,6 +259,7 @@ strings.push({ handle: merchantNameH, text: 'Теневой торговец', k
 const LUA_TEXT = {
   notInCombat: 'Не в бою', shadow: 'Тень', elite: 'Элита: %s', resist: 'Тень сопротивляется (%d/%d)', lost: 'Тень рассеялась...',
   rise: 'Поднимись!', riseAll: 'Поднимитесь!', joins: '%s вступает в войско', armyEmpty: 'Войско пусто', allHere: 'Все тени уже здесь',
+  order_ATTACK: 'Войско: атака', order_DEFEND: 'Войско: защита', order_HOLD: 'Войско: держать позицию',
   dismiss: 'Вернитесь в мою тень', alreadyHidden: 'Войско уже в тени', absorbed: 'Тень поглощена',
   type_SPAWN: 'Теневое отродье', type_NECRO: 'Теневой некромант', type_BEAST: 'Теневой зверь', type_HUNTER: 'Теневой охотник',
   type_GUARDIAN: 'Теневой страж', type_WARLOCK: 'Теневой чернокнижник', type_WARRIOR: 'Теневой воин', type_KNIGHT: 'Теневой рыцарь',

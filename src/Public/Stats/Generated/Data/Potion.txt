@@ -110,6 +110,22 @@ data "Act part" "0"
 data "DamageBoost" "15"
 data "Movement" "200"
 
+new entry "Stats_SM_ORDER_DEFEND"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+
+new entry "Stats_SM_ORDER_HOLD"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+
+new entry "Stats_SM_HOLD"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+data "Movement" "-10000"
+
 new entry "Stats_SM_AWAKENED"
 type "Potion"
 data "Act" "1"

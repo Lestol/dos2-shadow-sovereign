@@ -143,7 +143,8 @@ local function Stamps()
     return vars.Stamps
 end
 
-local function Summon(owner, rec, x, y, z)
+-- quiet: no rise effect (mass summons play it for a couple of shadows only — ten at once drop the FPS).
+local function Summon(owner, rec, x, y, z, quiet)
     local lvl = SM.Level(owner)
     local summon = Osi.NRD_Summon(owner, rec.Template, x, y, z, LIFETIME, lvl, 0, 1)
     if summon == nil then
@@ -155,7 +156,7 @@ local function Summon(owner, rec, x, y, z)
     local vx, vy, vz = Osi.FindValidPosition(x, y, z, 3.0, summon)
     Osi.TeleportToPosition(summon, vx or x, vy or y, vz or z, "", 0, 0)
     Dress(summon, owner, rec)
-    Osi.PlayEffectAtPosition(FX_RISE, vx or x, vy or y, vz or z)
+    if not quiet then Osi.PlayEffectAtPosition(FX_RISE, vx or x, vy or y, vz or z) end
     ActiveMap(owner)[summon] = RecKey(rec)
     Stamps()[summon] = Power(owner)
     if SM.RefreshSets then pcall(SM.RefreshSets, owner) end  -- set bonuses of the Monarch reach the new shadow
@@ -242,7 +243,7 @@ local function SummonFromRoster(caster, count, x, y, z)
         if placed >= count then break end
         if not onField[RecKey(rec)] then
             local angle = (placed / math.max(count, 1)) * 2 * math.pi
-            Summon(caster, rec, x + math.cos(angle) * 2.5, y, z + math.sin(angle) * 2.5)
+            Summon(caster, rec, x + math.cos(angle) * 2.5, y, z + math.sin(angle) * 2.5, placed >= 2)
             placed = placed + 1
         end
     end
@@ -404,7 +405,7 @@ local function UpdateStale()
                         map[g] = nil
                         stamps[g] = nil
                         Osi.CharacterDie(g, 0, "Physical", owner)
-                        local fresh = Summon(owner, rec, x, y, z)
+                        local fresh = Summon(owner, rec, x, y, z, true)
                         if fresh ~= nil then Osi.CharacterSetHitpointsPercentage(fresh, pct) end
                         SM.Log("shadow updated to", power, rec.Name)
                     else

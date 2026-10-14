@@ -62,7 +62,7 @@ foreach ($s in $Skills) {
     Run "Osi.CharacterDie(DT,0,'Physical','NULL_00000000-0000-0000-0000-000000000000') return 'kill $s'" "kill $s"
     Start-Sleep -Milliseconds 1500
   }
-  $tgt = if ($s -like 'Shout_*') { 'h' } else { 'DT' }
+  $tgt = if ($s -like 'Shout_*') { 'h' } elseif ($s -eq 'Target_SM_Sacrifice') { 'Mods.ShadowSovereign.SM.LiveShadows(h)[1]' } else { 'DT' }
   Run "$H Osi.CharacterResetCooldowns(h) Osi.CharacterUseSkill(h,'$s',$tgt,1,1,1) return 'cast $s'" "cast $s"
   $crops += Burst $s
   Start-Sleep -Milliseconds 2500

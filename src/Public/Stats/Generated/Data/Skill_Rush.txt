@@ -42,7 +42,7 @@ data "StopTextEvent" "move_stop"
 data "Requirements" "!Immobile"
 data "CycleConditions" "Enemy;!Dead"
 data "PrepareEffect" "RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Root_01,KeepRot;RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Hand_01:Dummy_R_HandFX,Dummy_L_HandFX"
-data "TargetEffect" "RS3_FX_Skills_Voodoo_Curse_Impact_01:root:cast"
+data "TargetEffect" "SM_FX_RushHit:root:cast"
 
 new entry "Rush_SMS_Pounce"
 type "SkillData"

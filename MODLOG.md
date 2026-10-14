@@ -347,3 +347,10 @@
   вверх, без OverlayMaterial/Decal) + Voidwoken Appear Overlay + VoidDecal. RestoreArmies возвращает SetVisible 1 (сохранение
   посреди проявления). Пользователю «просто лёгкий эффект» не понравился — тени будто без эффекта. Скрипт tools/armytest.sh
   теперь сам включает testenv (окно 1600x900) и выключает в конце — без этого игра открылась на весь экран.
+- [x] 2026-10-14 визуал остальных навыков: 16 составных SM_FX_* (Recall, Dismiss, Command, Sacrifice, Restore, Order,
+  Call, Grip, Slam, Repel, RushHit, Mark, Armor, Bond, Collapse, Eclipse), stats указывают на них напрямую. Проверка:
+  tools/fxlook.sh (эффект на герое, fxshots), tools/castbatch.sh (реальный каст; кадры брать позже — удар через ~1–1,5 с).
+  Не годятся (цветные текстуры): Fire Supernova (розово-белое ядро), Soul_Cast_Soul_Impact (голубые молнии),
+  GP_Combat_Hit_Void_Large (красный). Хорошо видны: Earth_Cast_Aoe_Divine_Void (кольцо), Earthquake_Root_01 (воронка),
+  BlindingRadiance_Cast_Root в dusk (тёмный круг), DeathResist (аура). Void_Dagger/Splash_02 — короткие, видны в касте.
+  tools/fxcandidates.sh — предпросмотр ванильных кандидатов в палитре.

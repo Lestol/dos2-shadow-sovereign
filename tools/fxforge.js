@@ -218,6 +218,108 @@ const COMPOSITES = [
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0.15, ['Sound']],
     ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.25],
   ]],
+  // ---- Second pass (2026-10-14): own look for every remaining skill. ----
+  // «Возвращение»: a void ring flashes around the Monarch and souls rise (each shadow arrives with SM_FX_Emerge).
+  ['SM_FX_Recall', [
+    ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0],
+    ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.1, ['OverlayMaterial', 'Decal']],
+  ]],
+  // «Вернуться в тень»: smoke and a dark stain at the feet, the void swallows (each shadow dissolves with SM_FX_Emerge).
+  ['SM_FX_Dismiss', [
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_SubEffects_VoidDecal_01', 'void', 0, ['Sound']],
+    ['RS3_FX_Char_Creatures_Head_Kraken_A_Burrow_VoidSplashDissappear_01', 'void', 0.1, ['Sound']],
+  ]],
+  // «Приказ: В атаку!»: a war cry of shadow — the void bursts at the Monarch's feet. (Supernova's core stayed pink-white.)
+  ['SM_FX_Command', [
+    ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0],
+    ['RS3_FX_Skills_Soul_Cast_Shout_Root_02', 'void', 0],
+    ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_02', 'void', 0.05, ['Sound']],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.05],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.1],
+  ]],
+  // «Жертва тени» (on the shadow): it bursts into the void, pale sparks fly to its master.
+  ['SM_FX_Sacrifice', [
+    ['RS3_FX_Char_Creatures_Head_Kraken_A_Burrow_VoidSplashDissappear_01', 'void', 0, ['Sound']],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Skills_Soul_Impact_ReplenishSource_01', 'ghost', 0.1],
+  ]],
+  // «Теневое восстановление»: a dark shout, souls rise around the allies.
+  ['SM_FX_Restore', [
+    ['RS3_FX_Skills_Soul_Cast_Shout_Root_02', 'void', 0],
+    ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0],
+    ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.1, ['OverlayMaterial', 'Decal']],
+  ]],
+  // «Приказ войску»: a short sign — a small void puff over a dark stain.
+  ['SM_FX_Order', [
+    ['RS3_FX_Skills_Void_Cast_Attack_Stance_Root_01', 'void', 0, ['Sound']],
+    ['RS3_FX_SubEffects_VoidDecal_01', 'void', 0, ['Sound']],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0],
+  ]],
+  // «Зов теневого торговца»: a circle of shadow at the feet (the merchant himself rises with SM_FX_Rise).
+  ['SM_FX_Call', [
+    ['RS3_FX_SubEffects_VoidDecal_01', 'void', 0, ['Sound']],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.1, ['OverlayMaterial', 'Decal']],
+  ]],
+  // «Сокрушающая длань»: the dark hand clenches — two crushing void strikes and a burst of the void beneath.
+  // (The soul impact came out cyan-white: its textures are coloured.)
+  ['SM_FX_Grip', [
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0, ['Sound', 'CameraShake']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0.15, ['Sound']],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.15],
+    ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_02', 'void', 0.2, ['Sound']],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.2],
+  ]],
+  // «Незримая длань»: an unseen blow from above — the void bursts out under the target, a dark stain stays.
+  ['SM_FX_Slam', [
+    ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_02', 'void', 0, ['Sound']],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0],
+    ['RS3_FX_SubEffects_VoidDecal_01', 'void', 0, ['Sound']],
+  ]],
+  // «Отбрасывание»: a ring of dark force bursts out of the target. (Supernova and the large void hit came out red.)
+  ['SM_FX_Repel', [
+    ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+  ]],
+  // «Теневой рывок» (where it hits): a void slash tears the shadow open.
+  ['SM_FX_RushHit', [
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0, ['Sound']],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+  ]],
+  // «Метка Повелителя»: a burning sign flares on the victim.
+  ['SM_FX_Mark', [
+    ['RS3_FX_Skills_Divine_BlindingRadiance_Impact_01', 'blood', 0],
+    ['RS3_FX_Skills_Voodoo_Curse_Impact_01', 'void', 0],
+  ]],
+  // «Теневая броня»: a shadow ward closes around the bodies.
+  ['SM_FX_Armor', [
+    ['RS3_FX_GP_Status_DeathResist_01', 'void', 0],
+    ['RS3_FX_Skills_Soul_Cast_Shout_Root_02', 'deep', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+  ]],
+  // «Вечная преданность»: a soul shout binds the shadows to their master.
+  ['SM_FX_Bond', [
+    ['RS3_FX_Skills_Soul_Cast_Shout_Root_01', 'void', 0],
+    ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.1, ['OverlayMaterial', 'Decal']],
+    ['RS3_FX_GP_Status_VampiricHunger_01', 'blood', 0.1],
+  ]],
+  // «Теневой обвал» (ultimate): a vortex of darkness crashes down and tears the ground open.
+  ['SM_FX_Collapse', [
+    ['RS3_FX_Skills_Earth_Cast_Shout_Earthquake_Root_01', 'void', 0],
+    ['RS3_FX_GP_Combat_Hit_Void_01_Large', 'keep', 0.1],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.2],
+  ]],
+  // «Затмение» (ultimate): a black sun swallows the light, night pours over the field.
+  ['SM_FX_Eclipse', [
+    ['RS3_FX_Skills_Divine_BlindingRadiance_Cast_Root_01', 'dusk', 0],
+    ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0.1],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.3],
+  ]],
 ];
 
 // One effect from parts: components are re-timed by the part's offset, put on their own tracks, given fresh ids;

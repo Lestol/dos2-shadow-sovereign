@@ -45,6 +45,8 @@ end
 -- from 2 pieces on; one look at a time so overlays never stack. The full set adds SMSET_<KEY>_FULL (flame aura).
 local LOOK_FROM = 2
 local creationFx = {}  -- [char] = { fx, handle } of the loop aura shown in character creation
+local creationRetry = {}  -- [char] = true while a delayed restart is pending
+local CREATION_TIMER = "SM_SetCreationAura"
 local CREATION_FX = { DUSK = "SM_FX_SetDusk", CRIMSON = "SM_FX_SetCrimson", SWARM = "SM_FX_SetSwarm", SOVEREIGN = "SM_FX_SetSovereign" }
 
 local function RefreshLook(char)
@@ -68,13 +70,19 @@ local function RefreshLook(char)
     local ch = Ext.GetCharacter(char)
     local inCreation = ch ~= nil and string.find(tostring(ch.CurrentLevel), "Character_Creation", 1, true) ~= nil
     local want = (inCreation and full) and CREATION_FX[full.Key] or nil
+    -- Switching origin or preset rebuilds the model and drops the effect: restart it on every refresh, and once more a
+    -- moment later (the equip events come before the new model is ready).
     local cur = creationFx[char]
-    if cur ~= nil and cur.fx ~= want then
+    if cur ~= nil then
         pcall(Osi.StopLoopEffect, cur.handle)
         creationFx[char] = nil
     end
-    if want ~= nil and creationFx[char] == nil then
+    if want ~= nil then
         creationFx[char] = { fx = want, handle = Osi.PlayLoopEffect(char, want, "Dummy_BodyFX") }
+    end
+    if inCreation and not creationRetry[char] then
+        creationRetry[char] = true
+        Osi.TimerLaunch(CREATION_TIMER, 1200)
     end
 end
 
@@ -208,6 +216,17 @@ local function PulseAuras()
 end
 
 Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer == CREATION_TIMER then
+        local chars = creationRetry
+        creationRetry = {}
+        for char, _ in pairs(chars) do
+            creationRetry[char] = "busy"  -- the refresh below must not schedule another retry
+            local ok, err = pcall(RefreshLook, char)
+            if not ok then SM.Log("creation aura error:", err) end
+            creationRetry[char] = nil
+        end
+        return
+    end
     if timer ~= AURA_TIMER then return end
     local ok, err = pcall(ApplyPending)
     if not ok then SM.Log("set on-hit error:", err) end

@@ -40,6 +40,18 @@ add levelgroup 0,0,"All"
 add rootgroup "2f7e5bf9-fd51-4747-8b20-9f1c9b5a2fd3",""
 add namegroup "WPN_SM_SerpentFang","","Item_WPN_Lizards_Dagger_1H_A"
 
+new itemgroup "WPN_SM_DuskShield"
+
+add levelgroup 0,0,"All"
+add rootgroup "75f01b32-1804-460a-806d-5b8209a8a47b",""
+add namegroup "WPN_SM_DuskShield","","Item_WPN_Humans_Shield_A"
+
+new itemgroup "WPN_SM_BoneShield"
+
+add levelgroup 0,0,"All"
+add rootgroup "37457094-18dc-45c0-87ef-06fb8f408d67",""
+add namegroup "WPN_SM_BoneShield","","Item_WPN_Dwarves_Shield_A"
+
 new itemgroup "ARM_SM_HunterRing"
 
 add levelgroup 0,0,"All"
@@ -87,6 +99,18 @@ new itemgroup "ARM_SM_CrimsonSabatons"
 add levelgroup 0,0,"All"
 add rootgroup "f91a2518-7f51-4c92-96a9-17ef41c0928f",""
 add namegroup "ARM_SM_CrimsonSabatons","","Item_EQ_Armor_Platemail_Legs_A"
+
+new itemgroup "WPN_SM_CrimsonShield"
+
+add levelgroup 0,0,"All"
+add rootgroup "60a82f10-ed3e-417f-b000-5b0a2099d129",""
+add namegroup "WPN_SM_CrimsonShield","","Item_WPN_Humans_Paladin_Shield_A"
+
+new itemgroup "WPN_SM_WardenShield"
+
+add levelgroup 0,0,"All"
+add rootgroup "d3620dff-36af-4fc8-96ba-818ead1d4865",""
+add namegroup "WPN_SM_WardenShield","","Item_WPN_Dwarves_Shield_B"
 
 new itemgroup "WPN_SM_MonarchScepter"
 
@@ -154,6 +178,18 @@ add levelgroup 0,0,"All"
 add rootgroup "125974b5-0322-4167-bce5-264f251f9d5f",""
 add namegroup "ARM_SM_SwarmTreads","","Item_EQ_Armor_Leather_Legs_A"
 
+new itemgroup "WPN_SM_SwarmShield"
+
+add levelgroup 0,0,"All"
+add rootgroup "4192940d-c4bb-4893-aaf3-15641b30d04e",""
+add namegroup "WPN_SM_SwarmShield","","Item_WPN_Lizards_Shield_C"
+
+new itemgroup "WPN_SM_ThornShield"
+
+add levelgroup 0,0,"All"
+add rootgroup "4d8339c7-590d-42b1-aac0-8714b36d6fd7",""
+add namegroup "WPN_SM_ThornShield","","Item_WPN_Elves_Shield_B"
+
 new itemgroup "WPN_SM_FrostStaff"
 
 add levelgroup 0,0,"All"
@@ -213,6 +249,18 @@ new itemgroup "ARM_SM_ShadowStep"
 add levelgroup 0,0,"All"
 add rootgroup "e1af285b-01d5-4887-998d-d5f18843ad31",""
 add namegroup "ARM_SM_ShadowStep","","Item_EQ_Armor_Mage_Legs_C"
+
+new itemgroup "WPN_SM_SovereignShield"
+
+add levelgroup 0,0,"All"
+add rootgroup "dd21719f-0070-48c2-84fb-c5fe4198d800",""
+add namegroup "WPN_SM_SovereignShield","","Item_WPN_Humans_Blackring_Shield_A"
+
+new itemgroup "WPN_SM_VoidShield"
+
+add levelgroup 0,0,"All"
+add rootgroup "3ed85068-706d-4efa-846e-1e4da45e8da7",""
+add namegroup "WPN_SM_VoidShield","","Item_WPN_Humans_Blackring_Shield_B"
 
 new itemgroup "WPN_SM_DragonStaff"
 

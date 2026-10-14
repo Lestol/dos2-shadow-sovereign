@@ -1,4 +1,4 @@
-// Generates class gear: Weapon.txt, Armor.txt, ItemProgressionVisuals.txt, ItemProgressionNames.txt.
+// Generates class gear: Weapon.txt, Armor.txt, Shield.txt, ItemProgressionVisuals.txt, ItemProgressionNames.txt.
 //   node tools/gengear.js   (build.js runs it)
 // Each item: [stats id, type, base entry, act, sales tier, value, visual root template, icon, name, description, boosts]
 // Sales tier N: sold from the Monarch's level TIER_LEVEL[N] (MinLevel); "Act part" stays 1, a higher one hides the
@@ -43,6 +43,12 @@ const ITEMS = [
   ['WPN_SM_SerpentFang', 'Weapon', '_Daggers', 1, 1, 180, '2f7e5bf9-fd51-4747-8b20-9f1c9b5a2fd3', 'Item_WPN_Lizards_Dagger_1H_A', 'Клык болотного змея',
     'Ядовитый клык змея-стража. Первая добыча, что сделала странника сильнее.',
     { 'Damage Type': 'Poison', Summoning: 1, CriticalChance: 5 }],
+  ['WPN_SM_DuskShield', 'Shield', '_Shields', 1, 1, 170, '75f01b32-1804-460a-806d-5b8209a8a47b', 'Item_WPN_Humans_Shield_A', 'Щит сумеречного странника',
+    'Лёгкий щит, обтянутый тёмной кожей. Призывателю нужна свободная рука — и надёжная защита.',
+    { Summoning: 1, Initiative: 1 }],
+  ['WPN_SM_BoneShield', 'Shield', '_Shields', 1, 1, 160, '37457094-18dc-45c0-87ef-06fb8f408d67', 'Item_WPN_Dwarves_Shield_A', 'Костяной щит',
+    'Окован костями павших. Тени охотнее встают рядом с ним.',
+    { Summoning: 1, VitalityBoost: 5 }],
   ['ARM_SM_HunterRing', 'Armor', '_Rings', 1, 1, 150, '0aac893a-378d-4784-84cd-cc8c6ed3ff1c', 'Item_LOOT_Ring_A_Silver_Blue', 'Кольцо странника',
     'Простое кольцо, в котором уже пробуждается сила.',
     { Summoning: 1, MemoryBoost: 1 }],
@@ -69,6 +75,12 @@ const ITEMS = [
   ['ARM_SM_CrimsonSabatons', 'Armor', '_HeavyBoots', 1, 2, 400, 'f91a2518-7f51-4c92-96a9-17ef41c0928f', 'Item_EQ_Armor_Platemail_Legs_A', 'Сабатоны алого рыцаря',
     'Тяжёлая поступь, от которой дрожит пол.',
     { Summoning: 1, Movement: 50 }],
+  ['WPN_SM_CrimsonShield', 'Shield', '_Shields', 1, 2, 520, '60a82f10-ed3e-417f-b000-5b0a2099d129', 'Item_WPN_Humans_Paladin_Shield_A', 'Щит алого рыцаря',
+    'Щит, за которым стояло целое войско. Теперь за ним стоит ваше.',
+    { Summoning: 1, ConstitutionBoost: 1, Blocking: 5 }],
+  ['WPN_SM_WardenShield', 'Shield', '_Shields', 1, 2, 500, 'd3620dff-36af-4fc8-96ba-818ead1d4865', 'Item_WPN_Dwarves_Shield_B', 'Щит теневого стража',
+    'Тяжёлый щит гнома-стража, чья тень служит вам до сих пор.',
+    { Summoning: 1, ArmorBoost: 10, MagicArmorBoost: 10 }],
   ['WPN_SM_MonarchScepter', 'Weapon', '_Staffs', 1, 2, 500, ...STAFF_B, 'Скипетр Повелителя',
     'Навершие скипетра всегда холодное. Даёт навык «Метка Повелителя».',
     { 'Damage Type': 'Physical', Summoning: 1, MemoryBoost: 1, ConstitutionBoost: 1, Skills: 'Target_SM_MarkOfMonarch', RuneSlots: 1 }],
@@ -104,6 +116,12 @@ const ITEMS = [
   ['ARM_SM_SwarmTreads', 'Armor', '_LightBoots', 1, 3, 800, '125974b5-0322-4167-bce5-264f251f9d5f', 'Item_EQ_Armor_Leather_Legs_A', 'Поступь роя',
     'Король роя настигает раньше, чем его заметят.',
     { Movement: 100, Initiative: 2 }],
+  ['WPN_SM_SwarmShield', 'Shield', '_Shields', 1, 3, 1050, '4192940d-c4bb-4893-aaf3-15641b30d04e', 'Item_WPN_Lizards_Shield_C', 'Панцирь короля роя',
+    'Хитиновый щит из панциря матки роя. Яд стекает с него, не причиняя вреда.',
+    { Summoning: 2, PoisonResistance: 15 }],
+  ['WPN_SM_ThornShield', 'Shield', '_Shields', 1, 3, 1000, '4d8339c7-590d-42b1-aac0-8714b36d6fd7', 'Item_WPN_Elves_Shield_B', 'Терновый щит охотника',
+    'Эльфийский щит из живого дерева, почерневшего от тьмы.',
+    { Summoning: 2, Initiative: 2, DodgeBoost: 5 }],
   ['WPN_SM_FrostStaff', 'Weapon', '_Staffs', 1, 3, 1000, ...STAFF_C, 'Посох ледяного вождя',
     'Оружие предводителя ледяных эльфов. Его тень служит теперь вам.',
     { 'Damage Type': 'Physical', Summoning: 2, MemoryBoost: 2, DamageBoost: 15, RuneSlots: 1 }],
@@ -136,6 +154,12 @@ const ITEMS = [
   ['ARM_SM_ShadowStep', 'Armor', '_MageBoots', 1, 4, 1800, 'e1af285b-01d5-4887-998d-d5f18843ad31', 'Item_EQ_Armor_Mage_Legs_C', 'Поступь теней',
     'Шаги в этих сапогах не оставляют следов — только тени.',
     { Summoning: 1, Movement: 100, Initiative: 2 }],
+  ['WPN_SM_SovereignShield', 'Shield', '_Shields', 1, 4, 2600, 'dd21719f-0070-48c2-84fb-c5fe4198d800', 'Item_WPN_Humans_Blackring_Shield_A', 'Эгида Повелителя Теней',
+    'Чёрный щит первого Повелителя. Тени собираются за ним, как за знаменем.',
+    { Summoning: 2, MemoryBoost: 1, Blocking: 10 }],
+  ['WPN_SM_VoidShield', 'Shield', '_Shields', 1, 4, 2500, '3ed85068-706d-4efa-846e-1e4da45e8da7', 'Item_WPN_Humans_Blackring_Shield_B', 'Щит Пустоты',
+    'В его чёрной глади отражается не лицо, а бездна.',
+    { Summoning: 2, ConstitutionBoost: 1, MagicArmorBoost: 15 }],
   ['WPN_SM_DragonStaff', 'Weapon', '_Staffs', 1, 4, 2500, ...STAFF_B, 'Посох драконьей ярости',
     'Выкован из кости древнего дракона. Даёт навык «Теневой взрыв».',
     { 'Damage Type': 'Physical', Summoning: 2, MemoryBoost: 2, ConstitutionBoost: 2, DamageBoost: 25, Skills: 'Shout_SM_ShadowBurst', RuneSlots: 1 }],
@@ -203,6 +227,14 @@ const EN_ITEMS = {
   ARM_SM_DuskGloves: ['Duskwalker Gloves', 'Good for holding a dagger and a staff alike.'],
   ARM_SM_DuskPants: ['Duskwalker Trousers', 'Patched after every foray.'],
   ARM_SM_DuskBoots: ['Duskwalker Boots', 'Those who walk at dusk learn to run fast.'],
+  WPN_SM_BoneShield: ['Bone Shield', 'Bound with the bones of the fallen. Shadows rise more willingly beside it.'],
+  WPN_SM_WardenShield: ['Shadow Warden Shield', 'The heavy shield of a dwarf warden whose shadow still serves you.'],
+  WPN_SM_ThornShield: ["Hunter's Thorn Shield", 'An elven shield of living wood, blackened by darkness.'],
+  WPN_SM_VoidShield: ['Void Shield', 'Its black surface reflects no face — only the abyss.'],
+  WPN_SM_DuskShield: ['Duskwalker Shield', 'A light shield wrapped in dark leather. A summoner needs a free hand — and solid protection.'],
+  WPN_SM_CrimsonShield: ['Crimson Knight Shield', 'A shield a whole army once stood behind. Now yours does.'],
+  WPN_SM_SwarmShield: ['Swarm King Carapace', 'A chitin shield from the carapace of a swarm queen. Venom drips off it harmlessly.'],
+  WPN_SM_SovereignShield: ['Aegis of the Shadow Sovereign', 'The black shield of the first Sovereign. Shadows gather behind it as behind a banner.'],
   WPN_SM_HunterStaff: ['Shadow Hunter Staff', 'A plain staff with darkness already slumbering inside. The future Sovereign began with it.'],
   WPN_SM_SerpentFang: ['Marsh Serpent Fang', 'The venomous fang of a guardian serpent. The first prize that made the wanderer stronger.'],
   ARM_SM_HunterRing: ["Wanderer's Ring", 'A simple ring in which power is already stirring.'],
@@ -265,13 +297,14 @@ for (const s of SETS) for (const p of s.pieces) SET_OF[p] = s;
 const setText = (s) => `Комплект «${s.name}» (5 частей): ` +
   Object.entries(s.bonus).map(([n, b]) => `${n} — ${b.text}`).join('; ') + '.';
 
-let weapon = '', armor = '', visuals = '', names = '';
+let weapon = '', armor = '', shield = '', visuals = '', names = '';
 const gear = { 1: [], 2: [], 3: [], 4: [] };
 for (const [id, type, base, act, tier, value, rootgroup, icon, name, desc, boosts] of ITEMS) {
   const lines = [`new entry "${id}"`, `type "${type}"`, `using "${base}"`, `data "ItemGroup" "${id}"`, `data "Act part" "1"`,
     `data "MinLevel" "${TIER_LEVEL[tier]}"`, `data "Value" "${value}"`, `data "Requirements" "${REQUIREMENTS}"`]
     .concat(Object.entries(boosts).map(([k, v]) => `data "${k}" "${v}"`));
-  (type === 'Weapon' ? (weapon += lines.join('\n') + '\n\n') : (armor += lines.join('\n') + '\n\n'));
+  const block = lines.join('\n') + '\n\n';
+  if (type === 'Weapon') weapon += block; else if (type === 'Shield') shield += block; else armor += block;
   visuals += `new itemgroup "${id}"\n\nadd levelgroup 0,0,"All"\nadd rootgroup "${rootgroup}",""\nadd namegroup "${id}","","${icon}"\n\n`;
   const full = SET_OF[id] ? `${desc} ${setText(SET_OF[id])}` : desc;
   names += `new namegroup "${id}"\nadd name "${name}","${full}"\n\n`;
@@ -280,6 +313,7 @@ for (const [id, type, base, act, tier, value, rootgroup, icon, name, desc, boost
 for (const s of SETS) for (const p of s.pieces) if (!ITEMS.some((i) => i[0] === p)) throw new Error(`set ${s.key}: no item ${p}`);
 fs.writeFileSync(path.join(DATA, 'Weapon.txt'), weapon, 'utf8');
 fs.writeFileSync(path.join(DATA, 'Armor.txt'), armor, 'utf8');
+fs.writeFileSync(path.join(DATA, 'Shield.txt'), shield, 'utf8');
 fs.writeFileSync(path.join(DATA, 'ItemProgressionVisuals.txt'), visuals, 'utf8');
 fs.writeFileSync(path.join(DATA, 'ItemProgressionNames.txt'), names, 'utf8');
 fs.writeFileSync(path.resolve(__dirname, '..', 'build_gear.json'), JSON.stringify(gear, null, 2));

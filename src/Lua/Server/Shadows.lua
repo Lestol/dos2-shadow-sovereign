@@ -154,6 +154,11 @@ local function Summon(owner, rec, x, y, z, quiet)
         return nil
     end
     summon = SM.Guid(summon)
+    if rec.Type == nil then
+        -- Roster entries from old mod versions have no type: read it from the risen body (its template's race tags).
+        rec.Type = Classify(summon, nil)
+        SM.Log("typed old roster entry", rec.Name, "->", rec.Type)
+    end
     -- NRD_Summon may place the summon at the map origin; move it ourselves.
     local vx, vy, vz = Osi.FindValidPosition(x, y, z, 3.0, summon)
     Osi.TeleportToPosition(summon, vx or x, vy or y, vz or z, "", 0, 0)

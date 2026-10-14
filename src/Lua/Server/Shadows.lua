@@ -516,3 +516,28 @@ SM.DebugArmy = OnArmy
 SM.DebugRecall = OnRecall
 SM.LiveShadows = LiveShadows
 SM.Classify = Classify
+
+-- When the Monarch sneaks, his shadows melt into the dark: NPCs cannot sneak, so they turn invisible instead
+-- (the vanilla status breaks on their own actions) and reappear when he stops sneaking.
+local function HideArmy(owner, hide)
+    for _, g in ipairs(LiveShadows(owner)) do
+        if hide then
+            if Osi.CharacterIsInCombat(g) == 0 then Osi.ApplyStatus(g, "INVISIBLE", -1.0, 1, owner) end
+        else
+            Osi.RemoveStatus(g, "INVISIBLE")
+        end
+    end
+    SM.Log("SNEAK army", hide and "hidden" or "shown")
+end
+
+Ext.RegisterOsirisListener("CharacterStatusApplied", 3, "after", function(char, status)
+    if status ~= "SNEAKING" then return end
+    local g = SM.Guid(char)
+    if SM.Vars().Active[g] ~= nil then pcall(HideArmy, g, true) end
+end)
+
+Ext.RegisterOsirisListener("CharacterStatusRemoved", 3, "after", function(char, status)
+    if status ~= "SNEAKING" then return end
+    local g = SM.Guid(char)
+    if SM.Vars().Active[g] ~= nil then pcall(HideArmy, g, false) end
+end)

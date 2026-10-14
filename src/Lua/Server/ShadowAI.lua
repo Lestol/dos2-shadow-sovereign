@@ -6,6 +6,8 @@
 --   WARRIOR/KNIGHT/SPAWN  hit a worthy enemy in reach: the Monarch's target, marked/shattered, armourless,
 --             a caster/healer or nearly dead
 --   HUNTER    shoots the most valuable enemy in range (same order)
+-- Before that: hunters/necromancers step out of melee reach; guardians/knights cover the Monarch from an enemy at
+-- his side. Melee shadows skip targets standing in fire, poison and other hazards.
 local SKILL_BY_ROLE = {
     NECRO = "Target_SMS_Mend",
     GUARDIAN = "Shout_SMS_Bulwark",
@@ -72,6 +74,17 @@ local function Dangerous(g)
     return ok and res
 end
 
+-- Fire, poison, lava, electrified water...: melee shadows do not walk into them.
+local HAZARDS = { "Fire", "Poison", "Lava", "Electrified", "Oil", "Deathfog", "Cursed", "Necrofire", "Sulfurium" }
+local function InHazard(g)
+    local ok, surface = pcall(Osi.GetSurfaceGroundAt, g)
+    if not ok or surface == nil then return false end
+    for _, h in ipairs(HAZARDS) do
+        if string.find(surface, h, 1, true) then return true end
+    end
+    return false
+end
+
 -- Value of an enemy as a damage target: focus > exposed > dangerous > nearly dead > wounded.
 local function Value(g, owner)
     local hp = HpPct(g)
@@ -122,16 +135,75 @@ local function ChooseTarget(shadow, role, skill, owner)
         end
         -- Melee uses its skill only on a target worth it; otherwise the game AI knows best.
         return Pick(enemies, function(g)
+            if InHazard(g) then return nil end
             local worth = IsFocus(g, owner) or Exposed(g) or Armor(g) == 0 or HpPct(g) < 25 or Dangerous(g)
             return worth and Value(g, owner) or nil
         end)
     end
 end
 
-local function Act(shadow)
+local function Nearest(of, list)
+    return Pick(list, function(g) return -Dist(of, g) end)
+end
+
+-- A point `step` metres from `from` in the direction away from `threat` (or towards it with a negative step).
+local function Away(from, threat, step)
+    local fx, fy, fz = Osi.GetPosition(from)
+    local tx, _, tz = Osi.GetPosition(threat)
+    local dx, dz = fx - tx, fz - tz
+    local len = math.sqrt(dx * dx + dz * dz)
+    if len < 0.1 then dx, dz, len = 1, 0, 1 end
+    return fx + dx / len * step, fy, fz + dz / len * step
+end
+
+local KITERS = { HUNTER = true, NECRO = true }
+local GUARDS = { GUARDIAN = true, KNIGHT = true }
+local pending = {}  -- [timer] = shadow: act again after a move
+
+local function MoveThen(shadow, x, y, z)
+    local vx, vy, vz = Osi.FindValidPosition(x, y, z, 2.0, shadow)
+    if vx == nil then return false end
+    Osi.CharacterMoveToPosition(shadow, vx, vy, vz, 1, "")
+    local timer = "SM_AI_" .. string.sub(shadow, 1, 8)
+    pending[timer] = shadow
+    Osi.TimerLaunch(timer, 2500)
+    return true
+end
+
+local Act
+
+-- Positioning before the action. Returns true when the shadow moves first (it acts again when the move is done).
+local function Position(shadow, role, owner)
+    if KITERS[role] then
+        -- Hunters and necromancers step back out of melee reach, then shoot/heal.
+        local threat = Nearest(shadow, Around(shadow, 3, true))
+        if threat ~= nil then
+            local x, y, z = Away(shadow, threat, 5)
+            if MoveThen(shadow, x, y, z) then
+                SM.Log("AI KITE", role, string.sub(shadow, 1, 8), "from", string.sub(threat, 1, 8))
+                return true
+            end
+        end
+    elseif GUARDS[role] and owner ~= nil and SM.IsAlive(owner) then
+        -- Guards step between the Monarch and an enemy at his side, then strike it.
+        local threat = Nearest(owner, Around(owner, 3, true))
+        if threat ~= nil and Dist(shadow, threat) > 2.5 and Dist(shadow, owner) < 15 and not InHazard(threat) then
+            local x, y, z = Away(threat, owner, -1.5)  -- 1.5 m from the enemy, on the Monarch's side
+            if MoveThen(shadow, x, y, z) then
+                pending["SM_AI_" .. string.sub(shadow, 1, 8)] = { shadow = shadow, attack = threat }
+                SM.Log("AI GUARD", role, string.sub(shadow, 1, 8), "->", string.sub(threat, 1, 8))
+                return true
+            end
+        end
+    end
+    return false
+end
+
+Act = function(shadow, moved)
     local key = SM.ShadowRole and SM.ShadowRole(shadow)
     if key == nil then return end
     local role, owner = key.Type, key.Owner
+    if not moved and Position(shadow, role, owner) then return end
     local skill = SKILL_BY_ROLE[role]
     if skill == nil or Osi.CharacterHasSkill(shadow, skill) ~= 1 then return end
     local target = ChooseTarget(shadow, role, skill, owner)
@@ -150,6 +222,20 @@ Ext.RegisterOsirisListener("AttackedByObject", 5, "after", function(defender, at
         focus[a] = d
         SM.Log("AI focus", string.sub(d, 1, 8))
     end
+end)
+
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    local p = pending[timer]
+    if p == nil then return end
+    pending[timer] = nil
+    local ok, err = pcall(function()
+        if type(p) == "table" then
+            if SM.IsAlive(p.attack) and Osi.CharacterIsInCombat(p.shadow) == 1 then Osi.CharacterAttack(p.shadow, p.attack) end
+        elseif Osi.CharacterIsInCombat(p) == 1 then
+            Act(p, true)
+        end
+    end)
+    if not ok then SM.Log("AI error:", err) end
 end)
 
 Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "after", function(obj)

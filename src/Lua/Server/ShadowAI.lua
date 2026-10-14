@@ -6,8 +6,12 @@
 --   WARRIOR/KNIGHT/SPAWN  hit a worthy enemy in reach: the Monarch's target, marked/shattered, armourless,
 --             a caster/healer or nearly dead
 --   HUNTER    shoots the most valuable enemy in range (same order)
--- Before that: hunters/necromancers step out of melee reach; guardians/knights cover the Monarch from an enemy at
--- his side. Melee shadows skip targets standing in fire, poison and other hazards.
+--   BEAST     pounces on enemy casters/healers first (to break their spells), otherwise the most valuable target
+-- Before that: a shadow standing in fire/poison steps out; a badly wounded one falls back to a necromancer or the
+-- Monarch; hunters/necromancers step out of melee reach, hunters climb to higher ground nearby; guardians/knights
+-- cover the Monarch. Melee shadows skip targets in hazards and spread over enemies instead of crowding one.
+-- A nearly dead enemy is finished with a plain attack (skills are kept for enemies that still stand).
+-- The Monarch's target (hit, «Метка Повелителя», «Раскол брони») is the army's focus.
 local SKILL_BY_ROLE = {
     NECRO = "Target_SMS_Mend",
     GUARDIAN = "Shout_SMS_Bulwark",
@@ -16,8 +20,12 @@ local SKILL_BY_ROLE = {
     KNIGHT = "Target_SMS_Cleave",
     SPAWN = "Target_SMS_Devour",
     HUNTER = "Target_SMS_Arrow",
+    BEAST = "Rush_SMS_Pounce",
 }
-local RANGE = { Target_SMS_Mend = 10, Target_SMS_Corrode = 11, Target_SMS_Arrow = 13, Target_SMS_Cleave = 2.5, Target_SMS_Devour = 2.5 }
+local RANGE = { Target_SMS_Mend = 10, Target_SMS_Corrode = 11, Target_SMS_Arrow = 13, Target_SMS_Cleave = 2.5, Target_SMS_Devour = 2.5, Rush_SMS_Pounce = 8 }
+local FINISH_HP = 15     -- below this an enemy gets a plain attack, not a skill
+local RETREAT_HP = 30    -- below this a shadow falls back to its healers
+local MELEE = { WARRIOR = true, KNIGHT = true, SPAWN = true, GUARDIAN = true, BEAST = true }
 
 local function Dist(a, b)
     local ax, ay, az = Osi.GetPosition(a)
@@ -101,6 +109,16 @@ local function Value(g, owner)
     return v
 end
 
+-- Other shadows already standing at an enemy (melee spreads out instead of queueing behind them).
+local function Crowd(g, shadow)
+    local n = 0
+    local key = SM.ShadowRole and SM.ShadowRole(shadow)
+    for _, a in ipairs(key and SM.LiveShadows(key.Owner) or {}) do
+        if a ~= shadow and Dist(a, g) <= 2.2 then n = n + 1 end
+    end
+    return n
+end
+
 local function Pick(list, score)
     local best, bestScore = nil, nil
     for _, g in ipairs(list) do
@@ -137,11 +155,18 @@ local function ChooseTarget(shadow, role, skill, owner)
         if role == "HUNTER" then
             return Pick(enemies, function(g) return Value(g, owner) end)
         end
+        if role == "BEAST" then
+            -- Interrupt: a caster/healer first; otherwise the most valuable target not already surrounded.
+            return Pick(enemies, function(g)
+                if InHazard(g) then return nil end
+                return Value(g, owner) + (Dangerous(g) and 300 or 0) - Crowd(g, shadow) * 40
+            end)
+        end
         -- Melee uses its skill only on a target worth it; otherwise the game AI knows best.
         return Pick(enemies, function(g)
             if InHazard(g) then return nil end
             local worth = IsFocus(g, owner) or Exposed(g) or Armor(g) == 0 or HpPct(g) < 25 or Dangerous(g)
-            return worth and Value(g, owner) or nil
+            return worth and (Value(g, owner) - math.max(0, Crowd(g, shadow) - 1) * 40) or nil
         end)
     end
 end
@@ -177,9 +202,64 @@ end
 local Act
 
 -- Positioning before the action. Returns true when the shadow moves first (it acts again when the move is done).
+-- A free spot within 4 m that is not a hazard (8 directions, first that fits).
+local function SafeSpot(shadow)
+    local x, y, z = Osi.GetPosition(shadow)
+    for i = 0, 7 do
+        local a = i * math.pi / 4
+        local vx, vy, vz = Osi.FindValidPosition(x + math.cos(a) * 3.5, y, z + math.sin(a) * 3.5, 1.5, shadow)
+        if vx ~= nil then
+            local ok, surface = pcall(Osi.GetSurfaceGroundAtPosition or function() return nil end, vx, vz)
+            local bad = false
+            if ok and surface ~= nil then
+                for _, h in ipairs(HAZARDS) do if string.find(surface, h, 1, true) then bad = true end end
+            end
+            if not bad then return vx, vy, vz end
+        end
+    end
+    return nil
+end
+
+-- Higher ground for a hunter (DOS2 gives a damage bonus from height): a spot within 4 m at least 1.2 m higher.
+local function HighGround(shadow)
+    local x, y, z = Osi.GetPosition(shadow)
+    local best, bx, bz = y + 1.2, nil, nil
+    for i = 0, 7 do
+        local a = i * math.pi / 4
+        local vx, vy, vz = Osi.FindValidPosition(x + math.cos(a) * 4, y + 3, z + math.sin(a) * 4, 1.5, shadow)
+        if vx ~= nil and vy > best then best, bx, bz = vy, vx, vz end
+    end
+    if bx ~= nil then return bx, best, bz end
+    return nil
+end
+
 local function Position(shadow, role, owner)
     local mode = SM.OrderMode and owner and SM.OrderMode(owner) or "ATTACK"
+    -- Standing in fire, poison...: step out first (even when holding position).
+    if InHazard(shadow) then
+        local x, y, z = SafeSpot(shadow)
+        if x ~= nil and MoveThen(shadow, x, y, z) then
+            SM.Log("AI ESCAPE", role, string.sub(shadow, 1, 8))
+            return true
+        end
+    end
     if mode == "HOLD" then return false end  -- SM_HOLD keeps them in place; act from where they stand
+    -- Badly wounded: fall back to a necromancer shadow, else to the Monarch (the necromancer heals the weakest first).
+    if role ~= "NECRO" and HpPct(shadow) < RETREAT_HP and Osi.CharacterIsInCombat(shadow) == 1 then
+        local healer = nil
+        for _, g in ipairs(owner and SM.LiveShadows(owner) or {}) do
+            local k = SM.ShadowRole(g)
+            if g ~= shadow and k ~= nil and k.Type == "NECRO" and (healer == nil or Dist(shadow, g) < Dist(shadow, healer)) then healer = g end
+        end
+        local to = healer or owner
+        if to ~= nil and SM.IsAlive(to) and Dist(shadow, to) > 3 then
+            local x, y, z = Away(to, shadow, -1.5)
+            if MoveThen(shadow, x, y, z) then
+                SM.Log("AI RETREAT", role, string.sub(shadow, 1, 8), "to", string.sub(to, 1, 8))
+                return true
+            end
+        end
+    end
     if mode == "DEFEND" and owner ~= nil and SM.IsAlive(owner) and Dist(shadow, owner) > 6 then
         -- Defend: fall back to the Monarch first.
         local x, y, z = Away(owner, shadow, -2)  -- 2 m from the Monarch, on the shadow's side
@@ -195,6 +275,12 @@ local function Position(shadow, role, owner)
             local x, y, z = Away(shadow, threat, 5)
             if MoveThen(shadow, x, y, z) then
                 SM.Log("AI KITE", role, string.sub(shadow, 1, 8), "from", string.sub(threat, 1, 8))
+                return true
+            end
+        elseif role == "HUNTER" and #Around(shadow, RANGE.Target_SMS_Arrow, true) > 0 then
+            local x, y, z = HighGround(shadow)
+            if x ~= nil and MoveThen(shadow, x, y, z) then
+                SM.Log("AI HIGH", role, string.sub(shadow, 1, 8))
                 return true
             end
         end
@@ -224,6 +310,11 @@ Act = function(shadow, moved)
     local target = ChooseTarget(shadow, role, skill, owner)
     defendAround = nil
     if target == nil then return end
+    if target ~= shadow and role ~= "NECRO" and Osi.CharacterIsEnemy(shadow, target) == 1 and HpPct(target) < FINISH_HP then
+        Osi.CharacterAttack(shadow, target)
+        SM.Log("AI FINISH", role, string.sub(shadow, 1, 8), "->", string.sub(target, 1, 8))
+        return
+    end
     -- No forced cooldown reset and no ignored checks: AP, cooldown and range still apply.
     Osi.CharacterUseSkill(shadow, skill, target, 0, 0, 0)
     SM.Log("AI", role, string.sub(shadow, 1, 8), skill, "->", string.sub(target, 1, 8))
@@ -237,6 +328,17 @@ Ext.RegisterOsirisListener("AttackedByObject", 5, "after", function(defender, at
     if d ~= nil and d ~= focus[a] and Osi.CharacterIsEnemy(a, d) == 1 then
         focus[a] = d
         SM.Log("AI focus", string.sub(d, 1, 8))
+    end
+end)
+
+-- «Метка Повелителя» and «Раскол брони» do no damage hit event of their own worth relying on: they set the focus too.
+local FOCUS_SKILLS = { Target_SM_MarkOfMonarch = true, Target_SM_ArmorBreak = true }
+Ext.RegisterOsirisListener("CharacterUsedSkillOnTarget", 5, "after", function(char, target, skill)
+    if not FOCUS_SKILLS[skill] then return end
+    local a, d = SM.Guid(char), SM.Guid(target)
+    if a ~= nil and d ~= nil and Osi.CharacterIsEnemy(a, d) == 1 then
+        focus[a] = d
+        SM.Log("AI focus", string.sub(d, 1, 8), "(" .. skill .. ")")
     end
 end)
 

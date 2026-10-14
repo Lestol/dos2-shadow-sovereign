@@ -1,0 +1,7 @@
+{
+  "Target_SM_Arise": 2, "Shout_SM_ShadowArmy": 2, "Target_SM_CrushingGrip": 2, "Rush_SM_ShadowRush": 2,
+  "Shout_SM_Command": 2, "Shout_SM_MonarchDomain": 2, "Shout_SM_Awakening": 2, "Shout_SM_KillingIntent": 2,
+  "Shout_SM_Devotion": 2, "Shout_SM_Dismiss": 2, "Shout_SM_ArmyMenu": 2, "Target_SM_ArmorBreak": 2,
+  "Target_SM_ShadowClaws": 2, "Target_SM_MarkOfMonarch": 2,
+  "hunter": 2, "spawn": 2, "knight": 2, "set_swarm": 2, "aura_terror": 2
+}

@@ -5,7 +5,25 @@ _Обновлено: 2026-10-14 поздно (первый аккаунт, ли�
 > Правило передачи работы между аккаунтами — в `CLAUDE.md`, раздел «Передача работы». Этот файл держать актуальным
 > после каждого шага.
 
-undefined
+## СЛЕДУЮЩИЙ ШАГ (пользователь одобрил 3D-модель Клинка сумеречного дозора и сказал «да» на перенос в игру)
+Перенести downloads/duskblade/model.glb в игру как облик WPN_SM_DuskBlade. Ничего ещё не начато, файлы мода не тронуты.
+Файл НЕ в git (downloads/). Если пропал: fal request 01a13c24-3363-7931-9656-b4bfdf38d429,
+https://v3b.fal.media/files/b/0aae640e/B_I81ZByrjbOsswB3lv61_model.glb (1293 верш., 1684 треуг., 1 PNG-текстура, без нормалей).
+План:
+1. Изучить ванильный меч: Divine convert-model GR2 → glb для DOS2-ref/models/.../WPN_Dwarves_Sword_1H_C.GR2 (меши, кости,
+   ось клинка, где рукоять); банк визуалов в Shared.pak: Public/Shared/Content/Assets/Items/Weapons/[PAK]_WPN_Dwarves/_merged.lsf,
+   ресурс 857bc6f8 (Objects, SourceFile, материал); его материал и текстуры.
+2. Подогнать наш GLB (масштаб, ось, рукоять в 0, нормали) → convert-model → GR2 (SharpGLTF есть в LSLib).
+3. Текстура PNG → DDS (несжатый BGRA; писатель DDS есть в tools/iconforge.js) + TextureBank-ресурс в Content/
+   (как EffectBank у эффектов и MaterialBank в tools/matforge.js).
+4. Материал: клон ванильного материала оружия с нашей текстурой (по образцу matforge.js).
+5. VisualBank-ресурс (клон 857bc6f8, свой ID, SourceFile = наш GR2) и свой root template (клон 3e9b9eb5 с новым
+   VisualTemplate) в build.js; в gengear.js у WPN_SM_DuskBlade заменить GUID визуального шаблона на наш.
+6. Проверка: sh tools/intest.sh weapons и кадр героя с мечом (в руке, за спиной, на земле).
+Просмотр модели: preview «model-preview» (tools/serve.js, .claude/launch.json) → /duskblade/view.html.
+Потрачено на fal всего ~$0.24 (оба набора концептов, фон, 3D). Концепты «Клинка первого Повелителя» — на потом.
+
+## ТЕКУЩАЯ ЗАДАЧА (2026-10-14, первый аккаунт)
 - [x] Релиз v1.4.0 выпущен (мечи, подсказки, Клинок первого Повелителя, имена теней). Далее по плану: fal — выбор
       концепта клинка (1/3/4; 2 — двуручный на вид) → 3D → иконки → плейтест пользователя → правка чисел → Nexus.
 Порядок пользователя: бесплатные проверки → генерация через fal (с его согласием, после пополнения) → ОН играет и

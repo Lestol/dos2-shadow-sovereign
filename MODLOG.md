@@ -329,3 +329,12 @@
   - Игра однажды закрылась сама во время CreateSurfaceAtPosition (причина неясна, повтор прошёл).
   - [x] Пустой тип тени = записи ростера из старых версий (rec.Type nil; «пусто» — это grep [A-Z]* по «nil»). Исправлено:
     Summon типизирует такую запись по поднятому телу (Classify(summon)), запись сохраняется. Проверено: 3 «Скелета ящера» → NECRO.
+- 2026-10-14 Divinity Engine 2 (после DLC «Divinity Engine 2 Data»): проект ShadowSovereign открывается, песочница
+  грузится, наши шаблоны видны (Root Template Manager, поиск `SM_` → BOOK_Skill_SM_*). Редактор эффектов — значок
+  «вспышка» в оранжевой группе панели (x≈857 в окне 1920). Эффект: File→New, перетащить компонент на Track,
+  Ctrl+Shift+S → сохраняется ИСХОДНИК `Data\Editor\Mods\ShadowSovereign_…\Assets\Effects\<имя>.lsefx` — это XML (~50 КБ на
+  один ParticleSystem) → эффекты можно генерировать/править скриптом; исходники ВСЕХ ванильных эффектов теперь лежат в
+  `Data\Editor\Mods\Shared…` (из DLC). Build: «Compile Effect» / «Compile All» (спрашивает подтверждение — отвечали «Нет»,
+  чтобы не компилировать ванильные эффекты в папку игры) / «Generate EffectsData».
+  Инструменты: tools/popup.ps1 (всплывающие окна: список, снимок, -Key, -Click "x,y"), shot.ps1 -Proc DivinityEngine2.
+  WinDrive считает «главным» текущее активное окно процесса (меню, диалог) — координаты клика относительно него.

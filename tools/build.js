@@ -317,7 +317,8 @@ for (let act = 1; act <= 4; act++) {
 
 // Own 3D weapon models (tools/weaponforge.js): textures, material and visual banks, and an item root template per
 // model — a clone of the vanilla weapon template with our visual. gengear.js points the item at it.
-{
+// Off while no model is enabled (3D models come after the Nexus release, user 2026-10-15): nothing of them in the pak.
+if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
   const models = require('./weaponforge.js')(STAGE, MOD.folder);
   for (const [name, m] of Object.entries(models)) {
     let n = cutNode(vanillaNode(m.template));

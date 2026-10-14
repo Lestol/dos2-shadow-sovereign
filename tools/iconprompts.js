@@ -148,5 +148,22 @@ const ITEMS = {
   ARM_SM_RulerBelt: I('a royal belt with a crown buckle', 'sovereign'),
 };
 
-const ALL = { ...SKILLS, ...STATUSES, ...ITEMS };
-module.exports = { ALL, SKILLS, STATUSES, ITEMS, STATUS_KEYS, statusKey };
+// Skills of the shadows themselves (SMS_*).
+const SHADOW_SKILLS = {
+  Rush_SMS_Pounce: S('a black shadow wolf leaping forward with claws out, violet motion trail'),
+  Shout_SMS_Bulwark: S('a black tower shield slammed into the ground sending a violet shockwave ring, defiant'),
+  Target_SMS_Cleave: S('a wide glowing violet arc slash left by a black greatsword swing'),
+  Target_SMS_Arrow: S('a single glowing violet arrow flying straight at the viewer with a streak of light'),
+  Target_SMS_Corrode: S('a black hand casting a sickly green and violet corrosive curse that melts metal'),
+  Target_SMS_Mend: S('pale lilac glowing threads stitching together a cracked black heart'),
+  Target_SMS_Devour: S('a gaping black void maw full of teeth swallowing violet soul wisps'),
+};
+// Skillbooks: one painted tome; tools/iconcut.js puts each skill's icon on its cover (book_<skill>.png).
+const BOOKS = {
+  book_base: { kind: 'book', prompt: 'RPG item icon: a closed thick ancient grimoire seen straight from the front, flat front ' +
+    'cover facing the viewer, black leather cover with silver corner guards and clasps, a large empty square recessed frame ' +
+    'in the center of the cover, ' + PAL.sovereign + ITEM_STYLE },
+};
+
+const ALL = { ...SKILLS, ...SHADOW_SKILLS, ...STATUSES, ...BOOKS, ...ITEMS };
+module.exports = { ALL, SKILLS, SHADOW_SKILLS, STATUSES, BOOKS, ITEMS, STATUS_KEYS, statusKey };

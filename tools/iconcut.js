@@ -134,7 +134,7 @@ function make(key, variant, maskOf) {
   const file = path.join(IN, `${key}_${variant}.jpg`);
   if (!fs.existsSync(file)) return null;
   const px = load(file);
-  return ALL[key].kind === 'item' ? itemIcon(px) : skillIcon(px, maskOf[key] || DEFAULT_MASK);
+  return ALL[key].kind !== 'skill' ? itemIcon(px) : skillIcon(px, maskOf[key] || DEFAULT_MASK);
 }
 
 function sheet(rows, file) {

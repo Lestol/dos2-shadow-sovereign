@@ -52,6 +52,18 @@ add levelgroup 0,0,"All"
 add rootgroup "37457094-18dc-45c0-87ef-06fb8f408d67",""
 add namegroup "WPN_SM_BoneShield","","Item_WPN_Dwarves_Shield_A"
 
+new itemgroup "WPN_SM_DuskBlade"
+
+add levelgroup 0,0,"All"
+add rootgroup "3e9b9eb5-b6c6-4f9b-9bd2-de84fec24a09",""
+add namegroup "WPN_SM_DuskBlade","","Item_WPN_Dwarves_Sword_1H_C"
+
+new itemgroup "WPN_SM_DuskGreatsword"
+
+add levelgroup 0,0,"All"
+add rootgroup "a59ac111-dfe9-4dcc-8ede-9ebd757b1bfc",""
+add namegroup "WPN_SM_DuskGreatsword","","Item_WPN_Common_Sword_2H_A1"
+
 new itemgroup "ARM_SM_HunterRing"
 
 add levelgroup 0,0,"All"
@@ -207,6 +219,18 @@ new itemgroup "WPN_SM_DemonDagger"
 add levelgroup 0,0,"All"
 add rootgroup "b5010438-0270-4fa5-b3ce-4e5153d1fd3b",""
 add namegroup "WPN_SM_DemonDagger","","Item_WPN_Elves_Dagger_1H_A"
+
+new itemgroup "WPN_SM_SwarmSting"
+
+add levelgroup 0,0,"All"
+add rootgroup "f1a18280-56f9-4e99-b9c4-867a7c5770a9",""
+add namegroup "WPN_SM_SwarmSting","","Item_WPN_Elves_Sword_1H_B"
+
+new itemgroup "WPN_SM_DemonGreatsword"
+
+add levelgroup 0,0,"All"
+add rootgroup "537a06a5-0619-4d57-b77d-b4c319eab3e6",""
+add namegroup "WPN_SM_DemonGreatsword","","Item_WPN_Dwarves_Sword_2H_A"
 
 new itemgroup "ARM_SM_DemonAmulet"
 

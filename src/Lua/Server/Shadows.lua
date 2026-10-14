@@ -16,7 +16,8 @@ local FAIL_PER_LEVEL = 20    -- % lost per level the corpse had above the caster
 local ELITE_LEVELS = 2       -- corpse this many levels above the caster (or a boss) gives an elite shadow
 local LIFETIME = 9999.0      -- seconds; topped up every minute
 
-local FX_RISE = "SM_FX_Rise"
+local FX_RISE = "SM_FX_Rise"      -- big: one shadow bound by «Пленение тени»
+local FX_EMERGE = "SM_FX_Emerge"  -- light: every shadow of a mass summon, recall or return
 
 -- Shadow types: status (look of the role + its skills), checked in this order.
 local TYPES = {
@@ -145,8 +146,8 @@ local function Stamps()
     return vars.Stamps
 end
 
--- quiet: no rise effect (mass summons play it for a couple of shadows only — ten at once drop the FPS).
-local function Summon(owner, rec, x, y, z, quiet)
+-- fx: effect to play where the shadow rises (FX_RISE, FX_EMERGE) or nil for none (silent re-summon).
+local function Summon(owner, rec, x, y, z, fx)
     local lvl = SM.Level(owner)
     local summon = Osi.NRD_Summon(owner, rec.Template, x, y, z, LIFETIME, lvl, 0, 1)
     if summon == nil then
@@ -163,7 +164,9 @@ local function Summon(owner, rec, x, y, z, quiet)
     local vx, vy, vz = Osi.FindValidPosition(x, y, z, 3.0, summon)
     Osi.TeleportToPosition(summon, vx or x, vy or y, vz or z, "", 0, 0)
     Dress(summon, owner, rec)
-    if not quiet then Osi.PlayEffectAtPosition(FX_RISE, vx or x, vy or y, vz or z) end
+    -- The light effect wraps the shadow itself (overlay on its body); the big one plays where it rises.
+    if fx == FX_EMERGE then Osi.PlayEffect(summon, fx, "")
+    elseif fx then Osi.PlayEffectAtPosition(fx, vx or x, vy or y, vz or z) end
     ActiveMap(owner)[summon] = RecKey(rec)
     Stamps()[summon] = Power(owner)
     if SM.RefreshSets then pcall(SM.RefreshSets, owner) end  -- set bonuses of the Monarch reach the new shadow
@@ -235,7 +238,7 @@ local function OnArise(caster, corpse)
 
     if #LiveShadows(caster) < ArmyCap(caster) then
         local x, y, z = Osi.GetPosition(corpse)
-        Summon(caster, rec, x, y, z)
+        Summon(caster, rec, x, y, z, FX_RISE)
     else
         Osi.ShowNotification(caster, SM.T("joins", TypeName(rec.Type)))
     end
@@ -250,7 +253,7 @@ local function SummonFromRoster(caster, count, x, y, z)
         if placed >= count then break end
         if not onField[RecKey(rec)] then
             local angle = (placed / math.max(count, 1)) * 2 * math.pi
-            Summon(caster, rec, x + math.cos(angle) * 2.5, y, z + math.sin(angle) * 2.5, placed >= 2)
+            Summon(caster, rec, x + math.cos(angle) * 2.5, y, z + math.sin(angle) * 2.5, FX_EMERGE)
             placed = placed + 1
         end
     end
@@ -293,7 +296,7 @@ end
 local function OnDismiss(caster)
     local live = LiveShadows(caster)
     for _, g in ipairs(live) do
-        Osi.PlayEffect(g, FX_RISE, "")
+        Osi.PlayEffect(g, FX_EMERGE, "")
         ActiveMap(caster)[g] = nil
         Osi.CharacterDie(g, 0, "Physical", caster)
     end
@@ -306,7 +309,7 @@ local function OnRecall(caster)
         local angle = (i / 8) * 2 * math.pi
         local vx, vy, vz = Osi.FindValidPosition(x + math.cos(angle) * 2, y, z + math.sin(angle) * 2, 3.0, g)
         Osi.TeleportToPosition(g, vx or x, vy or y, vz or z, "", 0, 0)
-        Osi.PlayEffect(g, FX_RISE, "")
+        Osi.PlayEffect(g, FX_EMERGE, "")
     end
 end
 
@@ -412,7 +415,7 @@ local function UpdateStale()
                         map[g] = nil
                         stamps[g] = nil
                         Osi.CharacterDie(g, 0, "Physical", owner)
-                        local fresh = Summon(owner, rec, x, y, z, true)
+                        local fresh = Summon(owner, rec, x, y, z, nil)
                         if fresh ~= nil then Osi.CharacterSetHitpointsPercentage(fresh, pct) end
                         SM.Log("shadow updated to", power, rec.Name)
                     else

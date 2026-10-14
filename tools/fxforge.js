@@ -187,7 +187,14 @@ const COMPOSITES = [
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0.1, ['Sound']],
     ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.35, ['OverlayMaterial', 'Decal']],
   ]],
-  // «Теневое войско»: a rift opens beside the caster and spills shadow smoke.
+  // A shadow takes shape (army summon, recall, return): played ON the shadow — its body materialises out of the void
+  // (voidwoken appear overlay) over a dark stain. Light enough for ten at once; the kraken splash made ten tall spikes
+  // over the whole screen, a bare stain + puff read as "shadows appear without an effect".
+  ['SM_FX_Emerge', [
+    ['RS3_FX_GP_ScriptedEvent_DW_ArenaVoidwoken_Appear_Overlay_01', 'void', 0, ['Sound']],
+    ['RS3_FX_SubEffects_VoidDecal_01', 'void', 0, ['Sound']],
+  ]],
+  // «Теневое войско»: a rift opens beside the caster and spills shadow smoke (the user likes this portal — keep it).
   ['SM_FX_Gate', [
     ['RS3_FX_Environment_Portal_02', 'keep', 0, ['Sound']],
     ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0.1],

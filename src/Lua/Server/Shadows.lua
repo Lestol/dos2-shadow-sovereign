@@ -113,6 +113,9 @@ local function Bind(summon, owner)
     Osi.SetFaction(summon, Osi.GetFaction(owner))
     Osi.CharacterSetRelationIndivFactionToIndivFaction(summon, owner, 100)
     Osi.CharacterSetRelationIndivFactionToIndivFaction(owner, summon, 100)
+    -- A shadow of a peaceful NPC (e.g. a monk) inherits "can not join combat" and would never take a turn.
+    Osi.SetCanJoinCombat(summon, 1)
+    Osi.SetCanFight(summon, 1)
 end
 SM.Bind = Bind
 
@@ -313,18 +316,37 @@ local function OnSacrifice(caster, shadow)
 end
 
 -- After a map change summons are gone: raise the same number of shadows again next to their Monarch.
+-- Army sizes taken the moment a map loads, before any timer prunes shadows that were lost on the way.
+local armySize = {}
+
+local function RememberArmies()
+    armySize = {}
+    for owner, map in pairs(SM.Vars().Active) do
+        local n = 0
+        for _ in pairs(map) do n = n + 1 end
+        armySize[owner] = n
+    end
+end
+
 local function RestoreArmies()
     local vars = SM.Vars()
     for owner, map in pairs(vars.Active) do
         if SM.IsAlive(owner) then
             local before = 0
             for _ in pairs(map) do before = before + 1 end
+            before = math.max(before, armySize[owner] or 0)
+            -- A shadow that missed the jump stays on the old map, still "alive" for a while; replace it now.
+            local region = Osi.GetRegion(owner)
+            for g, _ in pairs(map) do
+                if SM.Exists(g) and Osi.GetRegion(g) ~= region then map[g] = nil end
+            end
             local live = LiveShadows(owner)
             for _, g in ipairs(live) do
                 Free(g)
                 Bind(g, owner)
             end
-            local missing = math.min(before, ArmyCap(owner)) - #live
+            -- No cap here: right after a load the Summoning stat may not be recalculated yet.
+            local missing = before - #live
             if missing > 0 then
                 local x, y, z = Osi.GetPosition(owner)
                 SummonFromRoster(owner, missing, x, y, z)
@@ -420,10 +442,12 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     elseif timer == RESTORE_TIMER then
         local ok, err = pcall(RestoreArmies)
         if not ok then SM.Log("restore error:", err) end
+        armySize = {}
     end
 end)
 
 Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
+    pcall(RememberArmies)
     Osi.TimerLaunch(REFRESH_TIMER, 60000)
     Osi.TimerLaunch(RESTORE_TIMER, 2000)
     Osi.TimerLaunch(FOLLOW_TIMER, 4000)

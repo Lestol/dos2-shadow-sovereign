@@ -146,7 +146,10 @@ Ext.RegisterOsirisListener("AttackedByObject", 5, "after", function(defender, at
     local a = SM.Guid(attacker)
     if a == nil or Osi.CharacterHasSkill(a, "Target_SM_Arise") ~= 1 then return end
     local d = SM.Guid(defender)
-    if d ~= nil and Osi.CharacterIsEnemy(a, d) == 1 then focus[a] = d end
+    if d ~= nil and d ~= focus[a] and Osi.CharacterIsEnemy(a, d) == 1 then
+        focus[a] = d
+        SM.Log("AI focus", string.sub(d, 1, 8))
+    end
 end)
 
 Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "after", function(obj)

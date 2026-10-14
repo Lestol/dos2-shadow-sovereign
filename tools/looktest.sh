@@ -11,7 +11,7 @@ for kt in DUSK:1 CRIMSON:2 SWARM:3 SOVEREIGN:4; do
   K=${kt%:*}; T=${kt#*:}
   WAIT=8 KEEP=1 sh tools/gamelua.sh "local n=TRYSET('$K',$T) local o={} for _,s in ipairs(SM.Sets) do if Osi.HasActiveStatus(h,'SMSET_'..s.Key..'_LOOK')==1 then o[#o+1]=s.Key end end return 'SET $K pieces '..n..' look '..table.concat(o,',')"
   sleep 6
-  KEEP=1 sh tools/gamelua.sh "local o={} for _,s in ipairs(SM.Sets) do if Osi.HasActiveStatus(h,'SMSET_'..s.Key..'_LOOK')==1 then o[#o+1]=s.Key end end return 'LOOK now '..table.concat(o,',')"
+  KEEP=1 sh tools/gamelua.sh "local o={} for _,s in ipairs(SM.Sets) do if Osi.HasActiveStatus(h,'SMSET_'..s.Key..'_LOOK')==1 then o[#o+1]=s.Key end if Osi.HasActiveStatus(h,'SMSET_'..s.Key..'_FULL')==1 then o[#o+1]=s.Key..'(FULL)' end end return 'LOOK now '..table.concat(o,',')"
   powershell -NoProfile -ExecutionPolicy Bypass -File tools/shot.ps1 shots/look_$K.png -Scale 0.5 >/dev/null
 done
 taskkill //IM EoCApp.exe //F >/dev/null 2>&1

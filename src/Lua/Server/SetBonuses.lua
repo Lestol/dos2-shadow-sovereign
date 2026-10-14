@@ -42,7 +42,7 @@ local function Keep(target, status, on, source)
 end
 
 -- The set's own look (SMSET_<KEY>_LOOK: a material overlay on the armour) for the set with the most pieces worn,
--- from 2 pieces on; one look at a time so overlays never stack.
+-- from 2 pieces on; one look at a time so overlays never stack. The full set adds SMSET_<KEY>_FULL (flame aura).
 local LOOK_FROM = 2
 local function RefreshLook(char)
     local have = Worn(char)
@@ -56,6 +56,7 @@ local function RefreshLook(char)
     end
     for _, set in ipairs(SM.Sets or {}) do
         Keep(char, "SMSET_" .. set.Key .. "_LOOK", set == best, char)
+        Keep(char, "SMSET_" .. set.Key .. "_FULL", set == best and bestCount >= #set.Pieces, char)  -- full-set aura
     end
 end
 

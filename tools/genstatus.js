@@ -83,11 +83,16 @@ const LOOKS = {
   SWARM: ['SM_Mat_SetSwarm', 'Броня сочится ядовитой дымкой роя.'],
   SOVEREIGN: ['SM_Mat_SetSovereign', 'Броня обращается в теневую материю.'],
 };
+const AURAS = { DUSK: ['SM_FX_SetDusk', 'тёмное пламя'], CRIMSON: ['SM_FX_SetCrimson', 'багровое пламя'],
+  SWARM: ['SM_FX_SetSwarm', 'ядовитое пламя'], SOVEREIGN: ['SM_FX_SetSovereign', 'пламя Тени'] };
 for (const s of require('./gengear.js').SETS) {
   const look = LOOKS[s.key];
   if (!look) continue;
+  const aura = AURAS[s.key];
+  if (aura) STATUSES.push([`SMSET_${s.key}_FULL`, `Полный комплект «${s.name}»`, `Владельца полного комплекта окутывает ${aura[1]}.`,
+    'Skill_Summoning_ShadowInfusion', 'Green', {}, { StatusEffect: aura[0] + ':Dummy_BodyFX' }]);
   STATUSES.push([`SMSET_${s.key}_LOOK`, `Облик «${s.name}»`, look[1], 'Skill_Summoning_ShadowInfusion', 'Green', {},
-    { MaterialType: 'Overlay', Material: MAT(look[0]), MaterialApplyBody: 'No', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'No', MaterialApplyNormalMap: 'No' }]);
+    { MaterialType: 'Overlay', Material: MAT(look[0]), MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'No', MaterialApplyNormalMap: 'No' }]);
 }
 
 let status = '';

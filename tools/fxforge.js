@@ -15,7 +15,9 @@ const PALETTES = {
   deep: [0.45, 0.1, 0.9],    // darker violet, for hands and auras (additive: too dark disappears)
   ghost: [0.72, 0.6, 1.0],   // pale spirits
   blood: [0.75, 0.08, 0.45], // magenta for debuffs
-  dusk: [0.16, 0.05, 0.28],  // near-black violet: smoke textures are brownish, a dark tint turns them into shadow smoke
+  dusk: [0.16, 0.05, 0.28],
+  crimson: [0.85, 0.05, 0.08], // «Алый рыцарь» set aura
+  venom: [0.3, 0.9, 0.08],     // «Король роя» set aura  // near-black violet: smoke textures are brownish, a dark tint turns them into shadow smoke
 };
 
 const EFFECTS = [
@@ -36,6 +38,12 @@ const EFFECTS = [
   ['SM_FX_Fortified', 'RS3_FX_GP_Status_Fortified_01', 'deep', ['OverlayMaterial']], // stone overlay made people brown statues
   ['SM_FX_Devotion', 'RS3_FX_GP_Status_VampiricHunger_01', 'blood'],
   ['SM_FX_Domain', 'RS3_FX_GP_Status_DeathResist_01', 'void'],
+  // Full gear set auras (SMSET_<KEY>_FULL): the elite shadows' dark flames in each set's colour, without their body
+  // overlay (it painted the whole hero one flat colour).
+  ['SM_FX_SetDusk', 'RS3_FX_Char_ElementalDevil_Shadow_A_01', 'deep', ['OverlayMaterial']],
+  ['SM_FX_SetCrimson', 'RS3_FX_Char_ElementalDevil_Shadow_A_01', 'crimson', ['OverlayMaterial']],
+  ['SM_FX_SetSwarm', 'RS3_FX_Char_ElementalDevil_Shadow_A_01', 'venom', ['OverlayMaterial']],
+  ['SM_FX_SetSovereign', 'RS3_FX_Char_ElementalDevil_Shadow_A_01', 'void', ['OverlayMaterial']],
 ];
 
 // Overlay materials whose texture has its own (non-violet) colour -> replacement material (GUID swap, incl. dependencies).

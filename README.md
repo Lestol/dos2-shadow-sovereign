@@ -10,6 +10,7 @@
 - [Script Extender](https://github.com/Norbyte/ositools) (Norbyte): `dxgi.dll` в `DefEd\bin`.
 
 ## Установка
+Скачайте `ShadowSovereign.pak` из раздела **Releases** (последняя версия) или соберите сами (см. ниже).
 1. Положите `ShadowSovereign.pak` в `Документы\Larian Studios\Divinity Original Sin 2 Definitive Edition\Mods`.
    Если раньше стоял `ShadowMonarch.pak` (старое имя мода) — удалите его.
 2. В игре: **Модификации** → отметьте «Повелитель Теней (Shadow Sovereign)» → **Подтвердить**.

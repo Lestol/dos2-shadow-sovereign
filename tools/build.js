@@ -15,12 +15,16 @@ const DIVINE = path.join(ROOT, 'tools', 'lslib', 'Packed', 'Tools', 'Divine.exe'
 const VANILLA_RT = 'C:/Users/Daniil/DOS2-ref/RT/shared_merged.lsx';
 const GAME_MODS = path.join(process.env.USERPROFILE, 'Documents', 'Larian Studios', 'Divinity Original Sin 2 Definitive Edition', 'Mods');
 
+// Mod version: bump here for a release (also the git tag v<VERSION> and the CHANGELOG heading).
+const VERSION = '1.0.0';
+const packVersion = (v) => { const [a, b, c, d = 0] = v.split('.').map(Number); return a * 268435456 + b * 16777216 + c * 65536 + d; };
+
 const MOD = {
   name: 'ShadowSovereign',
   title: 'Повелитель Теней (Shadow Sovereign)',
   uuid: '320052ae-10fa-432a-8ac5-c8fd97c20fe8',
   author: 'Daniil',
-  version: 268435456 + 1, // 1.0.0.1 in Larian's packed format
+  version: packVersion(VERSION), // Larian's packed major.minor.revision.build
   description: 'Shadow Sovereign: a summoner class. Bind the shadows of fallen enemies into an army of up to 10 that fights on its own; 25 skills, 4 armour sets with bonuses, shadow merchants. Requires Script Extender. / Повелитель Теней: класс-призыватель. Пленяйте тени павших врагов, собирайте войско до 10 бойцов, которое сражается само; 25 навыков, 4 комплекта брони с бонусами, теневые торговцы. Требует Script Extender.',
 };
 MOD.folder = `${MOD.name}_${MOD.uuid}`;

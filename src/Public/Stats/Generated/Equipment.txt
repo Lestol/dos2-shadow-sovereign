@@ -10,5 +10,5 @@ add equipment entry "ARM_SM_DuskPants"
 add equipmentgroup
 add equipment entry "ARM_SM_DuskBoots"
 add equipmentgroup
-add equipment entry "WPN_SM_FirstBlade"
+add equipment entry "WPN_SM_HunterStaff"
 

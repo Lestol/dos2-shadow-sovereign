@@ -323,7 +323,10 @@ const setText = (s) => `Комплект «${s.name}» (5 частей): ` +
 
 let weapon = '', armor = '', shield = '', visuals = '', names = '';
 const gear = { 1: [], 2: [], 3: [], 4: [] };
-for (const [id, type, base, act, tier, value, rootgroup, icon, name, desc, boosts] of ITEMS) {
+// Items with an own 3D model (tools/weaponforge.js) use its root template instead of the vanilla look.
+const OWN_MODEL = Object.fromEntries(Object.values(require('./weaponforge.js').MODELS).map((m) => [m.item, m.ourTemplate]));
+for (const [id, type, base, act, tier, value, vanillaRoot, icon, name, desc, boosts] of ITEMS) {
+  const rootgroup = OWN_MODEL[id] || vanillaRoot;
   const lines = [`new entry "${id}"`, `type "${type}"`, `using "${base}"`, `data "ItemGroup" "${id}"`, `data "Act part" "1"`,
     `data "MinLevel" "${TIER_LEVEL[tier]}"`, `data "Value" "${value}"`, `data "Requirements" "${REQUIREMENTS}"`]
     .concat(Object.entries(boosts).map(([k, v]) => `data "${k}" "${v}"`));

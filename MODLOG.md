@@ -483,3 +483,13 @@
 - Ошейник Форта Радость SOURCE_MUTED блокирует все навыки истока; макс. исток там 1.
 - Команды, отданные пока персонаж ещё анимирует/выполняет предыдущий приказ, копятся в очереди (или отбрасываются).
   В тестах: ждать результата каждого действия (t:Soon/t:Until), а не слать пачкой.
+- [~] 2026-10-15 своя 3D-модель «Клинка сумеречного дозора»:
+  - Ванильные GR2 СЖАТЫ — LSLib без granny2.dll их не читает (в установке игры/редактора granny2.dll нет; качать из
+    сети нельзя). Поэтому раскладку меча брали из банков: визуал 857bc6f8 (SourceFile GR2, Template
+    «<GR2>.Dummy_<Имя>.0», Objects MaterialID/ObjectID «file.mesh.0»), материал 31de37f5 (шейдер
+    Equipment_Weapons_Base_PBR_MSK: basecolor, normalmap, physicalmap, MSKcloth), шаблон 3e9b9eb5 (VisualTemplate).
+  - tools/meshforge.js: GLB Trellis → рукоять в 0, клинок по оси, нормали → COLLADA → GR2 (LSLib: glTF-импорт падает
+    без своего расширения метаданных, COLLADA работает; скелет «Dummy_Root» создаётся сам).
+  - tools/weaponforge.js (из build.js): GR2, 4 DDS (своя basecolor, плоская нормаль, physical, пустая маска), один
+    _merged.lsf с MaterialBank/TextureBank/VisualBank, root template-клон; gengear берёт его rootgroup.
+  - Ось клинка (+Y) и параметры physicalmap — догадка, проверяется кадрами (tools/modeltest.sh).

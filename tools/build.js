@@ -292,6 +292,21 @@ for (let act = 1; act <= 4; act++) {
   templates += n + '\n';
 }
 
+// Own 3D weapon models (tools/weaponforge.js): textures, material and visual banks, and an item root template per
+// model — a clone of the vanilla weapon template with our visual. gengear.js points the item at it.
+{
+  const models = require('./weaponforge.js')(STAGE, MOD.folder);
+  for (const [name, m] of Object.entries(models)) {
+    let n = cutNode(vanillaNode(m.template));
+    n = setAttr(n, 'MapKey', m.ourTemplate);
+    n = setAttr(n, 'Name', name);
+    n = setAttr(n, 'VisualTemplate', m.visualId);
+    if (!n.includes(m.visualId)) throw new Error('visual not set for ' + name);
+    templates += n + '\n';
+  }
+  console.log(`models: ${Object.keys(models).length} own weapon model(s)`);
+}
+
 // Merchant dialog (.lsj). Speaker 0 = the merchant, 1 = the player.
 {
   const T = (type, value) => ({ type, value });

@@ -261,6 +261,7 @@ module.exports = forge;
 module.exports.vanillaIcon = vanillaIcon;
 module.exports.stylize = stylize;
 module.exports.index = loadIndex;
+module.exports.encodeDDS = encodeDDS;
 
 // Preview: original and styled side by side, 2x scale, one pair per row group.
 if (require.main === module && process.argv[2] === '--preview') {

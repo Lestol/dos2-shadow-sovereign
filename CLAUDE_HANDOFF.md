@@ -116,26 +116,14 @@ _Обновлено: 2026-10-14 (сессия с нового аккаунта)_
   (бэкап, см. CLAUDE.md «Divinity Engine 2»), это много кликов по GUI.
   (5) зелёные нити в пленении — проверено 2026-10-14: их уже нет, делать нечего.
 
-## ТЕКУЩЕЕ: Divinity Engine 2 (2026-10-14, пользователь разрешил, делаю автономно)
-План: подключить мод проектом → проверить, что открывается → тестовый эффект частиц в Effect Editor → встроить в сборку.
-СОЗДАНО в папке игры (Data = `C:\Program Files (x86)\Steam\steamapps\common\Divinity Original Sin 2\DefEd\Data`) — убрать
-после работы, иначе игра может грузить мод дважды (рыхлые файлы + pak):
-  `Data\Mods\ShadowSovereign_320052ae-…`, `Data\Public\ShadowSovereign_320052ae-…`, `Data\Projects\ShadowSovereign`
-  (папка проекта = имя мода БЕЗ UUID, иначе редактор не видит проект: «Could not load project at path …/Projects/ShadowSovereign»).
-  До нас в Data были: `Mods\DivinityOrigins_1301db3d-…` (от 15.08, не наше), пустая `Editor`; Public и Projects не было.
-  Песочница создаёт `Levels\_TMPL_Sandbox` внутри `Data\Mods\ShadowSovereign_…` — тоже убрать.
-  Мета проекта (`Data\Projects\ShadowSovereign\meta.lsx`) — свой маленький формат: Module = UUID мода, Name, Type Add-on,
-  UUID проекта (образец — Patch8.pak: Projects/ArmorSets/meta.lsx). С ним проект виден в списке и открывается.
-**БЛОКЕР СНЯТ (2026-10-14): пользователь включил DLC — песочница грузится, наш проект открыт.** Было: песочница падала (CrashDump в `The Divinity Engine 2\DefEd`) на ЛЮБОМ проекте, и нашем, и ванильном,
-сразу после загрузки уровня (пустые меши; нет `Data\Editor\Gizmos\TexturePlane.gr2`, `Preview\Preview_Sphere.gr2`).
-Причина: не установлено бесплатное DLC игры **«Divinity Engine 2 Data»** (docs.larian.game/Setup:_Editor_Steam).
-Установлены только 715950 (Divine Ascension: артбук, саундтрек) и 880640 (142 байта). НУЖНО ОТ ПОЛЬЗОВАТЕЛЯ: Steam →
-Divinity: Original Sin 2 → Свойства → Дополнительный контент (DLC) → включить «Divinity Engine 2 Data», дождаться загрузки.
-Потом повторить песочницу. Всплывающие окна редактора (Warning «Level changes will not be stored…» → «Да»):
-`tools/popup.ps1` (список, снимок, `-Title Warning -Key Enter`).
-Редактор: `DefEd\Config\Config.xml` DataPath = Data игры; `Data\Editor` пуст → нет гизмо/сферы предпросмотра (ошибки в
-журнале, не критично). Журналы: `The Divinity Engine 2\DefEd\log.txt`, `errors.txt`. Скриншоты: `tools/shot.ps1 … -Proc DivinityEngine2`,
-клики: WinDrive.ps1 `-Proc DivinityEngine2` (список проектов листается `wheel`).
+## Divinity Engine 2 — ПОДКЛЮЧЁН И ПРОВЕРЕН (2026-10-14)
+Цепочка работает целиком: проект открывается в редакторе → эффект в редакторе эффектов → компиляция → `src/Effects/Editor`
+→ сборка → эффект играет в игре (тестовый SM_DE_Test проверен fxshots и удалён). Порядок — CLAUDE.md «Divinity Engine 2».
+Рыхлые файлы убраны (`node tools/de2.js unlink`). Папки `DataProjects` и `DataPublic` в игре теперь есть — их принесло
+DLC «Divinity Engine 2 Data» (ванильные проекты), это не наше, не трогать.
+Главная находка: исходники ВСЕХ ванильных эффектов (.lsefx, XML) теперь доступны в `DataEditorModsShared…` — свои
+эффекты можно делать на их основе (правка XML скриптом + компиляция в редакторе), а не только перекраской .lsfx.
+Мелочь: редактор пишет «Failed to load add-on Монарх Теней (Shadow Monarch)» — источник ссылки не найден, не мешает.
 
 ## Тестовое место (2026-10-14)
 Профиль SMTest, «Продолжить» = QuickSave_1: Форт Радость, пустой песчаный пляж (181, −17.2, 80), ближе 40 м никого.

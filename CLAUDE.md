@@ -88,6 +88,18 @@ The Divinity Engine 2\DivinityEngine2.exe` (Steam appid 664400). До 2026-10-14
 - Ресурсы, сделанные в редакторе, встраивать в сборку явно (копия в `src/`, учёт в build.js), чтобы build.js и
   проект редактора не перезаписывали друг друга. Перед работой в редакторе — бэкап его папок проекта мода.
   Находки по работе с редактором — в MODLOG.
+- **Порядок работы (проверен 2026-10-14):** нужно DLC игры «Divinity Engine 2 Data» (включено пользователем).
+  1) `node tools/build.js` → `node tools/de2.js link` (рыхлая копия мода в Data игры + мета проекта).
+  2) Запустить редактор → поиск «Shadow» → ShadowSovereign → Select → Enter Sandbox → Open → всплывающее
+     Warning «Level changes…» → «Да» (`tools/popup.ps1 -Title Warning -Key Enter`; ещё раз, если появится снова).
+  3) Редактор эффектов — значок «вспышка» в оранжевой группе панели. File→New, компоненты перетаскивать на Track,
+     Ctrl+Shift+S → исходник .lsefx (XML!) в `DataEditorModsShadowSovereign_…AssetsEffects`. Build → Compile All
+     (подтвердить) компилирует только эффекты проекта → .lsfx в `DataPublicShadowSovereign_……Effects_Banks`.
+  4) Закрыть редактор → `node tools/de2.js unlink` (забирает .lsefx+.lsfx в `src/Effects/Editor`, удаляет рыхлые
+     файлы; без unlink игра загрузит мод дважды) → `node tools/build.js` (fxforge кладёт эффекты из src/Effects/Editor
+     в pak как есть и регистрирует в EffectBank) → проверка в игре `tools/fxshots.ps1 -Fx <имя>`.
+  Окна: `tools/shot.ps1 … -Proc DivinityEngine2`, `tools/popup.ps1` (диалоги/меню: список, -Shot, -Key, -Click "x,y"),
+  WinDrive `-Proc DivinityEngine2` (координаты — относительно ТЕКУЩЕГО активного окна процесса).
 
 ## Universal Modder (плагин Claude Code)
 - Навыки плагина: mod-any-game, game-automation (управление окном игры), reverse-engineering, fal-assets и др.

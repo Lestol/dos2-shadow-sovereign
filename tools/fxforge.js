@@ -259,6 +259,13 @@ function compose(name, parts, opts = {}) {
   return out;
 }
 
+// Effects made in the Divinity Engine 2 Effect Editor: src/Effects/Editor/<name>.lsfx (compiled there, Build menu) next to
+// its editable source <name>.lsefx. They go into the pak unchanged and get the same EffectBank resource as forged ones.
+const EDITOR_DIR = path.resolve(__dirname, '..', 'src', 'Effects', 'Editor');
+const EDITOR_EFFECTS = fs.existsSync(EDITOR_DIR)
+  ? fs.readdirSync(EDITOR_DIR).filter((n) => n.endsWith('.lsfx')).map((n) => [n.slice(0, -5), '@file:' + path.join(EDITOR_DIR, n), 'keep'])
+  : [];
+
 // Dev preview: FX_PREVIEW=vanillaA,vanillaB node tools/build.js forges them unchanged as SM_FX_P_<n> (see tools/fxpreview.ps1).
 const PREVIEW = (process.env.FX_PREVIEW || '').split(',').filter(Boolean).map((s, i) => ['SM_FX_P_' + i, s.split('@')[0], s.split('@')[1] || 'keep']);  // src[@palette]
 
@@ -272,10 +279,15 @@ module.exports = function forge(stage, modFolder) {
   // Particles can attach another effect by name ("Attached Fx"); those are forged too, as SM_FX_Sub_*, in the parent's palette.
   // A composite may replace a plain recolour of the same name (stats keep pointing at it through the vanilla swap).
   const compNames = new Set(COMPOSITES.map((c) => c[0]));
-  const queue = EFFECTS.filter((e) => !compNames.has(e[0])).concat(PREVIEW).map((e) => [...e])
+  const queue = EFFECTS.filter((e) => !compNames.has(e[0])).concat(PREVIEW, EDITOR_EFFECTS).map((e) => [...e])
     .concat(COMPOSITES.map(([name, parts, opts]) => [name, null, null, null, parts, opts || {}]));
   const forged = new Set(queue.map((e) => e[0]));
   const part = (src, palette, strip) => {
+    if (src.startsWith('@file:')) {  // editor-made effect: as compiled, no recolour
+      const out = path.join(tmp, path.basename(src) + '.lsx');
+      divine('-a', 'convert-resource', '-s', src.slice(6), '-d', out);
+      return fs.readFileSync(out, 'utf8');
+    }
     let xml = recolour(stripComponents(toXml(findVanilla(src), src), strip), palette);
     for (const [from, to] of Object.entries(MATERIAL_SWAP)) xml = xml.split(from).join(to);
     return xml.replace(/(value="Attached Fx" \/>(?:(?!<node id="Property">)[\s\S])*?<attribute id="Value" type="22" value=")(RS3_FX_[^"]+)(")/g, (m, a, sub, b) => {

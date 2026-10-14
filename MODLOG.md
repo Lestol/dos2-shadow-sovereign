@@ -413,3 +413,9 @@
   Проверено tools/shieldtest.sh: все 8 щитов выпадают в своих ярусах (T2 — щиты 1–2 яруса, как остальные вещи),
   надеваются вместе с одноручным оружием (Sovereign + FirstBlade).
 - 2026-10-14 поза в создании персонажа (CharacterSetAnimationOverride) — попробована и ОТМЕНЕНА пользователем; на шаблоне снова посох WPN_SM_HunterStaff.
+- [x] 2026-10-14 визуал статусов (tools/statusclose.sh — крупно, статус 8 с на герое): статусные оверлеи Marked_01 и
+  DeathResist ПРИНИМАЮТ перекраску и хорошо видны; DeathWish, Cursed, Fortified (без камня) — не видны; тёмное пламя
+  ElementalDevil без оверлея почти не видно на одиночном статусе. Новые: SM_FX_ShatteredAura (Marked, crimson),
+  SM_FX_ArmorAura (Marked, ghost), SM_FX_CommandAura (Marked, void), SM_FX_DevotionAura (DeathResist, blood);
+  «Затмение» — пламя без оверлея (полный оверлей превращал героя в силуэт, броня не видна); у VampiricHunger над
+  головой был пурпурный сгусток — убран.

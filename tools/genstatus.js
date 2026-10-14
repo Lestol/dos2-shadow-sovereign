@@ -39,11 +39,11 @@ const STATUSES = [
     { MaxSummons: 9 }, {}],
   // Buffs / debuffs
   ['SM_SHATTERED', 'Расколотая броня', 'Доспехи треснули: −20% физической брони и −20% физического сопротивления.', 'statIcons_Fortified', 'Red',
-    { ArmorBoost: -20, PhysicalResistance: -20 }, { StatusEffect: 'RS3_FX_GP_Status_Cursed_01:Dummy_BodyFX' }],
+    { ArmorBoost: -20, PhysicalResistance: -20 }, { StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX' }],
   ['SM_MARKED', 'Метка Повелителя', 'Жертва войска: −20% физического сопротивления, −10 к уклонению.', 'Skill_Rogue_GagOrder', 'Red',
     { PhysicalResistance: -20, DodgeBoost: -10 }, { StatusEffect: 'RS3_FX_GP_Status_Marked_01:Dummy_BodyFX' }],
   ['SM_COMMAND', 'Приказ: «В атаку!»', 'Урон +15%, передвижение +2 м.', 'Skill_Warrior_Inspire', 'Green',
-    { DamageBoost: 15, Movement: 200 }, { StatusEffect: 'RS3_FX_GP_Status_DeathWish_01:Dummy_BodyFX' }],
+    { DamageBoost: 15, Movement: 200 }, { StatusEffect: 'SM_FX_CommandAura:Dummy_BodyFX' }],
   ['SM_ORDER_DEFEND', 'Войско: защита', 'Тени держатся рядом и бьют только тех, кто подошёл к Повелителю.', 'Skill_Warrior_Taunt', 'Green',
     {}, {}],
   ['SM_ORDER_HOLD', 'Войско: держать позицию', 'Тени не сходят с места и бьют только тех, кого достают.', 'Skill_Ranger_TacticalRetreat', 'Green',
@@ -51,15 +51,15 @@ const STATUSES = [
   ['SM_HOLD', 'Держать позицию', 'Приказ Повелителя: не сходить с места.', 'Skill_Ranger_TacticalRetreat', 'Green',
     { Movement: -10000 }, {}],
   ['SM_ECLIPSE', 'Затмение', 'Тьма укрывает: урон +20%, уклонение +15.', 'Skill_Air_Skillcrafting_SmokeCover', 'Green',
-    { DamageBoost: 20, DodgeBoost: 15 }, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX' }],
+    { DamageBoost: 20, DodgeBoost: 15 }, { StatusEffect: 'SM_FX_SetSovereign:Dummy_BodyFX' }],  // flames only: the full shadow overlay hid the hero's gear
   ['SM_AWAKENED', 'Пробуждение', 'Урон +50%, +2 ОД каждый ход.', 'Skill_Summoning_Supercharge', 'Green',
     { DamageBoost: 50, APRecovery: 2 }, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX' }],
   ['SM_MONARCH_DOMAIN', 'Царство теней', 'Урон +20%.', 'Skill_Summoning_PowerInfusion', 'Green',
     { DamageBoost: 20 }, { StatusEffect: 'RS3_FX_GP_Status_DeathResist_01:Dummy_BodyFX' }],
   ['SM_SHADOW_ARMOR', 'Теневая броня', 'Физическая броня +30%, физическое сопротивление +15%.', 'Skill_Warrior_DeflectiveBarrier', 'Green',
-    { ArmorBoost: 30, PhysicalResistance: 15 }, { StatusEffect: 'RS3_FX_GP_Status_Fortified_01' }],
+    { ArmorBoost: 30, PhysicalResistance: 15 }, { StatusEffect: 'SM_FX_ArmorAura:Dummy_BodyFX' }],
   ['SM_DEVOTION', 'Вечная преданность', 'Вампиризм +25%.', 'Skill_Summoning_SoulMate', 'Green',
-    { LifeSteal: 25 }, { StatusEffect: 'RS3_FX_GP_Status_VampiricHunger_01,KeepRot:Dummy_OverheadFX' }],
+    { LifeSteal: 25 }, { StatusEffect: 'SM_FX_DevotionAura:Dummy_BodyFX' }],
 ];
 
 // Set bonuses (tools/gengear.js SETS): SMSET_<KEY>_<n> on the wearer, SMSET_<KEY>_<n>_S on each of his shadows,

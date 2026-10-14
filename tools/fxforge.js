@@ -36,7 +36,12 @@ const EFFECTS = [
   ['SM_FX_Marked', 'RS3_FX_GP_Status_Marked_01', 'blood'],
   ['SM_FX_Command', 'RS3_FX_GP_Status_DeathWish_01', 'void'],
   ['SM_FX_Fortified', 'RS3_FX_GP_Status_Fortified_01', 'deep', ['OverlayMaterial']], // stone overlay made people brown statues
-  ['SM_FX_Devotion', 'RS3_FX_GP_Status_VampiricHunger_01', 'blood'],
+  ['SM_FX_Devotion', 'RS3_FX_GP_Status_VampiricHunger_01', 'blood', ['Billboard']],  // its billboard was a magenta blob over the head
+  // Status auras on the body (the elite flames without their body overlay, which repainted the whole figure):
+  ['SM_FX_ShatteredAura', 'RS3_FX_GP_Status_Marked_01', 'crimson'],  // red shell (dark flames could not be seen)
+  ['SM_FX_DevotionAura', 'RS3_FX_GP_Status_DeathResist_01', 'blood'],  // «Вечная преданность» (vampiric hunger: a blob or nothing)  // «Расколотая броня» (Cursed was invisible)
+  ['SM_FX_ArmorAura', 'RS3_FX_GP_Status_Marked_01', 'ghost'],  // «Теневая броня»: a pale glowing shell (the Marked overlay takes the tint)
+  ['SM_FX_CommandAura', 'RS3_FX_GP_Status_Marked_01', 'void'],  // «Приказ: В атаку!» (the DeathWish overlay did not show)
   ['SM_FX_Domain', 'RS3_FX_GP_Status_DeathResist_01', 'void'],
   // Full gear set auras (SMSET_<KEY>_FULL): the elite shadows' dark flames in each set's colour, without their body
   // overlay (it painted the whole hero one flat colour).

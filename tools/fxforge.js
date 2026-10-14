@@ -15,7 +15,7 @@ const PALETTES = {
   deep: [0.45, 0.1, 0.9],    // darker violet, for hands and auras (additive: too dark disappears)
   ghost: [0.72, 0.6, 1.0],   // pale spirits
   blood: [0.75, 0.08, 0.45], // magenta for debuffs
-  dusk: [0.16, 0.05, 0.28],
+  dusk: [0.2, 0.04, 0.4],     // (was 0.16 0.05 0.28: read as brown dust on bright ground)
   crimson: [0.85, 0.05, 0.08], // «Алый рыцарь» set aura
   venom: [0.3, 0.9, 0.08],     // «Король роя» set aura  // near-black violet: smoke textures are brownish, a dark tint turns them into shadow smoke
 };
@@ -118,80 +118,81 @@ const COMPOSITES = [
   // a dark haze gathers at the feet while aiming (keeps the vanilla intro/loop/outro phases)...
   ['SM_FX_Prepare_Root', [
     ['RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Root_01', 'deep', 0],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
   ], { keepPhases: true, loop: true }],
   // ...and bursts into black smoke with a shadow pulse on the cast.
   ['SM_FX_Cast_Root', [
     ['RS3_FX_Skills_Voodoo_Cast_Aoe_Voodoo_Purple_Root_01', 'void', 0],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.05],
   ]],
   // Generic hit of most target skills (also the shadows' own skills): curse, shadow pulse, a puff of black smoke.
   ['SM_FX_Impact', [
-    ['RS3_FX_Skills_Voodoo_Curse_Impact_01', 'void', 0],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'void', 0, ['Sound']],  // (the curse impact threw brown debris: coloured texture)
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.05],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.05],
   ]],
   // Shadows called, sent back or recalled (and the merchant's call): like «Пленение тени», without the green threads.
   ['SM_FX_Arise', [
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
     ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.1, ['OverlayMaterial', 'Decal']],
   ]],
   // «Раскол брони»: two void strikes and a shadow pulse.
   ['SM_FX_Shatter', [
-    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0, ['Sound', 'CameraShake']],
-    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0.2, ['Sound']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'void', 0, ['Sound', 'CameraShake']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'void', 0.2, ['Sound']],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.2],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.25],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.25],
   ]],
   // «Теневой перенос»: both ends of the swap burst out of a void splash in smoke.
   ['SM_FX_Swap', [
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0.05, ['Sound']],
   ]],
   // «Царство теней»: a vortex of shadow spreads around the caster.
   ['SM_FX_Realm', [
     ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0],
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0.2, ['Sound']],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.1],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.1],
   ]],
   // «Пробуждение войска»: the rift opens, the vortex and the void splash answer it.
   ['SM_FX_Awaken', [
     ['RS3_FX_Environment_Portal_02', 'keep', 0, ['Sound']],
     ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0.2],
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0.5, ['Sound']],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.4],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.4],
   ]],
   // «Теневой взрыв»: a void explosion around the caster.
   ['SM_FX_Burst', [
     ['RS3_FX_GP_Combat_Hit_Void_01_Large', 'keep', 0],
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0, ['Sound']],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.05],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.1],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.1],
   ]],
   // «Жажда убийства»: an oppressive wave rolls out in darkness.
   ['SM_FX_Dread', [
     ['RS3_FX_Skills_Soul_Cast_Shout_Root_02', 'void', 0],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.1],
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_02', 'void', 0.15, ['Sound', 'CameraShake']],
   ]],
   // «Теневая завеса»: darkness pours out twice.
   ['SM_FX_Veil', [
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.25],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.5],
+    ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0],
+    ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_02', 'void', 0.1, ['Sound']],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0],
-    ['RS3_FX_Skills_Voodoo_Cast_Aoe_Voodoo_Purple_Root_01', 'void', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.3],
   ]],
   // «Покров тени», «Теневой рывок»: the caster melts into shadow smoke.
   ['SM_FX_Fade', [
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Skills_Void_Netherswap_Disappear_Overlay_01', 'void', 0, ['Sound']],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0],
+    ['RS3_FX_SubEffects_VoidDecal_01', 'void', 0, ['Sound']],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
   ]],
   // «Пленение тени»: the corpse sinks into dark smoke, a void splash bursts out of the ground, souls rise.
   ['SM_FX_Rise', [
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0.1, ['Sound']],
     ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.35, ['OverlayMaterial', 'Decal']],
   ]],
@@ -207,24 +208,24 @@ const COMPOSITES = [
   ['SM_FX_Gate', [
     ['RS3_FX_Environment_Portal_02', 'keep', 0, ['Sound']],
     ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0.1],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.5],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.5],
   ]],
   // «Теневые когти»: three rending strikes of shadow on the target (single bursts last 0.1 s and read as nothing).
   // Warrior weapon impacts came out red-orange: their textures are coloured, the tint cannot change them.
   ['SM_FX_Claws', [
-    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0, ['Sound', 'CameraShake']],
-    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0.22, ['Sound', 'CameraShake']],
-    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0.44, ['Sound']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'void', 0, ['Sound', 'CameraShake']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'void', 0.22, ['Sound', 'CameraShake']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'void', 0.44, ['Sound']],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.44],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.5],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.5],
   ]],
   // «Казнь Повелителя»: a reaping blade, a void strike, the victim bursts into shadow (the recoloured corpse
   // explosion was hardly visible).
   ['SM_FX_Reap', [
     ['RS3_FX_Skills_Soul_LivingEdge_Impact_01', 'void', 0],
-    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0.1, ['Sound']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'void', 0.1, ['Sound']],
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0.15, ['Sound']],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.25],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.25],
   ]],
   // ---- Second pass (2026-10-14): own look for every remaining skill. ----
   // «Возвращение»: a void ring flashes around the Monarch and souls rise (each shadow arrives with SM_FX_Emerge).
@@ -235,9 +236,10 @@ const COMPOSITES = [
   ]],
   // «Вернуться в тень»: smoke and a dark stain at the feet, the void swallows (each shadow dissolves with SM_FX_Emerge).
   ['SM_FX_Dismiss', [
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Skills_Void_Netherswap_Disappear_Overlay_01', 'void', 0, ['Sound']],
     ['RS3_FX_SubEffects_VoidDecal_01', 'void', 0, ['Sound']],
-    ['RS3_FX_Char_Creatures_Head_Kraken_A_Burrow_VoidSplashDissappear_01', 'void', 0.1, ['Sound']],
+    ['RS3_FX_Char_Creatures_Head_Kraken_A_Burrow_VoidSplashDissappear_01', 'void', 0.05, ['Sound']],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
   ]],
   // «Приказ: В атаку!»: a war cry of shadow — the void bursts at the Monarch's feet. (Supernova's core stayed pink-white.)
   ['SM_FX_Command', [
@@ -245,12 +247,12 @@ const COMPOSITES = [
     ['RS3_FX_Skills_Soul_Cast_Shout_Root_02', 'void', 0],
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_02', 'void', 0.05, ['Sound']],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.05],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.1],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.1],
   ]],
   // «Жертва тени» (on the shadow): it bursts into the void, pale sparks fly to its master.
   ['SM_FX_Sacrifice', [
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Burrow_VoidSplashDissappear_01', 'void', 0, ['Sound']],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
     ['RS3_FX_Skills_Soul_Impact_ReplenishSource_01', 'ghost', 0.1],
   ]],
   // «Теневое восстановление»: a dark shout, souls rise around the allies.
@@ -268,18 +270,18 @@ const COMPOSITES = [
   // «Зов теневого торговца»: a circle of shadow at the feet (the merchant himself rises with SM_FX_Rise).
   ['SM_FX_Call', [
     ['RS3_FX_SubEffects_VoidDecal_01', 'void', 0, ['Sound']],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
     ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.1, ['OverlayMaterial', 'Decal']],
   ]],
   // «Сокрушающая длань»: the dark hand clenches — two crushing void strikes and a burst of the void beneath.
   // (The soul impact came out cyan-white: its textures are coloured.)
   ['SM_FX_Grip', [
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Burrow_VoidSplashDissappear_01', 'void', 0, ['Sound']],
-    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0, ['Sound', 'CameraShake']],
-    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0.15, ['Sound']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'void', 0, ['Sound', 'CameraShake']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'void', 0.15, ['Sound']],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.15],
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_02', 'void', 0.2, ['Sound']],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.2],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.2],
   ]],
   // «Незримая длань»: an unseen blow from above — the void bursts out under the target, a dark stain stays.
   ['SM_FX_Slam', [
@@ -292,24 +294,24 @@ const COMPOSITES = [
   ['SM_FX_Repel', [
     ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
   ]],
   // «Теневой рывок» (where it hits): a void slash tears the shadow open.
   ['SM_FX_RushHit', [
-    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'keep', 0, ['Sound']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'void', 0, ['Sound']],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
   ]],
   // «Метка Повелителя»: a burning sign flares on the victim.
   ['SM_FX_Mark', [
-    ['RS3_FX_Skills_Divine_BlindingRadiance_Impact_01', 'blood', 0],
-    ['RS3_FX_Skills_Voodoo_Curse_Impact_01', 'void', 0],
+    ['RS3_FX_Skills_Divine_BlindingRadiance_Impact_01', 'blood', 0, ['Decal']],  // the decal read as blood splatter
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'void', 0, ['Sound']],
   ]],
   // «Теневая броня»: a shadow ward closes around the bodies.
   ['SM_FX_Armor', [
     ['RS3_FX_GP_Status_DeathResist_01', 'void', 0],
     ['RS3_FX_Skills_Soul_Cast_Shout_Root_02', 'deep', 0],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
   ]],
   // «Вечная преданность»: a soul shout binds the shadows to their master.
   ['SM_FX_Bond', [
@@ -319,16 +321,16 @@ const COMPOSITES = [
   ]],
   // «Теневой обвал» (ultimate): a vortex of darkness crashes down and tears the ground open.
   ['SM_FX_Collapse', [
-    ['RS3_FX_Skills_Earth_Cast_Shout_Earthquake_Root_01', 'void', 0],
+    ['RS3_FX_Skills_Earth_Cast_Shout_Earthquake_Root_01', 'void', 0, ['Decal']],  // its decals left a flat beige plane
     ['RS3_FX_GP_Combat_Hit_Void_01_Large', 'keep', 0.1],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.2],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.2],
   ]],
   // «Затмение» (ultimate): a black sun swallows the light, night pours over the field.
   ['SM_FX_Eclipse', [
     ['RS3_FX_Skills_Divine_BlindingRadiance_Cast_Root_01', 'dusk', 0],
     ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0.1],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0],
-    ['RS3_FX_Environment_Spooke_ShadowCloud', 'dusk', 0.3],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.3],
   ]],
 ];
 
@@ -403,13 +405,18 @@ module.exports = function forge(stage, modFolder) {
     .concat(COMPOSITES.map(([name, parts, opts]) => [name, null, null, null, parts, opts || {}]));
   const forged = new Set(queue.map((e) => e[0]));
   // Components always dropped from some parts (visual bugs in game): the shadow cloud's big camera-facing Billboard showed
-  // a hard-edged square ("a quarter without the effect"); the void ring's Billboard and its rising rock (Model) showed
-  // as a dark block at the feet.
+  // a hard-edged square ("a quarter without the effect"); the void ring's rising rock (Model) showed as a dark block
+  // at the feet (without its Billboard the ring turned brown).
   const ALWAYS_STRIP = {
     RS3_FX_Environment_Spooke_ShadowCloud: ['Billboard'],
-    RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void: ['Billboard', 'Model'],
+    RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void: ['Model', 'Decal'],  // keep its Billboard (the violet glow); the
+    // decal left brown cracks
+    RS3_FX_Skills_Voodoo_Curse_Impact_01: ['Decal'],  // dark-red splatter on the ground (generic hit of many skills)
   };
   const part = (src, palette, strip) => {
+    // The shadow cloud's particles have a brown texture: tinted they still read as brown dust on bright ground. Every
+    // use of it gets the violet smoke burst of the soul shout instead (same timing offset in the composite).
+    if (src === 'RS3_FX_Environment_Spooke_ShadowCloud') { src = 'RS3_FX_Skills_Soul_Cast_Shout_Root_02'; palette = 'deep'; strip = ['Sound']; }
     if (ALWAYS_STRIP[src]) strip = (strip || []).concat(ALWAYS_STRIP[src]);
     if (src.startsWith('@file:')) {  // editor-made effect: as compiled, no recolour
       const out = path.join(tmp, path.basename(src) + '.lsx');

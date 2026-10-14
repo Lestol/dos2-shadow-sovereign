@@ -138,9 +138,24 @@ local function GuidOf(obj)
     return nil
 end
 
-local function OnHit(target, attacker, causeType)
+-- «Клинок первого Повелителя»: its wielder's weapon hits crack armour (SM_SHATTERED, 2 turns) with 25% chance.
+local FIRST_BLADE = "WPN_SM_FirstBlade"
+local FIRST_BLADE_CHANCE = 25
+local function WieldsFirstBlade(char)
+    local w = Osi.CharacterGetEquippedItem(char, "Weapon")
+    local item = w and Ext.GetItem(w)
+    return item ~= nil and item.StatsId == FIRST_BLADE
+end
+
+local function OnHit(target, attacker, causeType, withWeapon)
     if target == nil or attacker == nil then return end
-    if NOT_A_HIT[causeType] or Osi.IsTagged(attacker, "SM_SHADOW") ~= 1 then return end
+    if NOT_A_HIT[causeType] then return end
+    if Osi.IsTagged(attacker, "SM_SHADOW") ~= 1 then
+        if withWeapon and target ~= attacker and WieldsFirstBlade(attacker) and math.random(1, 100) <= FIRST_BLADE_CHANCE then
+            pending[#pending + 1] = { target, "SM_SHATTERED", 12.0, attacker }
+        end
+        return
+    end
     for _, set in ipairs(SM.Sets or {}) do
         for n, b in pairs(set.Bonus) do
             if #b.OnHit > 0 and Osi.HasActiveStatus(attacker, "SMSET_" .. set.Key .. "_" .. n .. "_S") == 1 then
@@ -154,7 +169,11 @@ end
 
 Ext.RegisterListener("BeforeCharacterApplyDamage", function(target, attacker, hit, causeType)
     -- The target arrives as an esv::Character, the attacker as its stats object (CDivinityStats_Character).
-    local ok, err = pcall(function() OnHit(GuidOf(target), GuidOf(attacker), tostring(causeType)) end)
+    local ok, err = pcall(function()
+        local withWeapon = false
+        pcall(function() withWeapon = hit.HitWithWeapon == true end)
+        OnHit(GuidOf(target), GuidOf(attacker), tostring(causeType), withWeapon)
+    end)
     if not ok then SM.Log("set on-hit error:", err) end
 end)
 

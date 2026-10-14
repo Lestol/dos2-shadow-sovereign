@@ -198,6 +198,8 @@ data "Damage Type" "Physical"
 data "Summoning" "2"
 data "Leadership" "1"
 data "ConstitutionBoost" "2"
+data "DamageBoost" "10"
+data "Skills" "Target_SM_Execute"
 data "RuneSlots" "1"
 
 new entry "WPN_SM_AbyssRift"

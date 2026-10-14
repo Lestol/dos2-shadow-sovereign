@@ -1,0 +1,180 @@
+// Free: turns the fal pictures of tools/icongen.js (downloads/icons/<key>_<1|2>.jpg) into 64 px game icons.
+//   skills/statuses: central 90% crop, alpha = the rough-square mask of the vanilla icon they replace;
+//   items: the flat background is flood-filled away from the edges, the object is fitted into the icon like vanilla.
+// Writes src/Icons/<key>.png for the variant chosen in src/Icons/choice.json (default 1) and review sheets
+// downloads/icons/sheet_<kind>_<n>.png (rows: key | variant 1 | variant 2, 2x).   node tools/iconcut.js
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { vanillaIcon, encodePNG } = require('./iconforge.js');
+const { ALL } = require('./iconprompts.js');
+
+const ROOT = path.resolve(__dirname, '..');
+const IN = path.join(ROOT, 'downloads', 'icons');
+const CACHE = path.join(IN, 'cache');
+const OUT = path.join(ROOT, 'src', 'Icons');
+const DATA = path.join(ROOT, 'src', 'Public', 'Stats', 'Generated', 'Data');
+const SRC = 192;  // the jpg is first scaled to this, then cut
+const ICON = 64;
+const DEFAULT_MASK = 'Skill_Summoning_PlanarGateway';
+
+// jpg -> SRC x SRC RGBA, through System.Drawing once (cached as raw BGRA).
+function decodeAll(files) {
+  fs.mkdirSync(CACHE, { recursive: true });
+  const todo = files.filter((f) => !fs.existsSync(path.join(CACHE, path.basename(f) + '.raw')));
+  if (todo.length) {
+    const list = path.join(CACHE, '_todo.txt');
+    fs.writeFileSync(list, todo.join('\n'));
+    execFileSync('powershell', ['-NoProfile', '-Command',
+      `Add-Type -AssemblyName System.Drawing; foreach ($f in Get-Content '${list}') { ` +
+      `$s=[Drawing.Image]::FromFile($f); $b=New-Object Drawing.Bitmap ${SRC},${SRC},([Drawing.Imaging.PixelFormat]::Format32bppArgb); ` +
+      `$g=[Drawing.Graphics]::FromImage($b); $g.InterpolationMode='HighQualityBicubic'; $g.DrawImage($s,0,0,${SRC},${SRC}); $g.Dispose(); $s.Dispose(); ` +
+      `$d=$b.LockBits((New-Object Drawing.Rectangle 0,0,${SRC},${SRC}),'ReadOnly','Format32bppArgb'); ` +
+      `$a=New-Object byte[] ($d.Stride*${SRC}); [Runtime.InteropServices.Marshal]::Copy($d.Scan0,$a,0,$a.Length); $b.UnlockBits($d); $b.Dispose(); ` +
+      `[IO.File]::WriteAllBytes('${CACHE}\\' + [IO.Path]::GetFileName($f) + '.raw',$a) }`], { stdio: 'pipe' });
+    fs.rmSync(list);
+  }
+}
+function load(file) {
+  const bgra = fs.readFileSync(path.join(CACHE, path.basename(file) + '.raw'));
+  const px = new Float64Array(SRC * SRC * 4);
+  for (let i = 0; i < bgra.length; i += 4) { px[i] = bgra[i + 2]; px[i + 1] = bgra[i + 1]; px[i + 2] = bgra[i]; px[i + 3] = 255; }
+  return px;
+}
+
+// Box-filtered resample of the (x0,y0,w,h) area of a SRC-wide image into tw x th, premultiplied alpha.
+function resample(px, x0, y0, w, h, tw, th) {
+  const out = new Float64Array(tw * th * 4);
+  for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
+    const sx0 = x0 + tx * w / tw, sx1 = x0 + (tx + 1) * w / tw, sy0 = y0 + ty * h / th, sy1 = y0 + (ty + 1) * h / th;
+    let r = 0, g = 0, b = 0, a = 0, n = 0;
+    for (let sy = Math.floor(sy0); sy < Math.ceil(sy1); sy++) for (let sx = Math.floor(sx0); sx < Math.ceil(sx1); sx++) {
+      if (sx < 0 || sy < 0 || sx >= SRC || sy >= SRC) { n++; continue; }
+      const wgt = (Math.min(sx + 1, sx1) - Math.max(sx, sx0)) * (Math.min(sy + 1, sy1) - Math.max(sy, sy0));
+      const o = (sy * SRC + sx) * 4, al = px[o + 3] / 255 * wgt;
+      r += px[o] * al; g += px[o + 1] * al; b += px[o + 2] * al; a += al; n += wgt;
+    }
+    const o = (ty * tw + tx) * 4;
+    if (a > 0) { out[o] = r / a; out[o + 1] = g / a; out[o + 2] = b / a; }
+    out[o + 3] = n > 0 ? 255 * a / n : 0;
+  }
+  return out;
+}
+const toBytes = (f) => Uint8Array.from(f, (v) => Math.max(0, Math.min(255, Math.round(v))));
+
+const masks = {};
+function skillIcon(px, maskName) {
+  const c = SRC * 0.05;
+  const out = resample(px, c, c, SRC - 2 * c, SRC - 2 * c, ICON, ICON);
+  const m = masks[maskName] || (masks[maskName] = vanillaIcon(maskName));
+  for (let i = 0; i < ICON * ICON; i++) out[i * 4 + 3] = m[i * 4 + 3];
+  return toBytes(out);
+}
+
+function itemIcon(px) {
+  // Background colour: median of the border pixels.
+  const border = [];
+  for (let i = 0; i < SRC; i++) for (const [x, y] of [[i, 0], [i, SRC - 1], [0, i], [SRC - 1, i]]) border.push((y * SRC + x) * 4);
+  const bg = [0, 1, 2].map((c) => border.map((o) => px[o + c]).sort((a, b) => a - b)[border.length >> 1]);
+  const dist = new Float64Array(SRC * SRC);
+  for (let i = 0; i < SRC * SRC; i++) dist[i] = Math.hypot(px[i * 4] - bg[0], px[i * 4 + 1] - bg[1], px[i * 4 + 2] - bg[2]);
+  // Flood fill from the edges through background-like pixels (inner holes of the same colour stay: they are rare).
+  const T = 46, SOFT = 80;
+  const isBg = new Uint8Array(SRC * SRC);
+  const stack = [];
+  for (const o of border) { const i = o / 4; if (dist[i] < T && !isBg[i]) { isBg[i] = 1; stack.push(i); } }
+  while (stack.length) {
+    const i = stack.pop(), x = i % SRC, y = (i / SRC) | 0;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (nx < 0 || ny < 0 || nx >= SRC || ny >= SRC) continue;
+      const j = ny * SRC + nx;
+      if (!isBg[j] && dist[j] < T) { isBg[j] = 1; stack.push(j); }
+    }
+  }
+  let minX = SRC, minY = SRC, maxX = -1, maxY = -1;
+  for (let i = 0; i < SRC * SRC; i++) {
+    const x = i % SRC, y = (i / SRC) | 0;
+    let a = 255;
+    if (isBg[i]) a = 0;
+    else {
+      // Soft edge for pixels touching the background, plus a little despill toward the object's colours.
+      const nearBg = (x > 0 && isBg[i - 1]) || (x < SRC - 1 && isBg[i + 1]) || (y > 0 && isBg[i - SRC]) || (y < SRC - 1 && isBg[i + SRC]);
+      if (nearBg) {
+        a = Math.max(0, Math.min(255, 255 * (dist[i] - T) / (SOFT - T)));
+        for (let c = 0; c < 3; c++) px[i * 4 + c] = Math.min(px[i * 4 + c], Math.max(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]) * 0.85 + 20);
+      }
+    }
+    px[i * 4 + 3] = a;
+    if (a > 40) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  }
+  if (maxX < 0) return null;
+  // Fit the object into 58 px, centred in the 64 px icon.
+  const w = maxX - minX + 1, h = maxY - minY + 1, s = 58 / Math.max(w, h);
+  const tw = Math.max(1, Math.round(w * s)), th = Math.max(1, Math.round(h * s));
+  const obj = resample(px, minX, minY, w, h, tw, th);
+  const out = new Float64Array(ICON * ICON * 4);
+  const ox = (ICON - tw) >> 1, oy = (ICON - th) >> 1;
+  for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) for (let c = 0; c < 4; c++) out[((oy + y) * ICON + ox + x) * 4 + c] = obj[(y * tw + x) * 4 + c];
+  return toBytes(out);
+}
+
+// Which vanilla icon each skill replaces (its rough square becomes our mask).
+function skillMasks() {
+  const m = {};
+  for (const f of fs.readdirSync(DATA).filter((n) => /^Skill_/.test(n))) {
+    for (const b of fs.readFileSync(path.join(DATA, f), 'utf8').split('new entry ').slice(1)) {
+      const name = b.split('\n')[0].replace(/"/g, '').trim(), icon = (b.match(/data "Icon" "([^"]+)"/) || [])[1];
+      if (icon) m[name] = icon;
+    }
+  }
+  return m;
+}
+
+function make(key, variant, maskOf) {
+  const file = path.join(IN, `${key}_${variant}.jpg`);
+  if (!fs.existsSync(file)) return null;
+  const px = load(file);
+  return ALL[key].kind === 'item' ? itemIcon(px) : skillIcon(px, maskOf[key] || DEFAULT_MASK);
+}
+
+function sheet(rows, file) {
+  const S = 2, cell = ICON * S, W = 3 * (cell + 12) + 12, H = rows.length * (cell + 12) + 12;
+  const img = new Uint8Array(W * H * 4);
+  for (let i = 0; i < W * H; i++) img.set([46, 42, 50, 255], i * 4);
+  rows.forEach(([key, icons], r) => {
+    icons.forEach((src, k) => {
+      if (!src) return;
+      const ox = 12 + (k + 1) * (cell + 12), oy = 12 + r * (cell + 12);
+      for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) {
+        const s = (Math.floor(y / S) * ICON + Math.floor(x / S)) * 4, o = ((oy + y) * W + ox + x) * 4, al = src[s + 3] / 255;
+        for (let c = 0; c < 3; c++) img[o + c] = Math.round(src[s + c] * al + img[o + c] * (1 - al));
+      }
+    });
+    // Row number in the first column as a bar code-ish tally (sheets are read next to the printed key list).
+    const oy = 12 + r * (cell + 12);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < (r + 1) * 6 && x < cell; x++) img.set([200, 170, 255, 255], ((oy + y + ((x / cell) | 0) * 10) * W + 12 + x % cell) * 4);
+  });
+  fs.writeFileSync(file, encodePNG(W, H, img));
+}
+
+const keys = Object.keys(ALL).filter((k) => fs.existsSync(path.join(IN, `${k}_1.jpg`)));
+decodeAll(keys.flatMap((k) => [1, 2].map((v) => path.join(IN, `${k}_${v}.jpg`)).filter((f) => fs.existsSync(f))));
+const maskOf = skillMasks();
+const choiceFile = path.join(OUT, 'choice.json');
+const choice = fs.existsSync(choiceFile) ? JSON.parse(fs.readFileSync(choiceFile, 'utf8')) : {};
+fs.mkdirSync(OUT, { recursive: true });
+const byKind = {};
+for (const k of keys) {
+  const icons = [make(k, 1, maskOf), make(k, 2, maskOf)];
+  const pick = icons[(choice[k] || 1) - 1] || icons[0];
+  if (pick) fs.writeFileSync(path.join(OUT, k + '.png'), encodePNG(ICON, ICON, pick));
+  (byKind[ALL[k].kind] = byKind[ALL[k].kind] || []).push([k, icons]);
+}
+for (const [kind, rows] of Object.entries(byKind)) {
+  for (let i = 0; i < rows.length; i += 15) {
+    const n = i / 15 + 1, part = rows.slice(i, i + 15);
+    sheet(part, path.join(IN, `sheet_${kind}_${n}.png`));
+    console.log(`sheet_${kind}_${n}.png: ` + part.map(([k], j) => `${j + 1}=${k}`).join(' '));
+  }
+}
+console.log(`icons: ${keys.length} -> src/Icons`);

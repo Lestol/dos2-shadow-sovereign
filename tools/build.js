@@ -182,21 +182,44 @@ require('./matforge.js')(STAGE, MOD.folder);
 //     is restyled into our own atlas SM_Icons; the references are swapped to SMI_<vanilla name>.
 const ICON_MAP = (() => {
   const dir = path.join(STAGE, PUB, 'Stats', 'Generated', 'Data');
-  const used = new Set(BOOKS.map((b) => BOOK_BASE[b.school].icon));
   const statFiles = fs.readdirSync(dir).filter((f) => /^(Skill|Status)_/.test(f));
-  for (const f of statFiles) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/data "Icon" "([^"]+)"/g)) used.add(m[1]);
-  // Gear keeps more of its own colour (soft style): otherwise every item turns the same violet.
   const visuals = path.join(dir, 'ItemProgressionVisuals.txt');
+  // Painted icons first (src/Icons/<key>.png, tools/icongen.js + iconcut.js): skills by entry name, statuses by
+  // iconprompts.statusKey, gear by item id. They go into the atlas as SMA_<key>; the rest keeps the restyled vanilla.
+  const ownDir = path.join(__dirname, '..', 'src', 'Icons');
+  const ownPng = {};
+  if (fs.existsSync(ownDir)) for (const f of fs.readdirSync(ownDir).filter((n) => n.endsWith('.png'))) ownPng[f.slice(0, -4)] = path.join(ownDir, f);
+  const own = {};
+  const ownIcon = (key) => {
+    if (!key || !ownPng[key]) return null;
+    if (!own['SMA_' + key]) own['SMA_' + key] = require('./iconforge.js').decodePNG(fs.readFileSync(ownPng[key])).rgba;
+    return 'SMA_' + key;
+  };
+  const { statusKey } = require('./iconprompts.js');
+  for (const f of statFiles) {
+    const p = path.join(dir, f);
+    const t = fs.readFileSync(p, 'utf8').split(/(?=^new entry )/m).map((b) => {
+      const name = (b.match(/^new entry "([^"]+)"/) || [])[1];
+      const icon = name && ownIcon(/^Status_/.test(f) ? statusKey(name) : name);
+      return icon ? b.replace(/data "Icon" "[^"]+"/, `data "Icon" "${icon}"`) : b;
+    }).join('');
+    fs.writeFileSync(p, t, 'utf8');
+  }
+  fs.writeFileSync(visuals, fs.readFileSync(visuals, 'utf8').replace(/(add namegroup "([^"]+)","",")([^"]+)(")/g,
+    (m, a, id, i, b) => a + (ownIcon(id) || i) + b), 'utf8');
+  const used = new Set(BOOKS.map((b) => BOOK_BASE[b.school].icon));
+  for (const f of statFiles) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/data "Icon" "([^"]+)"/g)) if (!m[1].startsWith('SMA_')) used.add(m[1]);
+  // Gear keeps more of its own colour (soft style): otherwise every item turns the same violet.
   const gear = new Set();
-  for (const m of fs.readFileSync(visuals, 'utf8').matchAll(/add namegroup "[^"]+","","([^"]+)"/g)) gear.add(m[1]);
-  const maps = require('./iconforge.js')(STAGE, MOD.folder, [...used], [...gear]);
+  for (const m of fs.readFileSync(visuals, 'utf8').matchAll(/add namegroup "[^"]+","","([^"]+)"/g)) if (!m[1].startsWith('SMA_')) gear.add(m[1]);
+  const maps = require('./iconforge.js')(STAGE, MOD.folder, [...used], [...gear], own);
   const map = maps.strong;
   for (const f of statFiles) {
     const p = path.join(dir, f);
     fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/data "Icon" "([^"]+)"/g, (m, i) => `data "Icon" "${map[i] || i}"`), 'utf8');
   }
   fs.writeFileSync(visuals, fs.readFileSync(visuals, 'utf8').replace(/(add namegroup "[^"]+","",")([^"]+)(")/g, (m, a, i, b) => a + (maps.soft[i] || i) + b), 'utf8');
-  console.log(`icons: ${Object.keys(map).length} shadow-styled, ${Object.keys(maps.soft).length} gear (soft)`);
+  console.log(`icons: ${Object.keys(own).length} painted, ${Object.keys(map).length} shadow-styled, ${Object.keys(maps.soft).length} gear (soft)`);
   return map;
 })();
 

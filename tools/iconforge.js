@@ -80,6 +80,29 @@ function encodePNG(w, h, rgba) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
+// Our own 8-bit RGBA PNGs (src/Icons, written by encodePNG or an editor): inflate + undo the row filters.
+function decodePNG(buf) {
+  let p = 8, w = 0, h = 0; const idat = [];
+  while (p < buf.length) {
+    const len = buf.readUInt32BE(p), type = buf.toString('ascii', p + 4, p + 8), data = buf.subarray(p + 8, p + 8 + len);
+    if (type === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4); if (data[8] !== 8 || data[9] !== 6) throw new Error('PNG must be 8-bit RGBA'); }
+    if (type === 'IDAT') idat.push(data);
+    p += 12 + len;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat)), out = new Uint8Array(w * h * 4), st = w * 4;
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (st + 1)];
+    for (let x = 0; x < st; x++) {
+      const v = raw[y * (st + 1) + 1 + x], a = x >= 4 ? out[y * st + x - 4] : 0, b = y ? out[(y - 1) * st + x] : 0, c = x >= 4 && y ? out[(y - 1) * st + x - 4] : 0;
+      let pr = 0;
+      if (f === 1) pr = a; else if (f === 2) pr = b; else if (f === 3) pr = (a + b) >> 1;
+      else if (f === 4) { const q = a + b - c, pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c); pr = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      out[y * st + x] = (v + pr) & 255;
+    }
+  }
+  return { w, h, rgba: out };
+}
+
 // ---------- vanilla icon index ----------
 let index = null;
 const textures = {};
@@ -163,20 +186,22 @@ function stylize(src, soft = false) {
 
 const newName = (v, soft) => (soft ? 'SMIS_' : 'SMI_') + v;
 
-// names: vanilla icons in the full shadow style; softNames: gear icons in the soft one. Returns { strong, soft } maps.
-function forge(stage, modFolder, names, softNames = []) {
-  const list = [...new Set(names)].map((n) => [n, false]).concat([...new Set(softNames)].map((n) => [n, true]));
+// names: vanilla icons in the full shadow style; softNames: gear icons in the soft one; own: { atlasKey: 64x64 RGBA }
+// painted icons (src/Icons) packed as they are. Returns { strong, soft } maps.
+function forge(stage, modFolder, names, softNames = [], own = {}) {
+  const list = [...new Set(names)].map((n) => [n, false]).concat([...new Set(softNames)].map((n) => [n, true]))
+    .concat(Object.keys(own).map((k) => [k, 'own']));
   if (list.length > (ATLAS / ICON) ** 2) throw new Error('too many icons for one atlas: ' + list.length);
   const atlas = new Uint8Array(ATLAS * ATLAS * 4);
   const per = ATLAS / ICON;
   const uv = [];
   list.forEach(([name, soft], i) => {
-    const img = stylize(vanillaIcon(name), soft);
+    const img = soft === 'own' ? own[name] : stylize(vanillaIcon(name), soft);
     const ax = (i % per) * ICON, ay = Math.floor(i / per) * ICON;
     for (let y = 0; y < ICON; y++) Buffer.from(img.buffer, y * ICON * 4, ICON * 4).copy(Buffer.from(atlas.buffer), ((ay + y) * ATLAS + ax) * 4);
     // Half-texel inset, like the vanilla UVs.
     const e = 0.5 / ATLAS;
-    uv.push({ key: newName(name, soft), u1: ax / ATLAS + e, v1: ay / ATLAS + e, u2: (ax + ICON) / ATLAS - e, v2: (ay + ICON) / ATLAS - e });
+    uv.push({ key: soft === 'own' ? name : newName(name, soft), u1: ax / ATLAS + e, v1: ay / ATLAS + e, u2: (ax + ICON) / ATLAS - e, v2: (ay + ICON) / ATLAS - e });
   });
   const ddsRel = `Public/${modFolder}/Assets/Textures/Icons/SM_Icons.dds`;
   fs.mkdirSync(path.join(stage, path.dirname(ddsRel)), { recursive: true });
@@ -262,6 +287,8 @@ module.exports.vanillaIcon = vanillaIcon;
 module.exports.stylize = stylize;
 module.exports.index = loadIndex;
 module.exports.encodeDDS = encodeDDS;
+module.exports.encodePNG = encodePNG;
+module.exports.decodePNG = decodePNG;
 
 // Preview: original and styled side by side, 2x scale, one pair per row group.
 if (require.main === module && process.argv[2] === '--preview') {

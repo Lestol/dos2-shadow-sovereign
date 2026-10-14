@@ -16,7 +16,7 @@ const VANILLA_RT = 'C:/Users/Daniil/DOS2-ref/RT/shared_merged.lsx';
 const GAME_MODS = path.join(process.env.USERPROFILE, 'Documents', 'Larian Studios', 'Divinity Original Sin 2 Definitive Edition', 'Mods');
 
 // Mod version: bump here for a release (also the git tag v<VERSION> and the CHANGELOG heading).
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const packVersion = (v) => { const [a, b, c, d = 0] = v.split('.').map(Number); return a * 268435456 + b * 16777216 + c * 65536 + d; };
 
 const MOD = {

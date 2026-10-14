@@ -236,6 +236,18 @@ end)
 -- Tests
 -- ======================================================================================================
 
+-- Hot reload must not duplicate listeners: one timer event reaches exactly one handler, whatever the reload count.
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer == "SM_TestOnce" then SM.OnceHits = (SM.OnceHits or 0) + 1 end
+end)
+T.Add("listeners_once", function(t)
+    SM.OnceHits = 0
+    Osi.TimerLaunch("SM_TestOnce", 200)
+    t:Until(function() return SM.OnceHits > 0 end, 3000, "test timer fired")
+    t:Wait(1000)
+    t:Check(SM.OnceHits == 1, "one handler per event (got " .. SM.OnceHits .. ")")
+end)
+
 -- Every class weapon and shield drops from its tier table, can be equipped and sits in the right hands.
 T.Add("weapons", function(t)
     t:Level(13)

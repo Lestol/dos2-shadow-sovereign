@@ -16,8 +16,8 @@ send() { printf '%s\n' "$1" > "$OD/ShadowSovereign_cmd.txt"; }
 
 if [ -n "$BUILD" ]; then
   taskkill //IM EoCApp.exe //F >/dev/null 2>&1; sleep 3
-  node tools/build.js > build/last_build.txt 2>&1 || { tail -20 build/last_build.txt; echo "BUILD FAILED"; exit 2; }
-  tail -1 build/last_build.txt
+  node tools/build.js > logs/last_build.txt 2>&1 || { tail -20 logs/last_build.txt; echo "BUILD FAILED"; exit 2; }
+  tail -1 logs/last_build.txt
 fi
 
 if ! running; then

@@ -474,3 +474,7 @@
 - Ход игрока в бою завершается Osi.EndTurn(char). Удары оружием считать по BeforeCharacterApplyDamage с hit.HitWithWeapon.
 - Результаты: Osiris Data/ShadowSovereign_test.txt (текущий тест), строки «TEST …» в журнале.
 - Первые тесты: weapons (все 20 оружий/щитов: выпадают, надеваются, руки) — 96/96; first_blade — 9/9.
+- Горячая перезагрузка Lua (свой reload из Osiris Data через load + поколения слушателей, подмена Ext в
+  BootstrapServer) — НЕ РАБОТАЕТ в SE v60: _ENV загрузчика не таблица мода, а после подмены Ext даже обычная загрузка
+  теряла PersistentVars в колбэках. Откачено. Консольный reset SE — только из окна консоли. Цикл правка→проверка =
+  BUILD=1 (~2 мин, включая старт игры).

@@ -16,7 +16,7 @@ tools/nexusgallery.ps1 → downloads/nexus/gallery. Fonts: tools/fonts/Cinzel.tt
 | Summary (≤350) | A new summoner class. Bind the shadows of slain enemies into a permanent army that fights on its own: 8 kinds of shadows with smart AI, 29 skills with their own effects, Shadow Merchants, 4 armour sets that empower the whole army. Requires Script Extender. |
 | Description | nexus/description_en.bbcode |
 | Requirements | Script Extender (Norbyte) — off-site: https://github.com/Norbyte/ositools |
-| AI content | Yes — declare honestly (skill, status and book icons were generated). Do NOT mention it in the description. |
+| AI content | Yes — declare honestly (skill, status and book icons and the painted page art were generated). Do NOT mention it in the description. |
 | Adult content | No |
 | Primary image | downloads/nexus/gallery/01_cover.jpg |
 | Gallery (in order) | 01_cover, 02_skills, 03_class, 04_army, 05_shadows, 06_merchants, 07_sets, 08_ai (downloads/nexus/gallery) |

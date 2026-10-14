@@ -180,6 +180,7 @@ require('./matforge.js')(STAGE, MOD.folder);
 
 // 1c. Shadow-styled icons (tools/iconforge.js): every vanilla icon our skills, statuses, item visuals and books use
 //     is restyled into our own atlas SM_Icons; the references are swapped to SMI_<vanilla name>.
+const BOOK_ICONS = {};  // skill -> SMA_book_<skill> (cover painted by tools/iconcut.js)
 const ICON_MAP = (() => {
   const dir = path.join(STAGE, PUB, 'Stats', 'Generated', 'Data');
   const statFiles = fs.readdirSync(dir).filter((f) => /^(Skill|Status)_/.test(f));
@@ -196,6 +197,7 @@ const ICON_MAP = (() => {
     return 'SMA_' + key;
   };
   const { statusKey } = require('./iconprompts.js');
+  for (const b of BOOKS) BOOK_ICONS[b.skill] = ownIcon('book_' + b.skill);
   for (const f of statFiles) {
     const p = path.join(dir, f);
     const t = fs.readFileSync(p, 'utf8').split(/(?=^new entry )/m).map((b) => {
@@ -207,7 +209,7 @@ const ICON_MAP = (() => {
   }
   fs.writeFileSync(visuals, fs.readFileSync(visuals, 'utf8').replace(/(add namegroup "([^"]+)","",")([^"]+)(")/g,
     (m, a, id, i, b) => a + (ownIcon(id) || i) + b), 'utf8');
-  const used = new Set(BOOKS.map((b) => BOOK_BASE[b.school].icon));
+  const used = new Set(BOOKS.filter((b) => !BOOK_ICONS[b.skill]).map((b) => BOOK_BASE[b.school].icon));
   for (const f of statFiles) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/data "Icon" "([^"]+)"/g)) if (!m[1].startsWith('SMA_')) used.add(m[1]);
   // Gear keeps more of its own colour (soft style): otherwise every item turns the same violet.
   const gear = new Set();
@@ -261,7 +263,7 @@ for (const b of BOOKS) {
   n = setAttr(n, 'MapKey', uuidFrom('book:' + b.skill));
   n = setAttr(n, 'Name', bookStat(b).replace('SKILLBOOK_', 'BOOK_Skill_'));
   n = setAttr(n, 'Stats', bookStat(b));
-  n = setAttr(n, 'Icon', ICON_MAP[base.icon] || base.icon);
+  n = setAttr(n, 'Icon', BOOK_ICONS[b.skill] || ICON_MAP[base.icon] || base.icon);
   n = setAttr(n, 'SkillID', b.skill);
   n = setText(n, 'Description', descH, desc);
   // Vanilla books carry no DisplayName (the item would show its stats id), so add one.

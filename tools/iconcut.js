@@ -6,8 +6,8 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { vanillaIcon, encodePNG } = require('./iconforge.js');
-const { ALL } = require('./iconprompts.js');
+const { vanillaIcon, encodePNG, decodePNG } = require('./iconforge.js');
+const { ALL, SKILLS } = require('./iconprompts.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const IN = path.join(ROOT, 'downloads', 'icons');
@@ -76,10 +76,17 @@ function itemIcon(px) {
   const border = [];
   for (let i = 0; i < SRC; i++) for (const [x, y] of [[i, 0], [i, SRC - 1], [0, i], [SRC - 1, i]]) border.push((y * SRC + x) * 4);
   const bg = [0, 1, 2].map((c) => border.map((o) => px[o + c]).sort((a, b) => a - b)[border.length >> 1]);
-  const dist = new Float64Array(SRC * SRC);
-  for (let i = 0; i < SRC * SRC; i++) dist[i] = Math.hypot(px[i * 4] - bg[0], px[i * 4 + 1] - bg[1], px[i * 4 + 2] - bg[2]);
-  // Flood fill from the edges through background-like pixels (inner holes of the same colour stay: they are rare).
   const T = 46, SOFT = 80;
+  const dist = new Float64Array(SRC * SRC);
+  const greenBg = bg[1] > Math.max(bg[0], bg[2]) + 6;
+  // Distance to the background: by how green the pixel is when the background is green, else to its median colour (flux paints the "flat green" as a
+  // gradient with a vignette, the median alone misses its lighter parts; our objects have no green).
+  for (let i = 0; i < SRC * SRC; i++) {
+    const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+    dist[i] = greenBg ? T + (4 - (g - Math.max(r, b))) * 6 : Math.hypot(r - bg[0], g - bg[1], b - bg[2]);
+  }
+  // Flood fill from the edges through background-like pixels (inner holes of the same colour stay: they are rare).
+
   const isBg = new Uint8Array(SRC * SRC);
   const stack = [];
   for (const o of border) { const i = o / 4; if (dist[i] < T && !isBg[i]) { isBg[i] = 1; stack.push(i); } }
@@ -170,6 +177,34 @@ for (const k of keys) {
   const pick = icons[(choice[k] || 1) - 1] || icons[0];
   if (pick) fs.writeFileSync(path.join(OUT, k + '.png'), encodePNG(ICON, ICON, pick));
   (byKind[ALL[k].kind] = byKind[ALL[k].kind] || []).push([k, icons]);
+}
+// Skillbooks: each player skill's finished icon painted into the empty frame on the tome's cover (book_base, variant
+// from choice.json), then cut out like an item -> book_<skill>.png.
+const COVER = { x: 0.358, y: 0.341, size: 0.293 };  // frame of book_base_1 as a fraction of the picture
+const bookFile = path.join(IN, `book_base_${choice.book_base || 1}.jpg`);
+if (fs.existsSync(bookFile)) {
+  const books = [];
+  for (const skill of Object.keys(SKILLS)) {
+    const iconFile = path.join(OUT, skill + '.png');
+    if (!fs.existsSync(iconFile)) continue;
+    const icon = decodePNG(fs.readFileSync(iconFile)).rgba;
+    const px = load(bookFile);
+    const n = Math.round(COVER.size * SRC), x0 = Math.round(COVER.x * SRC), y0 = Math.round(COVER.y * SRC);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      // Bilinear sample of the 64 px icon.
+      const fx = Math.min(ICON - 1.001, Math.max(0, (x + 0.5) * ICON / n - 0.5)), fy = Math.min(ICON - 1.001, Math.max(0, (y + 0.5) * ICON / n - 0.5));
+      const ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy;
+      const at = (xx, yy, c) => icon[(yy * ICON + xx) * 4 + c];
+      const s = (c) => at(ix, iy, c) * (1 - ax) * (1 - ay) + at(ix + 1, iy, c) * ax * (1 - ay) + at(ix, iy + 1, c) * (1 - ax) * ay + at(ix + 1, iy + 1, c) * ax * ay;
+      const al = s(3) / 255, o = ((y0 + y) * SRC + x0 + x) * 4;
+      for (let c = 0; c < 3; c++) px[o + c] = s(c) * al + px[o + c] * (1 - al);
+    }
+    const out = itemIcon(px);
+    fs.writeFileSync(path.join(OUT, `book_${skill}.png`), encodePNG(ICON, ICON, out));
+    books.push([skill, [out, null]]);
+  }
+  for (let i = 0; i < books.length; i += 15) sheet(books.slice(i, i + 15), path.join(IN, `sheet_books_${i / 15 + 1}.png`));
+  console.log(`books: ${books.length}`);
 }
 for (const [kind, rows] of Object.entries(byKind)) {
   for (let i = 0; i < rows.length; i += 15) {

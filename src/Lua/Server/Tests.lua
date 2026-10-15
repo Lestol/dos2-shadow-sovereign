@@ -456,6 +456,94 @@ T.Add("skill_hints", function(t)
     end)
 end)
 
+-- Staged screenshot for the Nexus page: one shadow of every type in a row, the Sovereign behind them.
+-- LINEUP_AXIS / LINEUP_FACE tune the row direction and where the shadows look (camera side).
+local LINEUP = {
+    { "WARRIOR", { "7212fd4c-a5ec-42ef-b637-9b1d72da5656" } },
+    { "HUNTER", { "04866ad8-3d06-444c-8596-6bb609de0e50" } },
+    { "GUARDIAN", { "161f3058-ea45-4cf7-ba6c-d945cbd35daa" } },
+    { "WARLOCK", { "123dedc0-f4c7-4979-9c2f-22706ba50247" } },
+    { "NECRO", { "05077899-85fa-4b30-97f6-4cd312b434bc" } },
+    { "SPAWN", { "5c702815-5a42-43fd-83f8-f6a321803ebe" } },
+    { "BEAST", { "1e024c1e-45be-4492-bcaf-39a47f20e682" } },
+    { "KNIGHT", { "236e2630-fbc0-4d76-b0e7-93436dded5e9", "11bbd0b2-3752-458a-bdd3-d13421fe0efc", "0b385807-7de8-42e9-bda2-c9a7e76da496" } },
+}
+T.Add("lineup_shot", function(t)
+    local h = t:Host()
+    t:Level(13)
+    -- Field cap: 2 + Summoning (+ sets); eight shadows need Summoning 6+, or the eighth only joins the roster.
+    if Osi.CharacterGetAbility(h, "Summoning") < 8 then Osi.CharacterAddAbility(h, "Summoning", 8 - Osi.CharacterGetAbility(h, "Summoning")) end
+    t:Dismiss()
+    -- The stage (SMTest beach; the camera looks north): clean sand 7 m north of the start, away from the water (west)
+    -- and the old blood and bodies of the save (south-east). Corpses for the binding are made 14 m east, off screen.
+    local hx, hy, hz = Osi.GetPosition(h)
+    local sx, sy, sz = Osi.FindValidPosition(hx - 2.5, hy, hz - 1, 2.0, h)
+    sx, sy, sz = sx or hx - 2.5, sy or hy, sz or hz - 1
+    -- Bodies saved in the test profile near the stage would be in the shot.
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        if Osi.CharacterIsDead(g) == 1 and Osi.GetDistanceToPosition(g, sx, sy, sz) < 12 then pcall(Osi.SetOnStage, g, 0) end
+    end
+    local row = {}
+    for _, entry in ipairs(LINEUP) do
+        local want, templates = entry[1], entry[2]
+        for _, tpl in ipairs(templates) do
+            local before = {}
+            for _, g in ipairs(SM.LiveShadows(h)) do before[g] = true end
+            local corpse = t:Spawn(tpl, { level = 13, dist = 14, angle = 0 })
+            Osi.CharacterDie(corpse, 0, "Physical", h)
+            t:Until(function() return Osi.CharacterIsDead(corpse) == 1 end, 4000, "corpse " .. want)
+            SM.DebugArise(h, corpse)
+            local new = t:Soon(function() for _, g in ipairs(SM.LiveShadows(h)) do if not before[g] then return g end end end, 5000)
+            local role = new and SM.ShadowRole(new)
+            pcall(Osi.SetOnStage, corpse, 0)  -- the bound body leaves the scene
+            if new and role and role.Type == want then row[#row + 1] = new; t:Check(true, want .. " shadow from " .. tpl); break end
+            t:Note(want .. ": " .. tpl .. " gave " .. tostring(role and role.Type))
+            if new then Osi.SetOnStage(new, 0) end
+        end
+    end
+    t:Check(#row == 8, "eight shadow types (" .. #row .. ")")
+    -- HOLD: out of combat shadows farther than 4 m would walk back to their Sovereign.
+    for _ = 1, 3 do
+        local m0 = SM.OrderMode(h)
+        if m0 == "HOLD" then break end
+        Osi.CharacterUseSkill(h, "Shout_SM_Order", h, 1, 1, 1)
+        t:Soon(function() return SM.OrderMode(h) ~= m0 end, 4000)
+    end
+    t:Check(SM.OrderMode(h) == "HOLD", "army holds position")
+    -- Row along the axis, 1.9 m apart; the Sovereign 2.5 m behind the middle; everyone looks toward the camera side.
+    local ax = T.LineupAxis or { 1, 0 }
+    local face = T.LineupFace or { 0, -1 }
+    Osi.TeleportToPosition(h, sx, sy, sz, "", 0, 0)
+    t:Wait(800)
+    local x, y, z = sx, sy, sz
+    local looker = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { dist = 0 })
+    Osi.TeleportToPosition(looker, x + face[1] * 12, y, z + face[2] * 12, "", 0, 0)
+    local spots = {}
+    -- Out of combat shadows farther than 4 m from the Sovereign walk back to him (FollowWatch, any order mode):
+    -- a half circle of radius 3.6 m in front of him (camera side), the Sovereign in its centre.
+    local base = math.atan(face[2], face[1])
+    for i, g in ipairs(row) do
+        local a = base + math.rad(-75 + (i - 1) * 150 / 7)
+        local tx, tz = x + math.cos(a) * 3.4, z + math.sin(a) * 3.4
+        local px, py, pz = Osi.FindValidPosition(tx, y, tz, 0.6, g)
+        spots[i] = { px or tx, py or y, pz or tz }
+        Osi.TeleportToPosition(g, spots[i][1], spots[i][2], spots[i][3], "", 0, 0)
+    end
+    t:Wait(1500)
+    for _, g in ipairs(row) do Osi.CharacterLookAt(g, looker, 1) end
+    Osi.CharacterLookAt(h, looker, 1)
+    t:Wait(1500)
+    Osi.SetOnStage(looker, 0)
+    t:Wait(1000)
+    local off = 0
+    for i, g in ipairs(row) do
+        local gx, _, gz = Osi.GetPosition(g)
+        if math.abs(gx - spots[i][1]) + math.abs(gz - spots[i][3]) > 1.0 then off = off + 1 end
+    end
+    t:Check(off == 0, "every shadow on its spot (" .. off .. " moved away)")
+    t:Shot("lineup")
+end)
+
 -- Hot reload must not duplicate listeners: one timer event reaches exactly one handler, whatever the reload count.
 Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     if timer == "SM_TestOnce" then SM.OnceHits = (SM.OnceHits or 0) + 1 end

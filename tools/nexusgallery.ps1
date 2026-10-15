@@ -115,7 +115,7 @@ $DarkLord = 'Target_SM_MarkOfMonarch','Shout_SM_Stealth','Shout_SM_ShadowArmor',
 
 # 1. Cover.
 $b, $g = New-Canvas
-Draw-Cover $g 'downloads\art\cover_a_fix1.jpg' 0 0 $W $H
+Draw-Cover $g 'downloads\art\cover_e_1.jpg' 0 0 $W $H
 Vignette $g 150; Shade-Bottom $g 560 240
 Text $g "DAERONAIRA'S" 40 0 690 $W $Lilac
 Title $g 'SHADOW SOVEREIGN' 150 820

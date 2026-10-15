@@ -1,5 +1,10 @@
 # CLAUDE_HANDOFF.md — где мы остановились
 
+## АРТ ИЗ CHATGPT (2026-10-15): пользователь перерисовал арт в ChatGPT по nexus/gpt_prompts.md. Склейки разрезаны в
+## downloads/art/gpt_cover.png, gpt_skillsbg.png, gpt_lineup.png, gpt_merchant.png (из присланных превью: обложка всего
+## 1672x515 — растянута в 2 раза; если пользователь пришлёт оригиналы — заменить файлы и пересобрать nexusgallery.ps1).
+## Галерея (01, 02, 05, 06) пересобрана на них, с текстом и -NoText.
+
 ## АРТ NEXUS ГОТОВ (2026-10-15, ~$0.27 через fal MCP): руки на cover_a_fix1 и banner_merchants_1_fix1 (flux-pro fill, 1 вариант
 ## на запрос), лицо на карточке cover_c_fix2 (fill + бесплатное затемнение tools/artshade.ps1: только глаза), строй теней
 ## lineup_1 (ultra 21:9; волка генератор не нарисовал). Галерея пересобрана: powershell -File tools

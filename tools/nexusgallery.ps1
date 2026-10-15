@@ -121,7 +121,7 @@ $DarkLord = 'Target_SM_MarkOfMonarch','Shout_SM_Stealth','Shout_SM_ShadowArmor',
 
 # 1. Cover.
 $b, $g = New-Canvas
-Draw-Cover $g 'downloads\art\gpt_cover.png' 0 0 $W $H
+Draw-Cover $g 'downloads\art\gpt_cover2.png' 0 0 $W $H
 Vignette $g 150; Shade-Bottom $g 560 240
 Text $g "DAERONAIRA'S" 40 0 690 $W $Lilac
 Title $g 'SHADOW SOVEREIGN' 150 820
@@ -131,7 +131,7 @@ Sigil $g; Save $b $g '01_cover'
 
 # 2. Skills, by branch.
 $b, $g = New-Canvas
-Draw-Cover $g 'downloads\art\gpt_skillsbg.png' 0 0 $W $H
+Draw-Cover $g 'downloads\art\gpt_skillsbg2.png' 0 0 $W $H
 $g.FillRectangle((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(175, 8, 4, 14))), 0, 0, $W, $H)
 Vignette $g 160
 Title $g '29 SKILLS · 3 PATHS' 92 110
@@ -202,7 +202,7 @@ Sigil $g; Save $b $g '05_shadows'
 
 # 6. Shadow merchants.
 $b, $g = New-Canvas
-Panels $g @(@('downloads\art\gpt_merchant.png', @(480, 0, 560, 349)), @('shots\nx2_trade.png', @(945, 20, 420, 435)))
+Panels $g @(@('downloads\art\gpt_merchant_tall.png', @(0, 150, 1086, 1180)), @('shots\nx2_trade.png', @(945, 20, 420, 435)))
 Shade-Top $g; Vignette $g 170; Shade-Bottom $g 650 245
 Title $g 'SHADOW MERCHANTS' 108 860
 Text $g 'CLASS BOOKS AND GEAR IN EVERY ACT · OR CALL ONE FROM YOUR SHADOW' 34 0 945 $W $Lilac

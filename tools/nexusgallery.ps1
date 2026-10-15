@@ -115,7 +115,7 @@ $DarkLord = 'Target_SM_MarkOfMonarch','Shout_SM_Stealth','Shout_SM_ShadowArmor',
 
 # 1. Cover.
 $b, $g = New-Canvas
-Draw-Cover $g 'downloads\art\cover_a.jpg' 0 0 $W $H
+Draw-Cover $g 'downloads\art\cover_a_fix1.jpg' 0 0 $W $H
 Vignette $g 150; Shade-Bottom $g 560 240
 Text $g "DAERONAIRA'S" 40 0 690 $W $Lilac
 Title $g 'SHADOW SOVEREIGN' 150 820
@@ -145,7 +145,7 @@ Sigil $g; Save $b $g '02_skills'
 
 # 3. Class card.
 $b, $g = New-Canvas
-Draw-Cover $g 'downloads\art\cover_c.jpg' 560 0 1360 $H
+Draw-Cover $g 'downloads\art\cover_c_fix2.jpg' 560 0 1360 $H
 $lg = New-Object Drawing.Drawing2D.LinearGradientBrush ((New-Object Drawing.Rectangle 0, 0, 1100, $H)), ([Drawing.Color]::FromArgb(255, 10, 6, 16)), ([Drawing.Color]::FromArgb(0, 10, 6, 16)), 0
 $lg.WrapMode = 'TileFlipXY'; $g.FillRectangle((New-Object Drawing.SolidBrush $Ink), 0, 0, 560, $H); $g.FillRectangle($lg, 559, 0, 560, $H)
 Title $g 'SHADOW SOVEREIGN' 76 120 470
@@ -179,7 +179,7 @@ Sigil $g; Save $b $g '04_army'
 
 # 5. Eight kinds of shadows.
 $b, $g = New-Canvas
-Draw-Cover $g 'downloads\art\banner_shadows_1.jpg' 0 0 $W 690 @(0, 52, 1536, 430)
+Draw-Cover $g 'downloads\art\lineup_1.jpg' 0 0 $W 690 @(0, 150, 3136, 1128)
 $sb = New-Object Drawing.Drawing2D.LinearGradientBrush ((New-Object Drawing.Rectangle 0, 440, $W, 252)), ([Drawing.Color]::FromArgb(0, 10, 6, 16)), $Ink, 90
 $sb.WrapMode = 'TileFlipXY'; $g.FillRectangle($sb, 0, 441, $W, 250)
 Title $g '8 KINDS OF SHADOWS' 96 90
@@ -194,7 +194,7 @@ Sigil $g; Save $b $g '05_shadows'
 
 # 6. Shadow merchants.
 $b, $g = New-Canvas
-Panels $g @(@('downloads\art\banner_merchants_1.jpg', @(330, 0, 500, 512)), @('shots\nx2_trade.png', @(945, 20, 420, 435)))
+Panels $g @(@('downloads\art\banner_merchants_1_fix1.jpg', @(330, 0, 500, 512)), @('shots\nx2_trade.png', @(945, 20, 420, 435)))
 Shade-Top $g; Vignette $g 170; Shade-Bottom $g 650 245
 Title $g 'SHADOW MERCHANTS' 108 860
 Text $g 'CLASS BOOKS AND GEAR IN EVERY ACT · OR CALL ONE FROM YOUR SHADOW' 34 0 945 $W $Lilac

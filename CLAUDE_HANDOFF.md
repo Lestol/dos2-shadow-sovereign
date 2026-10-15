@@ -1,12 +1,11 @@
 # CLAUDE_HANDOFF.md — где мы остановились
 
-## В ПРОЦЕССЕ (2026-10-15, первый аккаунт): арт страницы Nexus, затем публикация EN (пользователь: «1 — да, 3 — да»)
-- Правки арта через fal MCP (Bash-запуск artgen блокируется), ~$0.30: руки на cover_a (вырезка 776,256,768) и
-  banner_merchants_1 (528,78,384), лицо на карточке класса cover_c → только глаза под капюшоном (face_card, 1026,150,768,
-  маска 175,130,420,520), новый «строй теней» lineup (ultra 21:9). Запросы: fill 01a13ce4-354d / 01a13ce4-40eb /
-  01a13ce4-4775, ultra 01a13ce4-4b0e. Вставка: powershell -File toolsartfix.ps1 paste -Key <key> -Src <src> -Crop <x,y,s> -N <n>.
-- Потом пересобрать галерею (tools/nexusgallery.ps1, tools/nexuspage.sh) и публиковать в Chrome — каждое действие
-  публикации с явного «да» пользователя.
+## АРТ NEXUS ГОТОВ (2026-10-15, ~$0.27 через fal MCP): руки на cover_a_fix1 и banner_merchants_1_fix1 (flux-pro fill, 1 вариант
+## на запрос), лицо на карточке cover_c_fix2 (fill + бесплатное затемнение tools/artshade.ps1: только глаза), строй теней
+## lineup_1 (ultra 21:9; волка генератор не нарисовал). Галерея пересобрана: powershell -File tools
+exusgallery.ps1 →
+## downloads/nexus/gallery/01..08.jpg. Координаты вырезок: hand_cover 776,256,768; hand_merchant 528,78,384; face_card 1026,150,768.
+## СЛЕДУЮЩЕЕ: публикация EN на Nexus в Chrome пользователя (он сказал «да»; каждое действие публикации — с подтверждением).
 
 ## NEXUS EN (2026-10-15): релиз 1.5.0 собран, английская игра проверена, страница готова: nexus/page_en.md,
 ## nexus/description_en.bbcode, картинки и zip — sh tools/nexuspage.sh → downloads/nexus. ЖДЁМ: публикацию делает пользователь

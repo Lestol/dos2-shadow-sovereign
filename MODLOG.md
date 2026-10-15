@@ -546,3 +546,6 @@
   PowerShell 5.1 читает .ps1 без BOM как ANSI: «·», «—» ломаются → файл с UTF-8 BOM.
   Окно торговли: Osi.ActivateTrade нет; Proc_StartDialog(0,'SM_ShadowMerchant',M,h) + клик по ответу 1 (550,718).
   Камера не приближается колесом, пока открыт диалог.
+- flux-pro/v1/fill через MCP отдаёт 1 картинку на запрос (num_images игнорируется). Загрузка своих файлов на fal:
+  upload_file prepare_upload → curl -X PUT --upload-file. Скрыть лицо: fill оставлял силуэт носа/рта — добили локально
+  tools/artshade.ps1 (эллипс в чёрное, светящиеся пиксели R>150,B>170 остаются).

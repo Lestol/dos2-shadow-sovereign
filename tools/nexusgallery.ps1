@@ -1,10 +1,12 @@
 ﻿# Nexus gallery in the author's house style (DaeronAira): 1920x1080 images, painted art (downloads/art) or game frames
 # graded toward black/violet, Cinzel capitals filled gold-to-lilac with a dark outline and violet glow, slanted gold
 # seams between panels, a vignette, and our crown icon as a sigil in the corner. Output: downloads/nexus/gallery/*.jpg
-#   powershell -File tools\nexusgallery.ps1
+#   powershell -File tools\nexusgallery.ps1 [-NoText]   (-NoText: same pictures without titles, captions, rules and the
+#   author sigil -> downloads/nexus/gallery_notext)
+param([switch]$NoText)
 Add-Type -AssemblyName System.Drawing
 $Root = Split-Path $PSScriptRoot
-$Out = Join-Path $Root 'downloads\nexus\gallery'; New-Item -ItemType Directory -Force $Out | Out-Null
+$Out = Join-Path $Root $(if ($NoText) { 'downloads\nexus\gallery_notext' } else { 'downloads\nexus\gallery' }); New-Item -ItemType Directory -Force $Out | Out-Null
 $W = 1920; $H = 1080
 $pfc = New-Object Drawing.Text.PrivateFontCollection
 $pfc.AddFontFile((Join-Path $PSScriptRoot 'fonts\Cinzel.ttf'))
@@ -70,6 +72,7 @@ function Shade-Top($g, $to = 260, $alpha = 225) {
 }
 # The house title: Cinzel caps, gold->lilac vertical gradient, dark outline, violet glow. Centre-aligned at cx.
 function Title($g, $text, $size, $cy, $cx = $W / 2, $bold = $true) {
+  if ($NoText) { return }
   $fmt = New-Object Drawing.StringFormat; $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
   $path = New-Object Drawing.Drawing2D.GraphicsPath
   $path.AddString($text, $Cinzel, [int][Drawing.FontStyle]::Regular, $size, (New-Object Drawing.RectangleF ($cx - 1900), ($cy - $size), 3800, ($size * 2)), $fmt)
@@ -81,6 +84,7 @@ function Title($g, $text, $size, $cy, $cx = $W / 2, $bold = $true) {
   if ($bold) { $g.DrawPath((New-Object Drawing.Pen $fill, ([Math]::Max(1, 1.6 * $size / 100))), $path) }
 }
 function Text($g, $text, $size, $x, $y, $w, $color, $align = 'Center', $style = 'Regular', $family = $null) {
+  if ($NoText) { return }
   if (-not $family) { $family = $Cinzel }
   $f = New-Object Drawing.Font $family, $size, ([Drawing.FontStyle]::$style), 'Pixel'
   $fmt = New-Object Drawing.StringFormat; $fmt.Alignment = $align
@@ -90,6 +94,7 @@ function Text($g, $text, $size, $x, $y, $w, $color, $align = 'Center', $style = 
   $g.DrawString($text, $f, (New-Object Drawing.SolidBrush $color), (New-Object Drawing.RectangleF $x, $y, $w, ($size * 3)), $fmt)
 }
 function Rule($g, $cx, $y, $w) {
+  if ($NoText) { return }
   $g.FillRectangle((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(220, $Gold.R, $Gold.G, $Gold.B))), [int]($cx - $w / 2), [int]$y, [int]$w, 2)
   $d = New-Object Drawing.Drawing2D.GraphicsPath
   $d.AddPolygon([Drawing.PointF[]]@((New-Object Drawing.PointF $cx, ($y - 7)), (New-Object Drawing.PointF ($cx + 7), ($y + 1)), (New-Object Drawing.PointF $cx, ($y + 9)), (New-Object Drawing.PointF ($cx - 7), ($y + 1))))
@@ -101,6 +106,7 @@ function Icon($g, $key, $x, $y, $size) {
   $g.DrawRectangle((New-Object Drawing.Pen ([Drawing.Color]::FromArgb(150, $Gold.R, $Gold.G, $Gold.B)), 1), [int]$x, [int]$y, [int]$size, [int]$size)
 }
 function Sigil($g) {
+  if ($NoText) { return }
   Icon $g 'monarch' ($W - 96) 28 64
   Text $g 'DAERONAIRA' 18 ($W - 260) 98 236 ([Drawing.Color]::FromArgb(210, $Lilac.R, $Lilac.G, $Lilac.B)) 'Far'
 }

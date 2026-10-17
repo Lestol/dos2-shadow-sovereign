@@ -929,6 +929,22 @@ T.Add("kael_arms", function(t)
     t:Check(left == 0, "no Kael gear left in the world after he leaves (" .. left .. ")")
 end)
 
+-- A look at the painted icons of Sir Kael and the shard gifts: the hero gets them for a while (full-size shot by hand).
+T.Add("kael_icons", function(t)
+    local h = t:Host()
+    local skills = { "Target_SMS_KaelStrike", "Shout_SMS_KaelBanner", "Shout_SMS_KaelOath" }
+    local statuses = { "SM_KAEL", "SM_KAEL_BANNER", "SM_KAEL_OATH", "SM_SHARD_1", "SM_SHARD_2", "SM_SHARD_3", "SM_SHARD_4" }
+    local had = {}
+    for _, s in ipairs(skills) do had[s] = Osi.CharacterHasSkill(h, s) == 1; Osi.CharacterAddSkill(h, s, 0) end
+    for _, s in ipairs(statuses) do Osi.ApplyStatus(h, s, 60.0, 1, h) end
+    t:Wait(1500)
+    for _, s in ipairs(statuses) do t:Check(Osi.HasActiveStatus(h, s) == 1, s .. " on the hero") end
+    t:Shot("kael_icons")
+    t:Wait(25000)
+    for _, s in ipairs(skills) do if not had[s] then Osi.CharacterRemoveSkill(h, s) end end
+    for _, s in ipairs(statuses) do Osi.RemoveStatus(h, s) end
+end)
+
 -- Attacks of opportunity: a hunter held in melee by an enemy with the talent stays and fights instead of kiting.
 T.Add("aoo_stay", function(t)
     local h = t:Host()

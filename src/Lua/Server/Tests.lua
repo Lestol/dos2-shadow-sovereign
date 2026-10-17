@@ -620,6 +620,56 @@ T.Add("merchants_no_sovereign", function(t)
     for _, p in ipairs(skillsBack) do Osi.CharacterAddSkill(p, "Target_SM_Arise", 0) end
 end)
 
+-- User note (2026-10-15): shadows kept hitting chaos orbs (nothing gets through) and "Shattered Armour" failed on
+-- them with an engine error. Targets the shadows cannot hurt are skipped.
+T.Add("untouchable_targets", function(t)
+    local normal = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 5, dist = 6, angle = 0, faction = "Evil NPC" })
+    local shielded = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 5, dist = 6, angle = 60, faction = "Evil NPC" })
+    Osi.ApplyStatus(shielded, "INVULNERABLE", -1.0, 1)
+    t:Wait(500)
+    t:Check(Osi.HasActiveStatus(shielded, "INVULNERABLE") == 1, "INVULNERABLE status exists and applies")
+    t:Check(SM.Hurtable(normal), "a normal enemy is a target")
+    t:Check(not SM.Hurtable(shielded), "an invulnerable enemy is not a target")
+    local h = t:Host()
+    local before = SM.SetOnHitPending()
+    t:Check(SM.Hurtable(h), "the hero counts as hurtable (sanity)")
+    t:Note("on-hit queue " .. before)
+end)
+
+-- User note (2026-10-15): a shadow keeps the enemy's own combat skills (Hemvar, a mage, only punched).
+T.Add("native_skills", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    local mage = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 8, dist = 3, angle = 200 })
+    Osi.CharacterAddSkill(mage, "Projectile_Fireball", 0)
+    Osi.CharacterAddSkill(mage, "Shout_Teleportation_Netherswap", 0)  -- filtered out (teleport)
+    t:Wait(500)
+    Osi.CharacterDie(mage, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(mage) == 1 end, 4000, "mage corpse")
+    local native = SM.NativeSkills(mage) or {}
+    t:Note("native skills: " .. table.concat(native, ", "))
+    local hasFire, hasTele = false, false
+    for _, s in ipairs(native) do hasFire = hasFire or s == "Projectile_Fireball"; hasTele = hasTele or string.find(s, "Teleport", 1, true) ~= nil end
+    t:Check(hasFire, "the corpse's Fireball is read")
+    t:Check(not hasTele, "teleport skills are left out")
+    SM.DebugArise(h, mage)
+    pcall(Osi.SetOnStage, mage, 0)
+    t:Wait(2000)
+    local shadow
+    for _, g in ipairs(SM.LiveShadows(h)) do if Osi.CharacterHasSkill(g, "Projectile_Fireball") == 1 then shadow = g end end
+    t:Check(shadow ~= nil, "the risen shadow can cast Fireball")
+    if shadow then
+        t:Dismiss()
+        Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
+        t:Until(function() return #SM.LiveShadows(h) > 0 end, 8000, "army back")
+        t:Wait(1500)
+        local again = false
+        for _, g in ipairs(SM.LiveShadows(h)) do again = again or Osi.CharacterHasSkill(g, "Projectile_Fireball") == 1 end
+        t:Check(again, "Fireball comes back with the shadow after Shadow Army")
+    end
+end)
+
 T.Add("listeners_once", function(t)
     SM.OnceHits = 0
     Osi.TimerLaunch("SM_TestOnce", 200)

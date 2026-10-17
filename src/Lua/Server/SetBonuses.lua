@@ -183,7 +183,7 @@ local function ApplyPending()
     local list = pending
     pending = {}
     for _, p in ipairs(list) do
-        if SM.IsAlive(p[1]) then
+        if SM.IsAlive(p[1]) and SM.Hurtable(p[1]) then
             Osi.ApplyStatus(p[1], p[2], p[3], 0, p[4])
         end
     end

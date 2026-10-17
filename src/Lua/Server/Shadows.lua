@@ -130,8 +130,30 @@ local function Bind(summon, owner)
 end
 SM.Bind = Bind
 
+-- The enemy's own combat skills (user note 2026-10-15: Hemvar's shadow — a mage — only punched). Unique NPCs get
+-- their skills personally, not from the template the shadow is summoned from, so they are read off the corpse at
+-- binding time and given back to every summon. The engine's AI spends the shadow's AP on them after our order.
+local NATIVE_MAX = 4
+local NATIVE_SKIP = { "Summon", "Resurrect", "Teleport", "Polymorph", "_SM_", "_SMS_", "Sneak", "Dummy", "Cheat", "Quest" }
+local function NativeSkills(corpse)
+    local ch = Ext.GetCharacter(corpse)
+    local ok, list = pcall(function() return ch:GetSkills() end)
+    if not ok or type(list) ~= "table" then return nil end
+    local out = {}
+    for _, s in ipairs(list) do
+        local keep = type(s) == "string" and s:match("^(%a+)_") ~= nil
+        for _, bad in ipairs(NATIVE_SKIP) do if keep and string.find(s, bad, 1, true) then keep = false end end
+        if keep and Ext.GetStat(s) ~= nil and #out < NATIVE_MAX then out[#out + 1] = s end
+    end
+    return #out > 0 and out or nil
+end
+SM.NativeSkills = NativeSkills
+
 local function Dress(summon, owner, rec)
     Osi.CharacterMakeNPC(summon)
+    for _, s in ipairs(rec.Skills or {}) do
+        if Osi.CharacterHasSkill(summon, s) == 0 then pcall(Osi.CharacterAddSkill, summon, s, 0) end
+    end
     Bind(summon, owner)
     Osi.SetTag(summon, "SM_SHADOW")
     Osi.ApplyStatus(summon, rec.Elite and "SM_SHADOW_ELITE" or "SM_SHADOW", -1.0, 1, owner)
@@ -247,6 +269,7 @@ local function OnArise(caster, corpse)
         Level = corpseLevel,
         Type = Classify(corpse, fullTemplate),
         Elite = diff >= ELITE_LEVELS or Osi.IsBoss(corpse) == 1,
+        Skills = NativeSkills(corpse),
     }
     AddToRoster(caster, rec)
     Osi.CharacterStatusText(caster, SM.T("rise"))

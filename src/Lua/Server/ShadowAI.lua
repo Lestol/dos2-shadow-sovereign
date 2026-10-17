@@ -47,7 +47,8 @@ local function Around(shadow, radius, wantEnemy)
     for _, g in pairs(Ext.GetAllCharacters()) do
         if g ~= shadow and Osi.CharacterIsDead(g) == 0 and Dist(shadow, g) <= radius then
             local enemy = Osi.CharacterIsEnemy(shadow, g) == 1
-            if enemy == wantEnemy and not (enemy and defendAround and Dist(defendAround, g) > 8) then
+            -- Enemies the shadows cannot hurt (invulnerable, orbs/objects) are not targets.
+            if enemy == wantEnemy and not (enemy and defendAround and Dist(defendAround, g) > 8) and not (enemy and not SM.Hurtable(g)) then
                 out[#out + 1] = g
             end
         end

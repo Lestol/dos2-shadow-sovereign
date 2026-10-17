@@ -75,6 +75,22 @@ function SM.T(key, ...)
     return text
 end
 
+-- Can shadows hurt it at all? Invulnerable things, totems and objects posing as characters (orbs, crystals: physical
+-- resistance 100+, no armour to crack) are not targets — hitting them wastes the turn and "Shattered Armour" fails on
+-- them with an engine error.
+function SM.Hurtable(g)
+    local ch = Ext.GetCharacter(g)
+    if ch == nil or ch.Stats == nil then return false end
+    if Osi.HasActiveStatus(g, "INVULNERABLE") == 1 then return false end
+    local totem = false
+    pcall(function() totem = ch.Totem == true end)
+    if totem then return false end
+    local st = ch.Stats
+    if (st.MaxVitality or 0) <= 1 then return false end
+    if (st.PhysicalResistance or 0) >= 100 and (st.MaxArmor or 0) == 0 then return false end
+    return true
+end
+
 -- The Monarch: the player character who knows "Пленение тени".
 function SM.Monarch()
     for _, g in pairs(Ext.GetAllCharacters()) do

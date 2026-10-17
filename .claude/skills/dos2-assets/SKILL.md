@@ -23,7 +23,7 @@ description: Арт мода Shadow Sovereign – иконки навыков/с
 
 ## Nexus
 - Галерея: `powershell -File tools/nexusgallery.ps1` → `downloads/nexus/gallery/*.jpg` (шрифт Cinzel, панели, знак).
-  Файл .ps1 – с UTF-8 BOM. Кадры из игры – `tools/nexusshots.sh`, `nexusshots2.sh`, `setshots.sh` (английский язык).
+  Файл .ps1 – с UTF-8 BOM. Кадры из игры – `tools/nexusshots.sh`, `nexusshots2.sh`, `setshots.sh`, `nexusshots3.sh` (тени Пустоты и Каэл через Tests.lua nx_*: снимок в момент навыка – `cur.castShots`, `SHOT_SCALE=1 SHOT_ZOOM=900` в intest.sh) (английский язык). Галерее нужны цельные широкие кадры: узкие панели размывают снимок; курсор после зума уводить с персонажей (иначе подсказка).
 - Описание – `nexus/description_en.bbcode`, поля – `nexus/page_en.md`, как публиковать – `nexus/PUBLISH_GUIDE.md`.
 
 ## Проверка арта ИИ перед показом

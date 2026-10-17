@@ -11,6 +11,14 @@ LOG="$OD/ShadowSovereign_log.txt"
 RES="$OD/ShadowSovereign_test.txt"
 BIN="/c/Program Files (x86)/Steam/steamapps/common/Divinity Original Sin 2/DefEd/bin"
 ps1() { powershell -NoProfile -ExecutionPolicy Bypass -File "$@"; }
+# SHOT_ZOOM=<wheel>: pull the camera in before each shot (the game resets it when the turn passes).
+zoom() { WD=$(ls -d /c/Users/Daniil/.claude/plugins/cache/universal-modder/universal-modder/*/um/ps1/WinDrive.ps1 | head -1)
+  printf "focus
+move 800 420
+wheel $SHOT_ZOOM
+move 1770 150
+sleep 400
+" | ps1 "$WD" -Proc EoCApp >/dev/null; }
 running() { tasklist | grep -qi EoCApp; }
 send() { printf '%s\n' "$1" > "$OD/ShadowSovereign_cmd.txt"; }
 
@@ -47,7 +55,7 @@ for name in "$@"; do
     sleep 1
     if [ -f "$RES" ]; then
       for s in $(grep -a "^SHOT " "$RES" | cut -d' ' -f2); do
-        case " $SHOTS " in *" $s "*) ;; *) SHOTS="$SHOTS $s"; ps1 tools/shot.ps1 "shots/test_$s.png" -Scale 0.5 >/dev/null ;; esac
+        case " $SHOTS " in *" $s "*) ;; *) SHOTS="$SHOTS $s"; [ -n "$SHOT_ZOOM" ] && zoom; ps1 tools/shot.ps1 "shots/test_$s.png" -Scale "${SHOT_SCALE:-0.5}" >/dev/null ;; esac
       done
       grep -aq "^END $name " "$RES" && break
     fi

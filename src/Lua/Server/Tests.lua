@@ -263,6 +263,11 @@ end)
 -- ---------- skills cast the way the hotbar button does (CharacterUseSkill ..., 0, 0, 0: no forced checks) ----------
 Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
     if cur then cur.ev[#cur.ev + 1] = { "cast", SM.Guid(char), skill } end
+    -- Nexus shots: catch the casters of t.castShots at the moment of the cast (intest.sh shoots on the SHOT line).
+    if cur and cur.castShots and cur.castShots[SM.Guid(char)] and (cur.castShotN or 0) < 24 then
+        cur.castShotN = (cur.castShotN or 0) + 1
+        Out("SHOT " .. cur.castShots.prefix .. cur.castShotN)
+    end
 end)
 Ext.RegisterOsirisListener("DialogStarted", 2, "after", function(dialog, inst)
     if cur then cur.ev[#cur.ev + 1] = { "dialog", dialog, inst } end
@@ -908,6 +913,85 @@ T.Add("kael_fight", function(t)
         t:Shot("kael_turn" .. #cur.ev)
     end)
     t:Check(casts["Target_SMS_KaelStrike"] or casts["Shout_SMS_KaelBanner"] or casts["Shout_SMS_KaelOath"], "Sir Kael uses his own skills")
+end)
+
+-- ---------- Nexus gallery shots (English game, SHOT_SCALE=1; tools/nexusshots3.sh) ----------
+local function NxArmy(t, list)
+    local h = t:Host()
+    t:Level(13)
+    if Osi.CharacterGetAbility(h, "Summoning") < 8 then Osi.CharacterAddAbility(h, "Summoning", 8 - Osi.CharacterGetAbility(h, "Summoning")) end
+    t:Dismiss()
+    for i, g in ipairs(list) do
+        local c = t:Spawn(g, { level = 13, dist = 4, angle = 140 + i * 12 })
+        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse " .. g)
+        SM.DebugArise(h, c)
+        pcall(Osi.SetOnStage, c, 0)
+        t:Wait(800)
+    end
+    t:Wait(2500)
+end
+
+local function NxBattle(t, prefix, turns)
+    local h = t:Host()
+    local enemies = {}
+    for i = 1, 6 do
+        enemies[i] = t:Spawn(i % 2 == 0 and "04866ad8-3d06-444c-8596-6bb609de0e50" or "7212fd4c-a5ec-42ef-b637-9b1d72da5656",
+            { level = 16, dist = 10, angle = (i - 3.5) * 10, faction = "Evil NPC" })
+    end
+    local shots = { prefix = prefix }
+    for _, g in ipairs(SM.LiveShadows(h)) do shots[g] = true end
+    cur.castShots = shots
+    t.turnWait = 300000
+    t:Fight(enemies[1], turns, function(t) t:Shot(prefix .. "turn" .. #cur.ev) end)
+    cur.castShots = nil
+end
+
+T.Add("nx_void", function(t)
+    NxArmy(t, {
+        "8d10d59e-2060-43d9-8345-3222e3b3c424", -- Alan, Voidwoken boss
+        "b84112a6-b3b7-476b-b5cc-1c9c5deb1ba1", -- Voidwoken Merman
+        "b7ebea68-d4bf-4b8b-bace-f400f2448c94", -- Ice Troll
+        "598c927b-7fb2-4244-a791-15668fefe715", -- Voidwoken Ice Caster
+        "187c09ee-edeb-4246-89bf-89aae0d77244", -- Giant Insect Dominator
+        "a0f68491-6af5-4190-9c45-c4559d29c08f", -- Voidwoken Bear
+        "2a6e2e75-004a-489e-8a25-7edab7a22603", -- Voidwoken Spider
+        "5c702815-5a42-43fd-83f8-f6a321803ebe", -- Voidwoken Grunt
+    })
+    t:Check(#SM.LiveShadows(t:Host()) >= 8, "the void army stands (" .. #SM.LiveShadows(t:Host()) .. ")")
+    t:Shot("nxv_army")
+    NxBattle(t, "nxv_", 4)
+end)
+
+-- Sir Kael: his dialog and his fight (run after shard_quest).
+T.Add("nx_kael", function(t)
+    local h = t:Host()
+    local function kael() for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "KAEL" then return e end end end
+    t:Need(kael() ~= nil, "Sir Kael in the army (run shard_quest first)")
+    local e = kael()
+    if not e.Summon then SM.SummonOne(h, e.Rec) t:Wait(2500) e = kael() end
+    t:Need(e.Summon ~= nil, "Sir Kael on the field")
+    Osi.RemoveStatus(e.Summon, "SM_HOLD")
+    local x, y, z = Osi.GetPosition(h)
+    Osi.TeleportToPosition(e.Summon, x + 1.8, y, z + 0.6, "", 0, 0)
+    t:Wait(1500)
+    t:Shot("nxk_stand")
+    t:Wait(2500)
+    Osi.Proc_StartDialog(0, "SM_Kael", e.Summon, h)
+    t:Until(function() return t:Events("dialog") > 0 end, 5000, "Kael dialog")
+    t:Wait(2500)
+    t:Shot("nxk_dialog")
+    t:Wait(1500)
+    for _, d in ipairs({ "SM_Kael" }) do pcall(Osi.DialogRequestStopForDialog, d, h) end
+    t:Wait(1500)
+    if #SM.LiveShadows(h) < 4 then Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1) t:Wait(4000) end
+    Osi.CharacterSetHitpointsPercentage(h, 40)
+    local enemies = {}
+    for i = 1, 4 do enemies[i] = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 15, dist = 7, angle = (i - 2.5) * 20, faction = "Evil NPC" }) end
+    cur.castShots = { prefix = "nxk_", [e.Summon] = true }
+    t.turnWait = 240000
+    t:Fight(enemies[1], 3, function(t) end)
+    cur.castShots = nil
 end)
 
 -- Sir Kael is armed (sword + shield), and his arms never stay behind as loot (run after shard_quest).

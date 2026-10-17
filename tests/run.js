@@ -135,7 +135,7 @@ check('class gear is not Unique', Object.entries(entries)
 }
 
 // 11. Worn armour looks like something on every race (bug: Rogue/Shadowblade templates have no per-race visuals in
-//     Shared — the tier-3 set showed a bare lizard). Rings, amulets and belts have no body visuals.
+//     Shared – the tier-3 set showed a bare lizard). Rings, amulets and belts have no body visuals.
 {
   const rt = ['shared_merged', 'origins_merged'].map((f) => fs.readFileSync(`C:/Users/Daniil/DOS2-ref/RT/${f}.lsx`, 'utf8'));
   const visuals = fs.readFileSync(path.join(DATA, 'ItemProgressionVisuals.txt'), 'utf8');
@@ -154,6 +154,18 @@ check('class gear is not Unique', Object.entries(entries)
     if (best < 8) problems.push(`${id}: root template ${guid} has ${best} race visuals`);
   }
   check('armour has visuals for every race', problems);
+}
+
+// User decision (2026-10-17): no long dashes anywhere in the mod's texts – only "–" or "-".
+{
+  const problems = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  const root = path.resolve(__dirname, '..');
+  for (const f of [...walk(path.join(root, 'src')), ...walk(path.join(root, 'tools')).filter((x) => !/lslib|se-updater|fonts/.test(x)), ...walk(path.join(root, 'nexus'))]) {
+    if (!/\.(js|json|lua|txt|lsx|md|bbcode)$/.test(f)) continue;
+    if (fs.readFileSync(f, 'utf8').includes('—')) problems.push(path.relative(root, f) + ' has a long dash');
+  }
+  check('no long dashes in texts', problems);
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');

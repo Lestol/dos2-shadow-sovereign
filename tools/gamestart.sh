@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start the game (windowed test env) and load the last save as fast as it allows: no fixed sleeps — click «Continue»
+# Start the game (windowed test env) and load the last save as fast as it allows: no fixed sleeps – click «Continue»
 # every few seconds until the mod's log (rewritten when a save loads) says the level is in. Does nothing if the game
 # already runs.   sh tools/gamestart.sh   -> prints "ready <level> in <s>s"
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch

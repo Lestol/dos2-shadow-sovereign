@@ -180,7 +180,7 @@ $b, $g = New-Canvas
 Panels $g @(@('shots\nx_summon_2.png', @(530, 60, 500, 740)), @('shots\nx_army.png', @(380, 50, 500, 740)), @('shots\nx2_battle_2_2.png', @(630, 60, 500, 740)))
 Shade-Top $g; Vignette $g 170; Shade-Bottom $g 640 245
 Title $g 'BIND THE SHADOWS' 110 860
-Text $g 'OF THE FALLEN — THEY FIGHT ON THEIR OWN' 40 0 945 $W $Lilac
+Text $g 'OF THE FALLEN – THEY FIGHT ON THEIR OWN' 40 0 945 $W $Lilac
 Sigil $g; Save $b $g '04_army'
 
 # 5. Eight kinds of shadows.

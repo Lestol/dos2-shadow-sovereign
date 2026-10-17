@@ -1,4 +1,4 @@
-# Nexus page — English (Divinity: Original Sin 2 Definitive Edition)
+# Nexus page – English (Divinity: Original Sin 2 Definitive Edition)
 
 Author's house style (DaeronAira), like Odinblade's pages but our own: painted art (fal, tools/artgen.js) or game frames
 graded black/violet in slanted panels with gold seams, Cinzel capitals gold-to-lilac with a dark outline and violet
@@ -15,8 +15,8 @@ tools/nexusgallery.ps1 → downloads/nexus/gallery. Fonts: tools/fonts/Cinzel.tt
 | Category | Classes (if missing: Gameplay / Skills) |
 | Summary (≤350) | A new summoner class. Bind the shadows of slain enemies into a permanent army that fights on its own: 8 kinds of shadows with smart AI, 29 skills with their own effects, Shadow Merchants, 4 armour sets that empower the whole army. Requires Script Extender. |
 | Description | nexus/description_en.bbcode |
-| Requirements | Script Extender (Norbyte) — off-site: https://github.com/Norbyte/ositools |
-| AI content | Yes — declare honestly (skill, status and book icons and the painted page art were generated). Do NOT mention it in the description. |
+| Requirements | Script Extender (Norbyte) – off-site: https://github.com/Norbyte/ositools |
+| AI content | Yes – declare honestly (skill, status and book icons and the painted page art were generated). Do NOT mention it in the description. |
 | Adult content | No |
 | Primary image | downloads/nexus/gallery/01_cover.jpg |
 | Gallery (in order) | 01_cover, 02_skills, 03_class, 04_army, 05_shadows, 06_merchants, 07_sets, 08_ai (downloads/nexus/gallery) |

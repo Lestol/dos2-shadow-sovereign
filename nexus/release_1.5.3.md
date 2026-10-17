@@ -1,4 +1,4 @@
-# Nexus texts — 1.5.3
+# Nexus texts – 1.5.3
 
 ## File: Update existing file → ShadowSovereign 1.5.2, Archive existing file ✓
 Display name: ShadowSovereign 1.5.3 · File version: 1.5.3 · ✓ Update mod version

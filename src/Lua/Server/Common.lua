@@ -76,7 +76,7 @@ function SM.T(key, ...)
 end
 
 -- Can shadows hurt it at all? Invulnerable things, totems and objects posing as characters (orbs, crystals: physical
--- resistance 100+, no armour to crack) are not targets — hitting them wastes the turn and "Shattered Armour" fails on
+-- resistance 100+, no armour to crack) are not targets – hitting them wastes the turn and "Shattered Armour" fails on
 -- them with an engine error.
 function SM.Hurtable(g)
     local ch = Ext.GetCharacter(g)
@@ -100,8 +100,8 @@ function SM.Monarch()
     return nil
 end
 
--- Whom the shadow merchants serve: the Sovereign, or — before anyone has learned Bind Shadow (the mod added to a game
--- in progress, the books are still to be bought) — the host character.
+-- Whom the shadow merchants serve: the Sovereign, or – before anyone has learned Bind Shadow (the mod added to a game
+-- in progress, the books are still to be bought) – the host character.
 function SM.Customer()
     local m = SM.Monarch()
     if m ~= nil then return m end

@@ -44,13 +44,13 @@ const ITEMS = [
     'Ядовитый клык змея-стража. Первая добыча, что сделала странника сильнее.',
     { 'Damage Type': 'Poison', Summoning: 1, CriticalChance: 5 }],
   ['WPN_SM_DuskShield', 'Shield', '_Shields', 1, 1, 170, '75f01b32-1804-460a-806d-5b8209a8a47b', 'Item_WPN_Humans_Shield_A', 'Щит сумеречного странника',
-    'Лёгкий щит, обтянутый тёмной кожей. Призывателю нужна свободная рука — и надёжная защита.',
+    'Лёгкий щит, обтянутый тёмной кожей. Призывателю нужна свободная рука – и надёжная защита.',
     { Summoning: 1, Initiative: 1 }],
   ['WPN_SM_BoneShield', 'Shield', '_Shields', 1, 1, 160, '37457094-18dc-45c0-87ef-06fb8f408d67', 'Item_WPN_Dwarves_Shield_A', 'Костяной щит',
     'Окован костями павших. Тени охотнее встают рядом с ним.',
     { Summoning: 1, VitalityBoost: 5 }],
   ['WPN_SM_DuskBlade', 'Weapon', '_Swords', 1, 1, 170, '3e9b9eb5-b6c6-4f9b-9bd2-de84fec24a09', 'Item_WPN_Dwarves_Sword_1H_C', 'Клинок сумеречного дозора',
-    'Простой клинок Сумеречного дозора — тех, кто стережёт границу тьмы.',
+    'Простой клинок Сумеречного дозора – тех, кто стережёт границу тьмы.',
     { 'Damage Type': 'Physical', Summoning: 1, Initiative: 2 }],
   ['WPN_SM_DuskGreatsword', 'Weapon', '_TwoHandedSwords', 1, 1, 190, 'a59ac111-dfe9-4dcc-8ede-9ebd757b1bfc', 'Item_WPN_Common_Sword_2H_A1', 'Тяжёлый клинок сумерек',
     'Грубая сталь, но тени слушаются того, кто его поднял.',
@@ -103,7 +103,7 @@ const ITEMS = [
     'Алый камень пульсирует в такт с сердцем командира.',
     { Summoning: 1, ConstitutionBoost: 1 }],
   ['ARM_SM_CrimsonMedallion', 'Armor', '_Amulets', 1, 2, 440, '8691db32-e103-4cc5-8470-c18a6df98650', 'Item_LOOT_Amulet_B_Gold', 'Медальон алого рыцаря',
-    'Башня под полумесяцем — герб Иссара, павшего королевства, которому сир Каэл Орвен хранил верность до конца.',
+    'Башня под полумесяцем – герб Иссара, павшего королевства, которому сир Каэл Орвен хранил верность до конца.',
     { MemoryBoost: 1, Initiative: 2 }],
   ['ARM_SM_CommanderBelt', 'Armor', '_Belts', 1, 2, 380, ...PLATE_BELT, 'Пояс командира',
     'Пояс того, кто ведёт войско в бой.',
@@ -155,7 +155,7 @@ const ITEMS = [
 
   // ===== Tier 4 (level 13): «Повелитель Теней» =====
   ['ARM_SM_MonarchCrown', 'Armor', '_MageHelmet', 1, 4, 2000, '8b19add8-2cd8-4c20-b7e2-1d750a90c91c', 'Item_EQ_Armor_Mage_Helmet_C', 'Корона Повелителя Теней',
-    'Её не носят — ею правят.',
+    'Её не носят – ею правят.',
     { Summoning: 2, ConstitutionBoost: 1, Initiative: 3 }],
   ['ARM_SM_MonarchCloak', 'Armor', '_MageUpperBody', 1, 4, 2100, '4e83a968-857a-4d08-9ca5-9a9fb239a6a4', 'Item_EQ_Armor_Mage_Upperbody_C', 'Плащ Повелителя Теней',
     'Тьма льнёт к его складкам, словно признаёт хозяина.',
@@ -167,7 +167,7 @@ const ITEMS = [
     'Тяжёлая тьма, лёгкая как шёлк.',
     { Summoning: 1, ConstitutionBoost: 1, MemoryBoost: 1 }],
   ['ARM_SM_ShadowStep', 'Armor', '_MageBoots', 1, 4, 1800, 'e1af285b-01d5-4887-998d-d5f18843ad31', 'Item_EQ_Armor_Mage_Legs_C', 'Поступь теней',
-    'Шаги в этих сапогах не оставляют следов — только тени.',
+    'Шаги в этих сапогах не оставляют следов – только тени.',
     { Summoning: 1, Movement: 100, Initiative: 2 }],
   ['WPN_SM_SovereignShield', 'Shield', '_Shields', 1, 4, 2600, 'dd21719f-0070-48c2-84fb-c5fe4198d800', 'Item_WPN_Humans_Blackring_Shield_A', 'Эгида Повелителя Теней',
     'Чёрный щит Даэрона, первого Повелителя. Безмолвная рать собиралась за ним, как за знаменем.',
@@ -191,7 +191,7 @@ const ITEMS = [
     'Знак истинного правителя теней.',
     { Summoning: 2, MemoryBoost: 2 }],
   ['ARM_SM_FirstEye', 'Armor', '_Amulets', 1, 4, 2200, '33f061a5-8fec-4a27-a9a2-86651e6fcfa4', 'Item_LOOT_EerieEye_Amulet_A', 'Око первого Повелителя',
-    'Взгляд Даэрона, что видел войну древних владык — и свет Семерых.',
+    'Взгляд Даэрона, что видел войну древних владык – и свет Семерых.',
     { Summoning: 1, ConstitutionBoost: 2, Initiative: 3 }],
   ['ARM_SM_RulerBelt', 'Armor', '_Belts', 1, 4, 1800, ...PLATE_BELT, 'Пояс Повелителя теней',
     'Знак власти над бесконечным войском.',
@@ -199,7 +199,7 @@ const ITEMS = [
 ];
 
 // Set bonuses (Lua: SetBonuses.lua). Monarch statuses SMSET_<KEY>_<n>; "shadow" ones go on every live shadow of the
-// wearer. Lua-only effects: ARISE (+% extraction chance) and ARMY (+army limit) — read from SM.Sets in Generated.lua.
+// wearer. Lua-only effects: ARISE (+% extraction chance) and ARMY (+army limit) – read from SM.Sets in Generated.lua.
 // aura: enemies within radius of the wearer get SMSET_<KEY>_<n>_AURA (SetBonuses.lua, every 2 s).
 // onHit: hits by shadows that carry SMSET_<KEY>_<n>_S apply these statuses to the target (SetBonuses.lua, NRD_OnHit).
 const SETS = [
@@ -240,7 +240,7 @@ const SETS = [
 ];
 // English texts (the Russian ones above stay the source). Item: [name, flavour]; set: name, bonus texts, aura.
 const EN_ITEMS = {
-  WPN_SM_DuskBlade: ['Dusk Watch Blade', 'A plain blade of the Dusk Watch — those who guard the border of the dark.'],
+  WPN_SM_DuskBlade: ['Dusk Watch Blade', 'A plain blade of the Dusk Watch – those who guard the border of the dark.'],
   WPN_SM_DuskGreatsword: ['Heavy Dusk Greatsword', 'Crude steel, yet the shadows obey whoever lifts it.'],
   WPN_SM_SwarmSting: ['Sting of the Swarm King', 'A curved blade studded with chitin thorns. The swarm senses it from afar.'],
   WPN_SM_DemonGreatsword: ['Greatsword of the Demon Keep', 'Heavy spoils from the demons\' lair. The darkness inside it is hungry.'],
@@ -252,8 +252,8 @@ const EN_ITEMS = {
   WPN_SM_BoneShield: ['Bone Shield', 'Bound with the bones of the fallen. Shadows rise more willingly beside it.'],
   WPN_SM_WardenShield: ['Shadow Warden Shield', 'The heavy shield of a dwarf warden whose shadow still serves you.'],
   WPN_SM_ThornShield: ["Hunter's Thorn Shield", 'An elven shield of living wood, blackened by darkness.'],
-  WPN_SM_VoidShield: ['Void Shield', 'Its black surface reflects no face — only the abyss.'],
-  WPN_SM_DuskShield: ['Duskwalker Shield', 'A light shield wrapped in dark leather. A summoner needs a free hand — and solid protection.'],
+  WPN_SM_VoidShield: ['Void Shield', 'Its black surface reflects no face – only the abyss.'],
+  WPN_SM_DuskShield: ['Duskwalker Shield', 'A light shield wrapped in dark leather. A summoner needs a free hand – and solid protection.'],
   WPN_SM_CrimsonShield: ['Crimson Knight Shield', 'A shield a whole army once stood behind. Now yours does.'],
   WPN_SM_SwarmShield: ['Swarm King Carapace', 'A chitin shield from the carapace of a swarm queen. Venom drips off it harmlessly.'],
   WPN_SM_SovereignShield: ['Aegis of the Shadow Sovereign', 'The black shield of Daeron, the first Sovereign. The Silent Host gathered behind it as behind a banner.'],
@@ -272,7 +272,7 @@ const EN_ITEMS = {
   WPN_SM_CrimsonSword: ['Crimson Knight Sword', 'The blade of the crimson commander. Shadows near it fight more fiercely.'],
   WPN_SM_ExecutionerSword: ["Shadow Executioner's Greatsword",'A heavy blade with which, by the Code of the host, traitor shadows were executed. It remembers every blow.'],
   ARM_SM_CrimsonRing: ['Crimson Knight Ring', "The crimson stone beats in time with the commander's heart."],
-  ARM_SM_CrimsonMedallion: ['Crimson Knight Medallion', 'A tower beneath a crescent moon — the crest of Issar, the fallen kingdom Sir Kael Orven stayed true to the end.'],
+  ARM_SM_CrimsonMedallion: ['Crimson Knight Medallion', 'A tower beneath a crescent moon – the crest of Issar, the fallen kingdom Sir Kael Orven stayed true to the end.'],
   ARM_SM_CommanderBelt: ["Commander's Belt", 'The belt of one who leads an army into battle.'],
   ARM_SM_SwarmHelm: ['Chitin Helm of the Swarm', 'The shell of Xar-Vokht, the Swarm King, who devoured the Source of the mightiest warriors.'],
   ARM_SM_SwarmCarapace: ['Swarm King Carapace', 'Light as a shadow, hard as rock.'],
@@ -284,17 +284,17 @@ const EN_ITEMS = {
   ARM_SM_DemonAmulet: ['Demonic Necklace', 'A trophy from a demonic fortress. It whispers of the power that lies ahead.'],
   ARM_SM_SwarmRing: ['Swarm Signet', 'Amber holding the last scream of the final victim.'],
   ARM_SM_DevourerBelt: ["Devourer's Belt", 'The more it has eaten, the tighter it is cinched.'],
-  ARM_SM_MonarchCrown: ['Crown of the Shadow Sovereign', 'It is not worn — it is ruled with.'],
+  ARM_SM_MonarchCrown: ['Crown of the Shadow Sovereign', 'It is not worn – it is ruled with.'],
   ARM_SM_MonarchCloak: ['Cloak of the Shadow Sovereign', 'Darkness clings to its folds as if it knew its master.'],
   ARM_SM_CommanderGloves: ["Warlord's Gloves", 'Every shadow understands a gesture of these gloves.'],
   ARM_SM_MonarchLegs: ["Sovereign's Legguards", 'Heavy darkness, light as silk.'],
-  ARM_SM_ShadowStep: ['Shadowstep', 'Steps in these boots leave no tracks — only shadows.'],
+  ARM_SM_ShadowStep: ['Shadowstep', 'Steps in these boots leave no tracks – only shadows.'],
   WPN_SM_DragonStaff: ['Staff of Draconic Fury', 'Carved from the bone of an ancient dragon. Grants the skill “Shadow Burst”.'],
   WPN_SM_DragonFang: ['Fang of the Ancient Dragon', 'The fang of a dragon before whom whole armies fell.'],
   WPN_SM_FirstBlade: ['Blade of the First Sovereign', "The sword of Daeron, the first Shadow Sovereign. It knows the hand of its heir: a strike with the blade has a 25% chance to crack the enemy's armour (−20% physical armour and resistance for 2 turns). Grants the skill “Sovereign's Execution”."],
   WPN_SM_AbyssRift: ['Rift of the Abyss', 'A jagged blade from the deepest dark. Its blow cracks any armour. Grants the skill “Armour Break”.'],
   ARM_SM_MonarchRing: ['Signet of the Shadow Sovereign', 'The mark of the true ruler of shadows.'],
-  ARM_SM_FirstEye: ['Eye of the First Sovereign', 'The gaze of Daeron, who saw the war of the ancient lords — and the light of the Seven.'],
+  ARM_SM_FirstEye: ['Eye of the First Sovereign', 'The gaze of Daeron, who saw the war of the ancient lords – and the light of the Seven.'],
   ARM_SM_RulerBelt: ["Shadow Sovereign's Belt", 'A sign of power over an endless army.'],
 };
 const EN_SETS = {
@@ -314,12 +314,12 @@ const EN_SETS = {
     aura: ['Weight of Darkness', 'Physical Resistance −15%, Fire, Water, Earth, Air and Poison Resistance −10%.'] },
 };
 const setTextEn = (s) => `“${EN_SETS[s.key].name}” set (5 pieces): ` +
-  Object.keys(s.bonus).map((n) => `${n} — ${EN_SETS[s.key].bonus[n]}`).join('; ') + '.';
+  Object.keys(s.bonus).map((n) => `${n} – ${EN_SETS[s.key].bonus[n]}`).join('; ') + '.';
 
 const SET_OF = {};
 for (const s of SETS) for (const p of s.pieces) SET_OF[p] = s;
 const setText = (s) => `Комплект «${s.name}» (5 частей): ` +
-  Object.entries(s.bonus).map(([n, b]) => `${n} — ${b.text}`).join('; ') + '.';
+  Object.entries(s.bonus).map(([n, b]) => `${n} – ${b.text}`).join('; ') + '.';
 
 let weapon = '', armor = '', shield = '', visuals = '', names = '';
 const gear = { 1: [], 2: [], 3: [], 4: [] };
@@ -338,7 +338,7 @@ for (const [id, type, base, act, tier, value, vanillaRoot, icon, name, desc, boo
   gear[tier].push(id);
 }
 // Character creation preview (src/Public/Stats/Generated/Equipment.txt → Class_ShadowSovereign_Preview): copies of
-// the starting Duskwalker look WITHOUT boosts — the creation screen counted the real items' boosts into the points to
+// the starting Duskwalker look WITHOUT boosts – the creation screen counted the real items' boosts into the points to
 // distribute (user note 2026-10-15). SetBonuses.lua counts "<id>_Preview" for the set's look only.
 const PREVIEW = ['ARM_SM_ShadowHood', 'ARM_SM_DuskCoat', 'ARM_SM_DuskGloves', 'ARM_SM_DuskPants', 'ARM_SM_DuskBoots', 'WPN_SM_HunterStaff'];
 for (const [id, type, base, , , value, vanillaRoot, icon, name, desc] of ITEMS.filter((i) => PREVIEW.includes(i[0]))) {

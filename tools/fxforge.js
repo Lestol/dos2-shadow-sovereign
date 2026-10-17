@@ -201,7 +201,7 @@ const COMPOSITES = [
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0.1, ['Sound']],
     ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.35, ['OverlayMaterial', 'Decal']],
   ]],
-  // A shadow takes shape (army summon one by one, recall, return): played ON the shadow — souls swirl up around it,
+  // A shadow takes shape (army summon one by one, recall, return): played ON the shadow – souls swirl up around it,
   // its body materialises out of the void over a dark stain. No ground smoke and no kraken splash: ten of those flooded
   // the screen; a bare stain + overlay was too faint ("shadows appear without an effect").
   ['SM_FX_Emerge', [
@@ -209,7 +209,7 @@ const COMPOSITES = [
     ['RS3_FX_GP_ScriptedEvent_DW_ArenaVoidwoken_Appear_Overlay_01', 'void', 0, ['Sound']],
     ['RS3_FX_SubEffects_VoidDecal_01', 'void', 0, ['Sound']],
   ]],
-  // «Теневое войско»: a rift opens beside the caster and spills shadow smoke (the user likes this portal — keep it).
+  // «Теневое войско»: a rift opens beside the caster and spills shadow smoke (the user likes this portal – keep it).
   ['SM_FX_Gate', [
     ['RS3_FX_Environment_Portal_02', 'keep', 0, ['Sound']],
     ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0.1],
@@ -246,7 +246,7 @@ const COMPOSITES = [
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Burrow_VoidSplashDissappear_01', 'void', 0.05, ['Sound']],
     ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
   ]],
-  // «Приказ: В атаку!»: a war cry of shadow — the void bursts at the Monarch's feet. (Supernova's core stayed pink-white.)
+  // «Приказ: В атаку!»: a war cry of shadow – the void bursts at the Monarch's feet. (Supernova's core stayed pink-white.)
   ['SM_FX_Command', [
     ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0],
     ['RS3_FX_Skills_Soul_Cast_Shout_Root_02', 'void', 0],
@@ -266,7 +266,7 @@ const COMPOSITES = [
     ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'void', 0],
     ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.1, ['OverlayMaterial', 'Decal']],
   ]],
-  // «Приказ войску»: a short sign — a small void puff over a dark stain.
+  // «Приказ войску»: a short sign – a small void puff over a dark stain.
   ['SM_FX_Order', [
     ['RS3_FX_Skills_Void_Cast_Attack_Stance_Root_01', 'void', 0, ['Sound']],
     ['RS3_FX_SubEffects_VoidDecal_01', 'void', 0, ['Sound']],
@@ -278,7 +278,7 @@ const COMPOSITES = [
     ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
     ['RS3_FX_Skills_Soul_Cast_Ghosts_Root_01', 'void', 0.1, ['OverlayMaterial', 'Decal']],
   ]],
-  // «Сокрушающая длань»: the dark hand clenches — two crushing void strikes and a burst of the void beneath.
+  // «Сокрушающая длань»: the dark hand clenches – two crushing void strikes and a burst of the void beneath.
   // (The soul impact came out cyan-white: its textures are coloured.)
   ['SM_FX_Grip', [
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Burrow_VoidSplashDissappear_01', 'void', 0, ['Sound']],
@@ -288,7 +288,7 @@ const COMPOSITES = [
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_02', 'void', 0.2, ['Sound']],
     ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.2],
   ]],
-  // «Незримая длань»: an unseen blow from above — the void bursts out under the target, a dark stain stays.
+  // «Незримая длань»: an unseen blow from above – the void bursts out under the target, a dark stain stays.
   ['SM_FX_Slam', [
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_01', 'void', 0, ['Sound']],
     ['RS3_FX_Char_Creatures_Head_Kraken_A_Spawn_VoidSplashEmerge_02', 'void', 0, ['Sound']],

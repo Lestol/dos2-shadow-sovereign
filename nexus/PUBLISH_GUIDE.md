@@ -1,4 +1,4 @@
-# Публикация на Nexus Mods — пошагово (английская страница, v1.5.0)
+# Публикация на Nexus Mods – пошагово (английская страница, v1.5.0)
 
 Всё лежит в папке проекта `C:\Users\Daniil\Desktop\DOS2_ShadowMonarch`.
 
@@ -11,7 +11,7 @@
 
 ## 0. Перед началом
 - Войдите на nexusmods.com под аккаунтом **DaeronAira**.
-- Откройте `nexus\description_en.bbcode` в Блокноте — оттуда будете копировать описание.
+- Откройте `nexus\description_en.bbcode` в Блокноте – оттуда будете копировать описание.
 
 ## 1. Создать страницу
 Аватар (справа вверху) → **Upload a mod** (или nexusmods.com/mods/add). Игра: **Divinity: Original Sin 2 Definitive Edition**.
@@ -20,7 +20,7 @@
 - **Mod name:** `Shadow Sovereign - Summoner Class`
 - **Language:** English
 - **Version:** `1.5.0`
-- **Category:** Classes (если нет — Gameplay)
+- **Category:** Classes (если нет – Gameplay)
 - **Author:** `DaeronAira`
 - **Brief overview (≤350 символов):**
   `A new summoner class. Bind the shadows of slain enemies into a permanent army that fights on its own: 8 kinds of shadows with smart AI, 29 skills with their own effects, Shadow Merchants, 4 armour sets that empower the whole army. Requires Script Extender.`
@@ -28,7 +28,7 @@
   из `description_en.bbcode`, затем переключитесь обратно и проверьте, что заголовки и списки отображаются.
 - **Primary image:** `01_cover.jpg`.
 - **Adult content:** No.
-- **AI-generated content:** **Yes** — отметить (иконки и арт страницы сделаны с помощью ИИ). В описании об этом не пишем.
+- **AI-generated content:** **Yes** – отметить (иконки и арт страницы сделаны с помощью ИИ). В описании об этом не пишем.
 - Нажмите **Save & continue**.
 
 ## 3. Вкладка «Media» (картинки)
@@ -45,7 +45,7 @@
 - Дождаться окончания загрузки и проверки файла (статус станет зелёным).
 
 ## 5. Вкладка «Requirements»
-- **Off-site requirement:** `Script Extender` — ссылка `https://github.com/Norbyte/ositools`, примечание `Required`.
+- **Off-site requirement:** `Script Extender` – ссылка `https://github.com/Norbyte/ositools`, примечание `Required`.
 
 ## 6. Вкладка «Permissions»
 - Upload to other sites: **ask me first**
@@ -60,8 +60,8 @@ Classes, Skills, Summoning, Gameplay, Items, Armour, Weapons, Russian (мод н
 ## 8. Публикация
 - Сначала сохраните как **черновик** (Save) и откройте превью страницы: проверьте описание, порядок картинок,
   что файл скачивается.
-- Затем **Publish**. После публикации отключить «comments» не нужно — комментарии полезны для отзывов.
+- Затем **Publish**. После публикации отключить «comments» не нужно – комментарии полезны для отзывов.
 
 ## После публикации
-- Пришлите ссылку на страницу — я добавлю её в README и HANDOFF.
+- Пришлите ссылку на страницу – я добавлю её в README и HANDOFF.
 - Дальше по плану: полная русская копия страницы (отдельным файлом-переводом описания).

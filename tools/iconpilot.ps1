@@ -20,7 +20,7 @@ foreach ($k in 'arise','army','grip') {
   }
   $van.Dispose()
 }
-# sheet: rows = skills; columns: vanilla, ours v1, ours v2 — each at x2 (128) on dark game-like background
+# sheet: rows = skills; columns: vanilla, ours v1, ours v2 – each at x2 (128) on dark game-like background
 $sheet = New-Object Drawing.Bitmap (3*150+10), (3*150+40)
 $g = [Drawing.Graphics]::FromImage($sheet); $g.Clear([Drawing.Color]::FromArgb(255,28,24,30)); $g.InterpolationMode='NearestNeighbor'
 $f = New-Object Drawing.Font 'Arial', 11

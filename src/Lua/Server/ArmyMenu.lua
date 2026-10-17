@@ -2,9 +2,9 @@
 -- opens each line's text is rewritten (Ext.L10N.CreateTranslatedStringHandle) and only filled lines are shown (Global
 -- flag SM_ArmySlot_<i>). A picked line sets SM_ArmyPick_<i>; the menu reopens with fresh lines. The same lines serve
 -- three screens (after a Nexus player's request, 1.5.4):
---   main    — line 1: army size on the field (cycles 1..max), lines 2..: the shadows; «call all» / «dismiss all»
---   shadow  — call / return, vanguard on/off, banish, back
---   confirm — yes, banish forever / no
+--   main    – line 1: army size on the field (cycles 1..max), lines 2..: the shadows; «call all» / «dismiss all»
+--   shadow  – call / return, vanguard on/off, banish, back
+--   confirm – yes, banish forever / no
 local SKILL_MENU = "Shout_SM_ArmyMenu"
 local REOPEN_TIMER = "SM_ArmyMenuReopen"
 local menu = { owner = nil, list = {}, mode = "main", entry = nil, actions = {} }

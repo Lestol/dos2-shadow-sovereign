@@ -86,7 +86,7 @@ const PAL = {
 };
 const I = (obj, pal) => ({ kind: 'item', prompt: 'RPG item icon: ' + obj + ', ' + PAL[pal] + ITEM_STYLE });
 const ITEMS = {
-  // Tier 1 — Duskwalker
+  // Tier 1 – Duskwalker
   ARM_SM_ShadowHood: I('a deep cloth hood with darkness inside', 'dusk'),
   ARM_SM_DuskCoat: I('a worn hooded leather coat', 'dusk'),
   ARM_SM_DuskGloves: I('a pair of fingerless leather gloves', 'dusk'),
@@ -101,7 +101,7 @@ const ITEMS = {
   ARM_SM_HunterRing: I('a simple silver ring with a small violet stone', 'dusk'),
   ARM_SM_AwakenedAmulet: I('an amulet with a dark violet gem on a cord', 'dusk'),
   ARM_SM_DuskBelt: I('a leather belt with pouches, keys and trophies hanging', 'dusk'),
-  // Tier 2 — Crimson Knight
+  // Tier 2 – Crimson Knight
   ARM_SM_CrimsonHelm: I('a closed knight helmet with a glowing red visor slit', 'crimson'),
   ARM_SM_CrimsonCuirass: I('a heavy plate cuirass', 'crimson'),
   ARM_SM_CrimsonGauntlets: I('a pair of plate gauntlets', 'crimson'),
@@ -116,7 +116,7 @@ const ITEMS = {
   ARM_SM_CrimsonRing: I('a ring with a big crimson stone', 'crimson'),
   ARM_SM_CrimsonMedallion: I('a medallion with an old kingdom crest', 'crimson'),
   ARM_SM_CommanderBelt: I('a commander belt with a heavy metal buckle', 'crimson'),
-  // Tier 3 — Swarm King
+  // Tier 3 – Swarm King
   ARM_SM_SwarmHelm: I('an insect chitin helmet with mandibles', 'swarm'),
   ARM_SM_SwarmCarapace: I('a chitin carapace armour chestpiece', 'swarm'),
   ARM_SM_SwarmClaws: I('a pair of clawed chitin gauntlets', 'swarm'),
@@ -131,7 +131,7 @@ const ITEMS = {
   ARM_SM_DemonAmulet: I('a demonic necklace with a horned red gem', 'crimson'),
   ARM_SM_SwarmRing: I('a signet ring with an amber stone holding a trapped insect', 'swarm'),
   ARM_SM_DevourerBelt: I('a belt of chitin plates with fanged buckle', 'swarm'),
-  // Tier 4 — Shadow Sovereign
+  // Tier 4 – Shadow Sovereign
   ARM_SM_MonarchCrown: I('a tall spiked crown', 'sovereign'),
   ARM_SM_MonarchCloak: I('a flowing royal cloak with high collar', 'sovereign'),
   ARM_SM_CommanderGloves: I('a pair of ornate warlord gauntlets', 'sovereign'),

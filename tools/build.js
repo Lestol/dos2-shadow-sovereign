@@ -315,14 +315,14 @@ strings.push({ handle: merchantNameH, text: 'Теневой торговец', k
 const LUA_TEXT = {
   notInCombat: 'Не в бою', shadow: 'Тень', elite: 'Элита: %s', resist: 'Тень сопротивляется (%d/%d)', lost: 'Тень рассеялась...',
   rise: 'Поднимись!', riseAll: 'Поднимитесь!', joins: '%s вступает в войско', armyEmpty: 'Войско пусто', allHere: 'Все тени уже здесь',
-  army_field: '(на поле)', level_short: 'ур. %d', armyFull: 'Войско полно', armyNone: 'Войско пусто — пленяйте тени павших',
+  army_field: '(на поле)', level_short: 'ур. %d', armyFull: 'Войско полно', armyNone: 'Войско пусто – пленяйте тени павших',
   army_size: '*Размер войска на поле: %d из %d* (выбрать другой)', army_vanguard: '[авангард]',
-  act_summon: '*Призвать.*', act_return: '*Вернуть в тень.*', act_vanguard_on: '*В авангард — призывать первой.*',
+  act_summon: '*Призвать.*', act_return: '*Вернуть в тень.*', act_vanguard_on: '*В авангард – призывать первой.*',
   act_vanguard_off: '*Убрать из авангарда.*', act_banish: '*Изгнать из войска навсегда.*', act_back: '*Назад.*',
   banish_yes: '*Да, изгнать навсегда: %s.*', banish_no: '*Нет, оставить.*', banished: '%s покидает войско навсегда',
   army_limit: 'Войско на поле: не больше %d',
   order_ATTACK: 'Войско: атака', order_DEFEND: 'Войско: защита', order_HOLD: 'Войско: держать позицию',
-  dismiss: 'Вернитесь в мою тень', noShadowsNear: 'Рядом нет теней — навык не потрачен', noEnemiesNear: 'Рядом нет врагов — навык не потрачен', alreadyHidden: 'Войско уже в тени', absorbed: 'Тень поглощена',
+  dismiss: 'Вернитесь в мою тень', noShadowsNear: 'Рядом нет теней – навык не потрачен', noEnemiesNear: 'Рядом нет врагов – навык не потрачен', alreadyHidden: 'Войско уже в тени', absorbed: 'Тень поглощена',
   type_SPAWN: 'Теневое отродье', type_NECRO: 'Теневой некромант', type_BEAST: 'Теневой зверь', type_HUNTER: 'Теневой охотник',
   type_GUARDIAN: 'Теневой страж', type_WARLOCK: 'Теневой чернокнижник', type_WARRIOR: 'Теневой воин', type_KNIGHT: 'Теневой рыцарь',
 };
@@ -350,7 +350,7 @@ for (let act = 1; act <= 4; act++) {
 }
 
 // Own 3D weapon models (tools/weaponforge.js): textures, material and visual banks, and an item root template per
-// model — a clone of the vanilla weapon template with our visual. gengear.js points the item at it.
+// model – a clone of the vanilla weapon template with our visual. gengear.js points the item at it.
 // Off while no model is enabled (3D models come after the Nexus release, user 2026-10-15): nothing of them in the pak.
 if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
   const models = require('./weaponforge.js')(STAGE, MOD.folder);
@@ -369,7 +369,7 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
 {
   const T = (type, value) => ({ type, value });
   const line = (key, text) => { const handle = handleFrom('dlg:' + key); strings.push({ handle, text, key: 'dlg:' + key }); return { type: 28, value: text, handle }; };
-  // flags: { check: [[type, name, value]], set: [[type, name, value]] } — type 'Global' or 'Character'.
+  // flags: { check: [[type, name, value]], set: [[type, name, value]] } – type 'Global' or 'Character'.
   const flagGroups = (list) => list && list.length
     ? { flaggroup: [...new Set(list.map((f) => f[0]))].map((type) => ({ type: T(22, type), flag: list.filter((f) => f[0] === type).map(([, name, value]) => (type === 'Character' ? { name: T(22, name), paramval: T(4, 1), value: T(19, value) } : { name: T(22, name), value: T(19, value) })) })) }
     : {};
@@ -418,7 +418,7 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
   // Picking a line sets SM_ArmyPick_<i>: Lua summons or dismisses that shadow and opens the menu again.
   const slots = [];
   for (let i = 1; i <= ARMY_SLOTS; i++) {
-    slots.push(node('army_slot_' + i, 'TagQuestion', 0, '—', [], true, false,
+    slots.push(node('army_slot_' + i, 'TagQuestion', 0, '–', [], true, false,
       { check: [['Global', 'SM_ArmySlot_' + i, true]], set: [['Global', 'SM_ArmyPick_' + i, true]] }));
   }
   const army = {
@@ -538,7 +538,7 @@ ${nodes}
   fs.mkdirSync(path.join(STAGE, PUB, 'Localization', 'Stats'), { recursive: true });
   divine('-a', 'convert-resource', '-s', tmp, '-d', path.join(STAGE, PUB, 'Localization', 'Stats', `${group}.lsb`));
 }
-// Lore book texts: like vanilla Mods/<mod>/Localization/*_Books.lsb — the key (UUID) is the book's BookId.
+// Lore book texts: like vanilla Mods/<mod>/Localization/*_Books.lsb – the key (UUID) is the book's BookId.
 {
   const nodes = loreKeys.map((k) => `				<node id="TranslatedStringKey">
 					<attribute id="Content" type="28" handle="${k.handle}" value="${xmlEsc(k.text)}" />
@@ -573,7 +573,7 @@ for (const b of LORE.BOOKS) { en['lorename:' + b.id] = b.title[1]; en['lorebook:
 LORE.GREETINGS.forEach((g) => { en['dlg:greet_' + g.act] = g.en; });
 for (const t of LORE.TALK) { en['dlg:lq_' + t.key] = t.q[1]; en['dlg:la_' + t.key] = t.a[1]; }
 for (const b of BOOKS) if (en[`${b.skill}_DisplayName`]) en[`book:${b.skill}`] = `Skillbook: ${en[`${b.skill}_DisplayName`]}`;
-// Tooltip colours (Odinblade-style): effect names purple, physical gold, magic blue, numbers green — negative numbers
+// Tooltip colours (Odinblade-style): effect names purple, physical gold, magic blue, numbers green – negative numbers
 // (debuffs: «−20%») red, sign included.
 const C = { name: '#B57DFF', phys: '#D9B15C', magic: '#6FA8FF', num: '#7FD97F', neg: '#E05A5A' };
 const font = (c, s) => `<font color='${c}'>${s}</font>`;

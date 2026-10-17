@@ -1,5 +1,5 @@
 #!/bin/sh
-# Release a version in one go: VERSION in build.js, CHANGELOG "[Unreleased]" -> "[X.Y.Z] — date", build with tests,
+# Release a version in one go: VERSION in build.js, CHANGELOG "[Unreleased]" -> "[X.Y.Z] – date", build with tests,
 # zip for Nexus (downloads/nexus/ShadowSovereign-X.Y.Z.zip), commit, tag, push, GitHub release with the changelog part.
 #   sh tools/release.sh 1.5.1
 set -e
@@ -10,7 +10,7 @@ tasklist | grep -qi EoCApp && { echo "close the game first (pak is locked)"; exi
 node tools/release-bump.js "$V"
 node tools/build.js > "$TEMP/sm_build.log" 2>&1 || true
 tail -4 "$TEMP/sm_build.log"
-grep -q "all checks passed" "$TEMP/sm_build.log" || { echo "build checks failed — see $TEMP/sm_build.log"; git checkout tools/build.js CHANGELOG.md; exit 1; }
+grep -q "all checks passed" "$TEMP/sm_build.log" || { echo "build checks failed – see $TEMP/sm_build.log"; git checkout tools/build.js CHANGELOG.md; exit 1; }
 mkdir -p downloads/nexus; rm -f downloads/nexus/ShadowSovereign-*.zip
 (cd build && powershell -NoProfile -Command "Compress-Archive -Path 'ShadowSovereign.pak' -DestinationPath '../downloads/nexus/ShadowSovereign-$V.zip'")
 NOTES="$TEMP/sm_notes.md"

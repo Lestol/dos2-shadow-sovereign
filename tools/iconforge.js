@@ -154,7 +154,7 @@ function ramp(t) {
   }
   return STOPS[STOPS.length - 1][1];
 }
-// soft (gear): more of the item's own colour, lighter edges, thin rim — items stay told apart by colour.
+// soft (gear): more of the item's own colour, lighter edges, thin rim – items stay told apart by colour.
 function stylize(src, soft = false) {
   const keep = soft ? 0.72 : 0.15, edgeDark = soft ? 0.3 : 0.55, rim = soft ? [0.45] : [0.7, 0.35];
   const out = new Uint8Array(src.length);

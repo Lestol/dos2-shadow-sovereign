@@ -1,6 +1,6 @@
 #!/bin/sh
 # Own weapon model in game: roll tier-1 gear until WPN_SM_DuskBlade drops, equip it (shot: in hand / drawn in combat
-# stance), drop a second one on the ground (shot). Windowed test env; the game stays open (KEEP) — close with CLOSE=1.
+# stance), drop a second one on the ground (shot). Windowed test env; the game stays open (KEEP) – close with CLOSE=1.
 #   sh tools/modeltest.sh [statsId] [tier]
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
 ST=${1:-WPN_SM_DuskBlade}; T=${2:-1}

@@ -5,7 +5,7 @@
 local SLOTS = { "Helmet", "Breast", "Gloves", "Leggings", "Boots", "Belt", "Amulet", "Ring", "Ring2", "Weapon", "Shield" }
 
 -- Character creation dresses the hero in "<piece>_Preview" copies without boosts (their stats were counted into the
--- points to distribute — user note 2026-10-15). They count only for the set's look (forLook), never for bonuses.
+-- points to distribute – user note 2026-10-15). They count only for the set's look (forLook), never for bonuses.
 local function Worn(char, forLook)
     local have = {}
     for _, slot in ipairs(SLOTS) do

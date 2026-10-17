@@ -59,5 +59,5 @@ if (args[0] === '--list') {
   out = rows.filter((r) => words.some((w) => (r[1] + ' ' + r[3]).toLowerCase().includes(w)));
 }
 for (const r of out.slice(0, 60)) console.log(`${r[0].padEnd(8)} ${r[2].padEnd(42)} ${r[1]} ${r[3]}`.trimEnd());
-if (out.length > 60) console.log(`… ${out.length - 60} more — narrow the word`);
-if (!out.length) console.log('nothing — try another word, or grep src/ tools/');
+if (out.length > 60) console.log(`… ${out.length - 60} more – narrow the word`);
+if (!out.length) console.log('nothing – try another word, or grep src/ tools/');

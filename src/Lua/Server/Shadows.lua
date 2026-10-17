@@ -151,7 +151,7 @@ local function Bind(summon, owner)
 end
 SM.Bind = Bind
 
--- The enemy's own combat skills (user note 2026-10-15: Hemvar's shadow — a mage — only punched). Unique NPCs get
+-- The enemy's own combat skills (user note 2026-10-15: Hemvar's shadow – a mage – only punched). Unique NPCs get
 -- their skills personally, not from the template the shadow is summoned from, so they are read off the corpse at
 -- binding time and given back to every summon. The engine's AI spends the shadow's AP on them after our order.
 local NATIVE_MAX = 4

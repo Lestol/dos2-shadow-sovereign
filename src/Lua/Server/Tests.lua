@@ -556,7 +556,7 @@ end)
 Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     if timer == "SM_TestOnce" then SM.OnceHits = (SM.OnceHits or 0) + 1 end
 end)
--- Nexus bug (1.5.0): sending shadows away gave the Sovereign experience (≈850 per shadow) — they were "killed" by him.
+-- Nexus bug (1.5.0): sending shadows away gave the Sovereign experience (≈850 per shadow) – they were "killed" by him.
 T.Add("dismiss_no_xp", function(t)
     local h = t:Host()
     t:Level(10)
@@ -596,7 +596,7 @@ T.Add("dismiss_no_xp", function(t)
     end
 end)
 
--- Nexus bug (1.5.0): the mod added to a game in progress — nobody knows Bind Shadow yet (its book is sold by the
+-- Nexus bug (1.5.0): the mod added to a game in progress – nobody knows Bind Shadow yet (its book is sold by the
 -- merchants), so no merchant was placed and the stock was rolled for level 1.
 T.Add("merchants_no_sovereign", function(t)
     local h = t:Host()

@@ -1,0 +1,55 @@
+---
+name: dos2-test
+description: Проверка мода Shadow Sovereign — сборка с тестами, тесты в игре (Tests.lua + intest.sh), разовый Lua в запущенной игре, скриншот окна, английская версия, закрытие игры. Использовать для любой проверки изменений мода, воспроизведения бага и снимков из игры.
+---
+
+# Проверка мода
+
+Репо: `/c/Users/Daniil/Desktop/DOS2_ShadowMonarch`. Пользователь не любит долгие ожидания: не перезапускать игру без
+пересборки, не ставить sleep наугад, закрывать игру сразу после проверки.
+
+## 1. Сборка (быстро, без игры)
+```bash
+node tools/build.js 2>&1 | tail -5        # генерация → lint → tests/run.js → pak → установка в Mods
+```
+Пока игра запущена, pak заблокирован: `BUILD=1` у intest.sh сам закроет игру и соберёт. Сборка должна писать
+`all checks passed` и `english: 0 untranslated` (если строка есть).
+
+## 2. Тест в игре — основной путь
+```bash
+sh tools/intest.sh <тест> [тест...]        # без имени — все; переиспользует запущенную игру
+BUILD=1 sh tools/intest.sh <тест>           # закрыть игру, собрать, запустить, прогнать
+CLOSE=1 sh tools/intest.sh <тест>           # закрыть игру и вернуть настройки после
+```
+Код выхода 0/1/2 (ок / провал / игра не поднялась). Список тестов: `node .claude/skills/dos2-map/map.js --list tests`.
+Новый баг → сначала тест в `src/Lua/Server/Tests.lua`, который его ловит (T.Add, помощники t:Level/t:Gear/t:Equip/
+t:Spawn/t:Fight/t:Attack/t:Until/t:Check/t:Need/t:Shot — смотреть их через dos2-map), потом исправление.
+
+## 3. Разовый Lua (разведка, не проверка)
+```bash
+sh tools/gamestart.sh                                   # ~100 с; если игра уже идёт — мгновенно
+sh tools/cmd.sh "lua local h=Osi.CharacterGetHostCharacter() return tostring(Osi.CharacterGetLevel(h))" 3
+```
+Длинный Lua — в файл-скрипт `tools/*.sh` (как setshots.sh), а не в одну огромную строку bash: кавычки и `rm`-похожие
+слова ломают команду или блокируются проверкой безопасности. Лог мода:
+`$USERPROFILE/Documents/Larian Studios/Divinity Original Sin 2 Definitive Edition/Osiris Data/ShadowSovereign_log.txt`
+(перезаписывается при загрузке сейва — искать по времени, не по номеру строки).
+
+## 4. Скриншот и управление
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/shot.ps1 shots/x.png [-Scale 0.5]   # только окно игры
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/drive.ps1 focus "click 800 450" "key 0x1B"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/montage.ps1 -Out shots/m.png -Cols 4 -Width 400 <png...>
+```
+Никогда не снимать весь экран (CopyFromScreen захватывал окна пользователя). Esc при закрытом окне открывает меню паузы.
+Камера не приближается колесом, пока открыт диалог.
+
+## 5. Английская версия игры
+Язык — `…/Divinity Original Sin 2/DefEd/Data/Localization/language.lsx` (Value Russian/English). Перед сменой — копия в
+`backups/`, после — вернуть Russian. Готовый пример: начало `tools/nexusshots.sh`.
+
+## 6. Закрыть (всегда после проверки)
+```bash
+taskkill //IM EoCApp.exe //F >/dev/null 2>&1; powershell -NoProfile -ExecutionPolicy Bypass -File tools/testenv.ps1 off >/dev/null
+```
+Профиль игры — SMTest (не Mistres), тестовое место — пляж Форта Радость из последнего сейва.

@@ -62,3 +62,7 @@ description: Шпаргалка граблей DOS2 + Script Extender v60 + Osir
   `Mods/<мод>/Localization/*_Books.lsb` (Content = handle строки локализации). Делает build.js из src/Lore/lore.js.
 - Диалог: несколько RootNodes – берётся первый, чьи checkflags проходят (приветствия по актам). Esc в диалоге
   открывает меню игры, а не закрывает диалог; DialogRequestStop из Lua его не закрыл – выходить ответом.
+- Говорящая тень: свой root template с `DefaultDialog` → NRD_Summon из него → клик по союзному NPC открывает диалог.
+  Если у героя обнажено оружие – вместо него играет ванильная реплика «убери оружие» (CharacterSetFightMode(h,0,1)).
+- Алый/цветной облик тени: оттенок CubeMap у теневой кожи почти не виден; заметно – эффект-оболочка палитры
+  (SM_FX_ShatteredAura) + Overlay-туман (SMSET_*_LOOK). Цветные текстуры ElementalDevil не перекрашиваются.

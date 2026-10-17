@@ -337,6 +337,25 @@ const COMPOSITES = [
     ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0],
     ['RS3_FX_Environment_Spooke_ShadowCloud', 'deep', 0.3],
   ]],
+  // Sir Kael Orven (quest «Осколки Даэрона»): his own skills in crimson, the colour of the Crimson Knight.
+  ['SM_FX_KaelPrepare', [
+    ['RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Root_01', 'crimson', 0],
+  ], { keepPhases: true, loop: true }],
+  ['SM_FX_KaelCast', [
+    ['RS3_FX_Skills_Voodoo_Cast_Aoe_Voodoo_Purple_Root_01', 'crimson', 0],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.05],
+  ]],
+  // «Алый удар»: two crimson strikes.
+  ['SM_FX_KaelStrike', [
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'crimson', 0, ['Sound', 'CameraShake']],
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'crimson', 0.2, ['Sound']],
+    ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.2],
+  ]],
+  // «Знамя Иссара» / «Ни шагу назад»: a crimson wave around the knight.
+  ['SM_FX_KaelShout', [
+    ['RS3_FX_Skills_Earth_Cast_Aoe_Divine_Root_01_Void', 'crimson', 0],
+    ['RS3_FX_Skills_Soul_Cast_Shout_Root_02', 'crimson', 0.1],
+  ]],
 ];
 
 // One effect from parts: components are re-timed by the part's offset, put on their own tracks, given fresh ids;

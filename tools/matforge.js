@@ -11,6 +11,8 @@ const DIVINE = path.resolve(__dirname, 'lslib', 'Packed', 'Tools', 'Divine.exe')
 const BANK = 'C:/Users/Daniil/DOS2-ref/Mats/rs3_fx_materials.lsx';
 
 const MATERIALS = [
+  // Sir Kael Orven (Replacement): the shadow shell with a crimson cube map – the only shadow in crimson.
+  ['SM_Mat_CrimsonSkin', '2579fca6-ef03-45c5-ba41-1d978f234fdb', { CubeMap: '0.95 0.04 0.07', SecondaryCubeMapBrightness: 3 }],
   // Every shadow (Replacement): the Void_01 shell with a violet cube map -> black silhouette with violet sheen.
   ['SM_Mat_ShadowSkin', '2579fca6-ef03-45c5-ba41-1d978f234fdb', { CubeMap: '0.35 0.08 0.9', SecondaryCubeMapBrightness: 3 }],
   // Elite shadows (Overlay on top of the skin): drifting violet smoke (vanilla "Deathfog" fog skin, recoloured).

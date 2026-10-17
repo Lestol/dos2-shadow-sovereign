@@ -61,6 +61,18 @@ const STATUSES = [
   ['SM_DEVOTION', 'Вечная преданность', 'Вампиризм +25%.', 'Skill_Summoning_SoulMate', 'Green',
     { LifeSteal: 25 }, { StatusEffect: 'SM_FX_DevotionAura:Dummy_BodyFX' }],
 ];
+// Sir Kael Orven (quest reward): the only crimson shadow, with his own skills; his banner and oath in crimson too.
+const CRIMSON = MAT('SM_Mat_CrimsonSkin');
+STATUSES.push(
+  ['SM_KAEL', 'Сир Каэл Орвен', 'Алый рыцарь, командир стражи Иссара. Единственная тень, что помнит своё имя. Урон +25%, здоровье +25%.', 'Skill_Warrior_CripplingBlow', 'Red',
+    { PoisonResistance: 50, DamageBoost: 25, VitalityBoost: 25, ArmorBoost: 60, MagicArmorBoost: 30 },
+    { Skills: 'Target_SMS_KaelStrike;Shout_SMS_KaelBanner;Shout_SMS_KaelOath', StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX',
+      MaterialType: 'Replacement', Material: CRIMSON, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
+  ['SM_KAEL_BANNER', 'Знамя Иссара', 'Под алым знаменем: урон +15%, физическая броня +20%.', 'Skill_Warrior_Inspire', 'Green',
+    { DamageBoost: 15, ArmorBoost: 20 }, { StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX' }],
+  ['SM_KAEL_OATH', 'Ни шагу назад', 'Клятва рыцаря: физическая броня +50%, физическое сопротивление +20%.', 'Skill_Warrior_Taunt', 'Green',
+    { ArmorBoost: 50, PhysicalResistance: 20 }, { StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX' }],
+);
 // Quest «Осколки Даэрона» (src/Lore/lore.js SHARDS): a permanent gift on the Sovereign for each returned shard.
 for (const s of require('../src/Lore/lore.js').SHARDS) {
   STATUSES.push([`SM_SHARD_${s.n}`, s.reward[0], s.reward[2], 'Skill_Summoning_ShadowInfusion', 'Purple', s.reward[4], {}]);

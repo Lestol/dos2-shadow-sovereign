@@ -207,16 +207,21 @@ local function Dress(summon, owner, rec)
     end
     Bind(summon, owner)
     Osi.SetTag(summon, "SM_SHADOW")
-    Osi.ApplyStatus(summon, rec.Elite and "SM_SHADOW_ELITE" or "SM_SHADOW", -1.0, 1, owner)
-    if rec.Unique == "KAEL" then  -- Sir Kael in his crimson (haze + the crimson set's flame aura)
+    if rec.Unique == "KAEL" then
+        -- Sir Kael Orven: the only crimson shadow (SM_KAEL: crimson skin and flames, his own skills), called by name.
+        Osi.ApplyStatus(summon, "SM_KAEL", -1.0, 1, owner)
+        -- Crimson fog over the crimson shell: the cube-map tint alone was hardly visible (checked in game).
         Osi.ApplyStatus(summon, "SMSET_CRIMSON_LOOK", -1.0, 1, owner)
-        Osi.ApplyStatus(summon, "SMSET_CRIMSON_FULL", -1.0, 1, owner)
+        Osi.SetTag(summon, "SM_KAEL")
+    else
+        Osi.ApplyStatus(summon, rec.Elite and "SM_SHADOW_ELITE" or "SM_SHADOW", -1.0, 1, owner)
+        Osi.ApplyStatus(summon, TYPE_STATUS[rec.Type or "KNIGHT"] or "SMT_KNIGHT", -1.0, 1, owner)
     end
-    Osi.ApplyStatus(summon, TYPE_STATUS[rec.Type or "KNIGHT"] or "SMT_KNIGHT", -1.0, 1, owner)
     if SM.OrderMode and SM.OrderMode(owner) == "HOLD" then Osi.ApplyStatus(summon, "SM_HOLD", -1.0, 1, owner) end
     local title = TypeName(rec.Type)
     if rec.Elite then title = SM.T("elite", title) end
-    pcall(Osi.CharacterSetCustomName, summon, title .. " (" .. SM.RecName(rec) .. ")")
+    if rec.Unique == "KAEL" then title = SM.T("kael") end
+    pcall(Osi.CharacterSetCustomName, summon, rec.Unique == "KAEL" and title or (title .. " (" .. SM.RecName(rec) .. ")"))
 end
 
 -- The engine scales a summon by its owner's level and Summoning only when it is created, so every shadow remembers
@@ -665,7 +670,7 @@ function SM.ShadowRole(g)
         local key = map[g]
         if key ~= nil then
             for _, rec in ipairs(vars.Shadows[owner] or {}) do
-                if rec.Key == key then return { Type = rec.Type or "KNIGHT", Owner = owner } end
+                if rec.Key == key then return { Type = rec.Type or "KNIGHT", Owner = owner, Unique = rec.Unique } end
             end
             return { Type = "KNIGHT", Owner = owner }
         end
@@ -751,6 +756,7 @@ function SM.ArmyList(owner)
 end
 
 function SM.ShadowTitle(rec)
+    if rec.Unique == "KAEL" then return SM.T("kael") end
     local title = TypeName(rec.Type)
     if rec.Elite then title = SM.T("elite", title) end
     return title .. " (" .. SM.RecName(rec) .. ")"

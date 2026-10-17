@@ -398,6 +398,24 @@ Act = function(shadow, moved)
     local role, owner = key.Type, key.Owner
     if not moved and Position(shadow, role, owner) then return end
     local skill = SKILL_BY_ROLE[role]
+    if key.Unique == "KAEL" then
+        -- Sir Kael: «Ни шагу назад» when the Sovereign is hurt and enemies are near; «Знамя Иссара» when the army is
+        -- around him and the enemy in sight; otherwise «Алый удар».
+        if not moved then
+            local nearOwner = owner and #Around(owner, 6, true) > 0
+            if SkillReady(shadow, "Shout_SMS_KaelOath") and owner and HpPct(owner) < 50 and nearOwner then
+                Osi.CharacterUseSkill(shadow, "Shout_SMS_KaelOath", shadow, 0, 0, 0)
+                SM.Log("AI KAEL oath")
+                return
+            end
+            if SkillReady(shadow, "Shout_SMS_KaelBanner") and #Around(shadow, 8, false) >= 3 and #Around(shadow, 12, true) > 0 then
+                Osi.CharacterUseSkill(shadow, "Shout_SMS_KaelBanner", shadow, 0, 0, 0)
+                SM.Log("AI KAEL banner")
+                return
+            end
+        end
+        skill = "Target_SMS_KaelStrike"
+    end
     if skill == nil or Osi.CharacterHasSkill(shadow, skill) ~= 1 then return end
     defendAround = (SM.OrderMode and owner and (SM.OrderMode(owner) == "DEFEND" or Broken(owner))) and owner or nil
     local target = ChooseTarget(shadow, role, skill, owner)

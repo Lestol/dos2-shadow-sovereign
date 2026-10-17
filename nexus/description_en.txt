@@ -14,7 +14,7 @@ FEATURES
 - Elite shadows rise from bosses and enemies 2+ levels above you.
 - Smart army AI – focus fire, armour breaking first, protecting the Sovereign, kiting, taking cover.
 - Shadow Merchants – the only traders of the class books and gear, in every act hub.
-- Lore – the story of Daeron, the First Sovereign, told by the merchants act by act, 7 lore books, and a quest: gather the shards of his memory from elite shadows for lasting gifts and a unique shadow knight.
+- Lore – the story of Daeron, the First Sovereign, told by the merchants act by act, 7 lore books, and a quest: gather the shards of his memory from elite shadows for lasting gifts and Sir Kael Orven – the only crimson shadow, with his own skills, and the only one you can talk to.
 - 4 armour sets with bonuses for the Sovereign and the whole army, each with its own look and aura.
 - 56 class items: weapons, 8 shields, armour and accessories for every tier.
 - English and Russian, picked by the game language (any other language shows English).

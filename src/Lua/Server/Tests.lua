@@ -879,8 +879,35 @@ T.Add("shard_quest", function(t)
     local up = false
     for _, e in ipairs(SM.ArmyList(h)) do if e.Rec == kael and e.Summon then up = e.Summon end end
     t:Check(up, "Sir Kael stands on the field")
-    if up then t:Check(Osi.HasActiveStatus(up, "SMSET_CRIMSON_LOOK") == 1, "Sir Kael wears crimson") end
+    if up then
+        t:Check(Osi.HasActiveStatus(up, "SM_KAEL") == 1 and Osi.HasActiveStatus(up, "SM_SHADOW") == 0, "Sir Kael is crimson (SM_KAEL, not the violet skin)")
+        for _, sk in ipairs({ "Target_SMS_KaelStrike", "Shout_SMS_KaelBanner", "Shout_SMS_KaelOath" }) do t:Check(Osi.CharacterHasSkill(up, sk) == 1, "Sir Kael knows " .. sk) end
+        t:Check(Osi.GetTemplate(up) and string.find(Osi.GetTemplate(up), SM.KaelTemplate, 1, true) ~= nil, "Sir Kael uses his own template (dialog)")
+        SM.KaelTest = up
+    end
     t:Shot("kael")
+end)
+
+-- Sir Kael in a fight (run after shard_quest): his crimson skills are cast. Shots of the turns.
+T.Add("kael_fight", function(t)
+    local h = t:Host()
+    local kael
+    for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "KAEL" and e.Summon then kael = e.Summon end end
+    t:Need(kael ~= nil, "Sir Kael on the field (run shard_quest first)")
+    Osi.RemoveStatus(kael, "SM_HOLD")
+    if #SM.LiveShadows(h) < 3 then Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1) t:Wait(4000) end
+    Osi.CharacterSetHitpointsPercentage(h, 40)
+    local enemies = {}
+    for i = 1, 4 do enemies[i] = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 15, dist = 7, angle = (i - 2.5) * 20, faction = "Evil NPC" }) end
+    local casts = {}
+    local seen = #cur.ev
+    t.turnWait = 240000
+    t:Fight(enemies[1], 3, function(t)
+        for i = seen + 1, #cur.ev do local e = cur.ev[i] if e[1] == "cast" and e[2] == kael then casts[e[3]] = true t:Note("Kael -> " .. e[3]) end end
+        seen = #cur.ev
+        t:Shot("kael_turn" .. #cur.ev)
+    end)
+    t:Check(casts["Target_SMS_KaelStrike"] or casts["Shout_SMS_KaelBanner"] or casts["Shout_SMS_KaelOath"], "Sir Kael uses his own skills")
 end)
 
 T.Add("listeners_once", function(t)

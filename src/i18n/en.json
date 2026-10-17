@@ -1,7 +1,6 @@
 {
   "bookdesc": "A book from the Shadow Sovereign's arsenal. Read it to learn the skill.",
   "merchant:name": "Shadow Merchant",
-
   "lua:notInCombat": "Not in combat",
   "lua:noShadowsNear": "No shadows nearby – skill not spent",
   "lua:noEnemiesNear": "No enemies nearby – skill not spent",
@@ -77,15 +76,12 @@
   "lua:type_WARLOCK": "Shadow Warlock",
   "lua:type_WARRIOR": "Shadow Warrior",
   "lua:type_KNIGHT": "Shadow Knight",
-
   "class:name": "Shadow Sovereign",
   "class:desc": "Sovereign of shadows. Tears the shadows out of fallen enemies, and they join his army for good and fight on their own. The Sovereign himself breaks enemy armour with the power of darkness, and the army finishes what he started.",
-
   "dlg:greet": "*The shadow bows its head.* My Sovereign. All that was taken in the dark belongs to you.",
   "dlg:ask": "Show me what you have.",
   "dlg:trade": "Take your pick, my Sovereign.",
   "dlg:leave": "*Leave.*",
-
   "Rush_SM_ShadowRush_DisplayName": "Shadow Rush",
   "Rush_SM_ShadowRush_Description": "Rush through the darkness: [1] to every enemy in your path, with a 30% chance to shatter their armour.",
   "Rush_SMS_Pounce_DisplayName": "Shadow Pounce",
@@ -175,7 +171,6 @@
   "Target_SMS_Mend_Description": "The shadow necromancer patches up an ally or the Sovereign with the power of darkness.",
   "Target_SMS_Devour_DisplayName": "Devour",
   "Target_SMS_Devour_Description": "The spawn sinks its teeth into its prey: [1], with a 50% chance to cause bleeding and a 40% chance to cause disease.",
-
   "SM_SHADOW_DisplayName": "Sovereign's Shadow",
   "SM_SHADOW_Description": "A soldier of the shadow army. Fights on its own for its Sovereign.",
   "SM_SHADOW_ELITE_DisplayName": "Elite Shadow",
@@ -213,5 +208,17 @@
   "SM_SHADOW_ARMOR_DisplayName": "Shadow Armour",
   "SM_SHADOW_ARMOR_Description": "Physical armour +30%, physical resistance +15%.",
   "SM_DEVOTION_DisplayName": "Eternal Devotion",
-  "SM_DEVOTION_Description": "Lifesteal +25%."
+  "SM_DEVOTION_Description": "Lifesteal +25%.",
+  "Target_SMS_KaelStrike_DisplayName": "Crimson Strike",
+  "Target_SMS_KaelStrike_Description": "A blow of the Crimson Knight's blade: [1], “Shattered Armour” for 2 turns and a 50% chance to cause bleeding.",
+  "Shout_SMS_KaelBanner_DisplayName": "Banner of Issar",
+  "Shout_SMS_KaelBanner_Description": "Kael raises the crimson banner of the fallen kingdom: allies within 8m gain +15% damage and +20% physical armour for 2 turns.",
+  "Shout_SMS_KaelOath_DisplayName": "Not One Step Back",
+  "Shout_SMS_KaelOath_Description": "The knight's oath: Kael draws enemies within 6m to himself (taunt for 1 turn) and gains +50% physical armour and +20% physical resistance for 2 turns.",
+  "SM_KAEL_DisplayName": "Sir Kael Orven",
+  "SM_KAEL_Description": "The Crimson Knight, captain of Issar's guard. The only shadow that remembers its name. Damage +25%, health +25%.",
+  "SM_KAEL_BANNER_DisplayName": "Banner of Issar",
+  "SM_KAEL_BANNER_Description": "Under the crimson banner: damage +15%, physical armour +20%.",
+  "SM_KAEL_OATH_DisplayName": "Not One Step Back",
+  "SM_KAEL_OATH_Description": "The knight's oath: physical armour +50%, physical resistance +20%."
 }

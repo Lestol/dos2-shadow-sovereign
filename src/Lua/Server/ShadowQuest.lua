@@ -4,7 +4,7 @@
 -- permanent gift (SM_SHARD_<n>); the 4th shard brings Sir Kael Orven, a unique elite shadow, into the army.
 -- Flags (Global, kept in the save): SM_ShardHave_<n> found, SM_ShardDone_<n> handed over.
 local SHARDS = 4
-local KAEL_TEMPLATE = "b44070d0-3f9b-42cb-a0a2-2d12d7180499"  -- Humans_Male_Armor_Paladin_A
+-- Sir Kael has his own template with a dialog (build.js: SM.KaelTemplate, a human knight).
 
 local function FurthestAct()
     local act = 1
@@ -26,7 +26,7 @@ function SM.OnEliteBound(owner)
 end
 
 local function JoinKael(owner)
-    local rec = { Template = KAEL_TEMPLATE, Name = SM.T("kael"), Level = SM.Level(owner), Type = "KNIGHT", Elite = true, Unique = "KAEL" }
+    local rec = { Template = SM.KaelTemplate, Name = SM.T("kael"), Level = SM.Level(owner), Type = "KNIGHT", Elite = true, Unique = "KAEL" }
     SM.AddToRoster(owner, rec)
     if not SM.SummonOne(owner, rec) then Osi.ShowNotification(owner, SM.T("joins", SM.ShadowTitle(rec))) end
     SM.Log("Kael joins")

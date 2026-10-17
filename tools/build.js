@@ -351,6 +351,23 @@ for (let act = 1; act <= 4; act++) {
   for (const must of [merchantNameH, MERCHANT_DIALOG, `ST_SM_Shop_T1`]) if (!n.includes(must)) throw new Error(`merchant act ${act}: ${must} not set`);
   templates += n + '\n';
 }
+// Sir Kael Orven: his own template (a human knight) with a dialog – summoned like any shadow (ShadowQuest.lua).
+const KAEL_BASE = 'b44070d0-3f9b-42cb-a0a2-2d12d7180499';  // Humans_Male_Armor_Paladin_A
+const KAEL_DIALOG = 'SM_Kael';
+const KAEL_TEMPLATE = uuidFrom('kael:template');
+{
+  const nameH = handleFrom('kael:name');
+  strings.push({ handle: nameH, text: 'Сир Каэл Орвен', key: 'kael:name' });
+  let n = cutNode(vanillaNode(KAEL_BASE));
+  n = setAttr(n, 'MapKey', KAEL_TEMPLATE);
+  n = setAttr(n, 'Name', 'SM_Kael');
+  if (/<attribute id="DisplayName"/.test(n)) n = setText(n, 'DisplayName', nameH, 'Сир Каэл Орвен');
+  else n = n.replace(/(<attribute id="MapKey"[^>]*\/>)/, `$1\n\t\t\t\t\t<attribute id="DisplayName" type="28" handle="${nameH}" value="Сир Каэл Орвен" />`);
+  n = n.replace(/<attribute id="DefaultDialog" type="22" value="[^"]*" \/>\n?/, '');
+  n = n.replace(/(<attribute id="DisplayName" type="28"[^>]*\/>)/, `$1\n\t\t\t\t\t<attribute id="DefaultDialog" type="22" value="${KAEL_DIALOG}" />`);
+  for (const must of [nameH, KAEL_DIALOG, KAEL_TEMPLATE]) if (!n.includes(must)) throw new Error(`Kael template: ${must} not set`);
+  templates += n + '\n';
+}
 
 // Own 3D weapon models (tools/weaponforge.js): textures, material and visual banks, and an item root template per
 // model – a clone of the vanilla weapon template with our visual. gengear.js points the item at it.
@@ -451,6 +468,33 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
     },
   };
   write(`${MODS}/Story/Dialogs/${ARMY_DIALOG}.lsj`, JSON.stringify(army, null, '\t'));
+
+  // Sir Kael Orven (quest reward): the only shadow you can talk to. Speaker 0 = Kael, 1 = the heir.
+  const K = LORE.KAEL;
+  const khub = [...K.TALK.map((t) => 'k_q_' + t.key), 'k_leave'];
+  const kael = {
+    save: {
+      header: { time: 0, version: '2.0.8.2' },
+      regions: {
+        dialog: {
+          UUID: T(22, uuidFrom('dialog:' + KAEL_DIALOG)), automated: T(19, false), category: T(23, 'Generic NPC Dialog'),
+          nodes: [{
+            RootNodes: [{ RootNodes: T(22, uuidFrom('dlgnode:k_greet_first')) }, { RootNodes: T(22, uuidFrom('dlgnode:k_greet')) }],
+            node: [
+              node('k_greet_first', 'TagGreeting', 0, K.GREET_FIRST[0], khub, false, false,
+                { check: [['Global', 'SM_KaelMet', false]], set: [['Global', 'SM_KaelMet', true]] }),
+              node('k_greet', 'TagGreeting', 0, K.GREET[0], khub, false, false, { check: [['Global', 'SM_KaelMet', true]] }),
+              ...K.TALK.map((t) => node('k_q_' + t.key, 'TagQuestion', 1, t.q[0], ['k_a_' + t.key])),
+              ...K.TALK.map((t) => node('k_a_' + t.key, 'TagAnswer', 0, t.a[0], khub)),
+              node('k_leave', 'TagQuestion', 1, K.LEAVE[0], [], true),
+            ],
+          }],
+          speakerlist: [{ speaker: [{ index: T(22, '0'), list: T(23, KAEL_TEMPLATE) }, { index: T(22, '1'), list: T(23, 'e0d1ff71-04a8-4340-ae64-9684d846eb83') }] }],
+        },
+      },
+    },
+  };
+  write(`${MODS}/Story/Dialogs/${KAEL_DIALOG}.lsj`, JSON.stringify(kael, null, '\t'));
 }
 
 const rtLsx =`<?xml version="1.0" encoding="utf-8"?>
@@ -584,6 +628,9 @@ en.loredesc = 'Read it to learn more.';
 for (const b of LORE_READ) { en['lorename:' + b.id] = b.title[1]; en['lorebook:' + b.id] = b.text[1]; }
 LORE.GREETINGS.forEach((g) => { en['dlg:greet_' + g.act] = g.en; });
 for (const t of LORE.TALK) { en['dlg:lq_' + t.key] = t.q[1]; en['dlg:la_' + t.key] = t.a[1]; }
+en['kael:name'] = 'Sir Kael Orven';
+en['dlg:k_greet_first'] = LORE.KAEL.GREET_FIRST[1]; en['dlg:k_greet'] = LORE.KAEL.GREET[1]; en['dlg:k_leave'] = LORE.KAEL.LEAVE[1];
+for (const t of LORE.KAEL.TALK) { en['dlg:k_q_' + t.key] = t.q[1]; en['dlg:k_a_' + t.key] = t.a[1]; }
 for (const x of LORE.SHARDS) {
   en['dlg:lq_shard_' + x.n] = 'Here is a shard of memory: "' + x.title[1].replace(/^[^:]+: /, '') + '".';
   en['dlg:la_shard_' + x.n] = x.reply[1];
@@ -642,6 +689,8 @@ write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-
   `SM.TierLevel = { ${Object.values(TIER_LEVEL).join(', ')} }  -- tier N of class goods opens at this Monarch level\n` +
   'SM.Texts = {\n' + Object.entries(LUA_TEXT).map(([k, t]) => `    ${k} = { "${handleFrom('lua:' + k)}", "${t}" },`).join('\n') + '\n}\n' +
   `SM.ArmyMenu = { Dialog = "${ARMY_DIALOG}", Slots = { ${Array.from({ length: ARMY_SLOTS }, (_, i) => '"' + handleFrom('dlg:army_slot_' + (i + 1)) + '"').join(', ')} } }\n` +
+  `SM.KaelTemplate = "${KAEL_TEMPLATE}"
+` +
   `SM.ShardTemplates = { ${LORE.SHARDS.map((x) => '"' + uuidFrom('lore:Shard' + x.n) + '"').join(', ')} }  -- quest items (ShadowQuest.lua)\n` +
   // Class gear with its sales tier (in-game tests roll every item from its tier table).
   'SM.Gear = {\n' + [1, 2, 3, 4].flatMap((t) => GEAR[t].map((id) => `    { Id = "${id}", Tier = ${t} },`)).join('\n') + '\n}\n' +

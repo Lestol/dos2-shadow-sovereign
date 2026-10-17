@@ -220,10 +220,25 @@ local KITERS = { HUNTER = true, NECRO = true }
 local GUARDS = { GUARDIAN = true, KNIGHT = true }
 local pending = {}  -- [timer] = shadow: act again after a move
 
+-- Creatures that travel by their own skill rather than on foot (the drillworm burrows, the Alan bird dives).
+local MOVE_SKILLS = { "Jump_EnemyDrillwormBurrow", "Jump_EnemyCurseDive_Alan" }
+local function SkillReady(g, s)
+    if Osi.CharacterHasSkill(g, s) ~= 1 then return false end
+    local ok, cd = pcall(Osi.NRD_SkillGetCooldown, g, s)
+    return not ok or cd == nil or cd <= 0
+end
+
 local function MoveThen(shadow, x, y, z)
     local vx, vy, vz = Osi.FindValidPosition(x, y, z, 2.0, shadow)
     if vx == nil then return false end
-    Osi.CharacterMoveToPosition(shadow, vx, vy, vz, 1, "")
+    local moved = false
+    for _, s in ipairs(MOVE_SKILLS) do
+        if not moved and SkillReady(shadow, s) then
+            moved = pcall(Osi.CharacterUseSkillAtPosition, shadow, s, vx, vy, vz, 0, 0)
+            if moved then SM.Log("AI MOVE-SKILL", string.sub(shadow, 1, 8), s) end
+        end
+    end
+    if not moved then Osi.CharacterMoveToPosition(shadow, vx, vy, vz, 1, "") end
     local timer = "SM_AI_" .. string.sub(shadow, 1, 8)
     pending[timer] = shadow
     Osi.TimerLaunch(timer, 2500)
@@ -410,6 +425,15 @@ Act = function(shadow, moved)
         Osi.CharacterAttack(shadow, target)
         SM.Log("AI FINISH", role, string.sub(shadow, 1, 8), "->", string.sub(target, 1, 8))
         return
+    end
+    -- A burrower far from its melee target travels by its skill first (it acts again when it lands).
+    if not moved and MELEE[role] and Dist(shadow, target) > 3 then
+        for _, s in ipairs(MOVE_SKILLS) do
+            if SkillReady(shadow, s) then
+                local x, y, z = Away(target, shadow, -1.5)
+                if MoveThen(shadow, x, y, z) then return end
+            end
+        end
     end
     -- No forced cooldown reset and no ignored checks: AP, cooldown and range still apply.
     Osi.CharacterUseSkill(shadow, skill, target, 0, 0, 0)

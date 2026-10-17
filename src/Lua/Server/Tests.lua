@@ -153,8 +153,15 @@ function Ctx:Fight(enemy, turns, onTurn)
     self:Until(function() return Osi.CharacterIsInCombat(h) == 1 end, 8000, "combat started")
     local played = 0
     while played < turns do
-        self:Until(function() return cur.heroTurn or Osi.CharacterIsInCombat(h) ~= 1 end, self.turnWait or 60000, "hero turn " .. (played + 1))
-        if Osi.CharacterIsInCombat(h) ~= 1 then break end  -- the fight is over (all enemies down)
+        -- The fight is over when the hero stays out of combat for 6 s (he drops out for a moment between rounds).
+        local outSince = nil
+        local function over()
+            if Osi.CharacterIsInCombat(h) == 1 then outSince = nil return false end
+            outSince = outSince or Ext.MonotonicTime()
+            return Ext.MonotonicTime() - outSince > 6000
+        end
+        self:Until(function() return cur.heroTurn or over() end, self.turnWait or 60000, "hero turn " .. (played + 1))
+        if not cur.heroTurn then break end
         cur.heroTurn = false
         played = played + 1
         onTurn(self)
@@ -700,9 +707,9 @@ T.Add("demo_void", function(t)
     t:Note("army on the field: " .. #SM.LiveShadows(h))
     t:Shot("demo_army")
     local enemies = {}
-    for i = 1, 8 do
+    for i = 1, 10 do
         local e = t:Spawn(i % 2 == 0 and "04866ad8-3d06-444c-8596-6bb609de0e50" or "7212fd4c-a5ec-42ef-b637-9b1d72da5656",
-            { level = 13, dist = 11, angle = (i - 4.5) * 9, faction = "Evil NPC" })
+            { level = 18, dist = 11, angle = (i - 5.5) * 8, faction = "Evil NPC" })
         enemies[#enemies + 1] = e
     end
     local mine = {}

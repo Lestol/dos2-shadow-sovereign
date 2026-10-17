@@ -135,10 +135,27 @@ SM.Bind = Bind
 -- binding time and given back to every summon. The engine's AI spends the shadow's AP on them after our order.
 local NATIVE_MAX = 4
 local NATIVE_SKIP = { "Summon", "Resurrect", "Teleport", "Polymorph", "_SM_", "_SMS_", "Sneak", "Dummy", "Cheat", "Quest" }
+-- Monsters whose abilities the game gives them by level placement or story, not in the template (Voidwoken bosses
+-- and beasts): their own abilities by family tag, so their shadows fight like them (user note 2026-10-17: the
+-- drillworm shadow neither burrowed nor used its abilities).
+local FAMILY_SKILLS = {
+    DRILLWORM = { "Jump_EnemyDrillwormBurrow", "Projectile_EnemyDrillwormSpit", "Cone_EnemyDrillwormBreath" },
+    ALANBIRD = { "Projectile_EnemyFire_Alan", "ProjectileStrike_EnemyMeteorShower_Alan", "Jump_EnemyCurseDive_Alan", "Target_EnemyCurse_Alan" },
+    VOIDSECT = { "Target_InsectShockingTouch", "Projectile_InsectLightningBolt", "Target_InsectFreezingTouch", "Shout_InsectAdrenaline" },
+    MERMAN = { "Projectile_EnemyIceShard", "Target_EnemyWinterBlast", "Shout_EnemyIcebreaker" },
+}
 local function NativeSkills(corpse)
     local ch = Ext.GetCharacter(corpse)
     local ok, list = pcall(function() return ch:GetSkills() end)
-    if not ok or type(list) ~= "table" then return nil end
+    if not ok or type(list) ~= "table" then list = {} end
+    for tag, skills in pairs(FAMILY_SKILLS) do
+        if Osi.IsTagged(corpse, tag) == 1 then
+            local merged = {}
+            for _, s in ipairs(skills) do merged[#merged + 1] = s end
+            for _, s in ipairs(list) do merged[#merged + 1] = s end
+            list = merged
+        end
+    end
     local out = {}
     for _, s in ipairs(list) do
         local keep = type(s) == "string" and s:match("^(%a+)_") ~= nil

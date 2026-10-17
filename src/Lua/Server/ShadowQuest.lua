@@ -61,3 +61,9 @@ Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
         end
     end
 end)
+
+-- Sir Kael falls in battle: his arms vanish with him (no loot from a shadow).
+Ext.RegisterOsirisListener("CharacterDied", 1, "before", function(char)
+    local g = SM.Guid(char)
+    if g ~= nil and Osi.IsTagged(g, "SM_KAEL") == 1 then pcall(SM.DisarmKael, g) end
+end)

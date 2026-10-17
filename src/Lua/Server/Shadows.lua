@@ -200,6 +200,34 @@ local function NativeSkills(corpse)
 end
 SM.NativeSkills = NativeSkills
 
+-- Sir Kael's arms (user note 2026-10-17: he fought bare-handed – summons of a template carry no equipment): the
+-- Crimson Knight's sword and shield (their vanilla models), scaled to the Sovereign's level. Tagged SM_KAEL_GEAR and
+-- removed when he leaves the field, so they never become loot.
+local KAEL_GEAR = { "374cf6c2-3606-49a9-875b-be0adf103807", "60a82f10-ed3e-417f-b000-5b0a2099d129" }  -- bastard sword, paladin shield
+local function Equipped(char, slot)
+    local it = Osi.CharacterGetEquippedItem(char, slot)
+    return it ~= nil and not string.find(it, "NULL_", 1, true)
+end
+local function ArmKael(summon, owner)
+    if Equipped(summon, "Weapon") then return end
+    local x, y, z = Osi.GetPosition(summon)
+    for _, tpl in ipairs(KAEL_GEAR) do
+        local it = Osi.CreateItemTemplateAtPosition(tpl, x, y, z)
+        if it ~= nil then
+            Osi.SetTag(it, "SM_KAEL_GEAR")
+            pcall(Osi.ItemLevelUpTo, it, SM.Level(owner))
+            Osi.ItemToInventory(it, summon, 1, 0, 0)
+            Osi.CharacterEquipItem(summon, it)
+        end
+    end
+end
+function SM.DisarmKael(g)
+    for _, slot in ipairs({ "Weapon", "Shield" }) do
+        local it = Osi.CharacterGetEquippedItem(g, slot)
+        if it ~= nil and not string.find(it, "NULL_", 1, true) and Osi.IsTagged(it, "SM_KAEL_GEAR") == 1 then Osi.ItemRemove(it) end
+    end
+end
+
 local function Dress(summon, owner, rec)
     Osi.CharacterMakeNPC(summon)
     for _, s in ipairs(rec.Skills or {}) do
@@ -213,6 +241,7 @@ local function Dress(summon, owner, rec)
         -- Crimson fog over the crimson shell: the cube-map tint alone was hardly visible (checked in game).
         Osi.ApplyStatus(summon, "SMSET_CRIMSON_LOOK", -1.0, 1, owner)
         Osi.SetTag(summon, "SM_KAEL")
+        ArmKael(summon, owner)
     else
         Osi.ApplyStatus(summon, rec.Elite and "SM_SHADOW_ELITE" or "SM_SHADOW", -1.0, 1, owner)
         Osi.ApplyStatus(summon, TYPE_STATUS[rec.Type or "KNIGHT"] or "SMT_KNIGHT", -1.0, 1, owner)
@@ -421,6 +450,7 @@ end
 -- (Nexus bug, 1.5.0: ~850 XP per dismissed shadow).
 local NO_KILLER = "NULL_00000000-0000-0000-0000-000000000000"
 function SM.Unsummon(g)
+    if Osi.IsTagged(g, "SM_KAEL") == 1 then SM.DisarmKael(g) end  -- his arms never become loot
     Osi.CharacterDie(g, 0, "Physical", NO_KILLER)
 end
 

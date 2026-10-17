@@ -910,6 +910,52 @@ T.Add("kael_fight", function(t)
     t:Check(casts["Target_SMS_KaelStrike"] or casts["Shout_SMS_KaelBanner"] or casts["Shout_SMS_KaelOath"], "Sir Kael uses his own skills")
 end)
 
+-- Sir Kael is armed (sword + shield), and his arms never stay behind as loot (run after shard_quest).
+T.Add("kael_arms", function(t)
+    local h = t:Host()
+    local function kael() for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "KAEL" then return e end end end
+    local e = kael()
+    t:Need(e ~= nil, "Sir Kael in the army (run shard_quest first)")
+    if not e.Summon then SM.SummonOne(h, e.Rec) t:Wait(2000) e = kael() end
+    t:Need(e.Summon ~= nil, "Sir Kael on the field")
+    local w = Osi.CharacterGetEquippedItem(e.Summon, "Weapon")
+    local s = Osi.CharacterGetEquippedItem(e.Summon, "Shield")
+    t:Check(w ~= nil and not string.find(w, "NULL_", 1, true), "Sir Kael holds a sword")
+    t:Check(s ~= nil and not string.find(s, "NULL_", 1, true), "Sir Kael holds a shield")
+    SM.DismissOne(h, e.Summon)
+    t:Wait(2000)
+    local left = 0
+    for _, it in ipairs(Ext.GetAllItems and Ext.GetAllItems() or {}) do if Osi.IsTagged(it, "SM_KAEL_GEAR") == 1 then left = left + 1 end end
+    t:Check(left == 0, "no Kael gear left in the world after he leaves (" .. left .. ")")
+end)
+
+-- Attacks of opportunity: a hunter held in melee by an enemy with the talent stays and fights instead of kiting.
+T.Add("aoo_stay", function(t)
+    local h = t:Host()
+    t:Dismiss()
+    local c = t:Spawn("04866ad8-3d06-444c-8596-6bb609de0e50", { level = 10, dist = 3, angle = 0 })
+    Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "elf corpse")
+    SM.Vars().Shadows[h] = {}
+    SM.DebugArise(h, c)
+    pcall(Osi.SetOnStage, c, 0)
+    t:Wait(1500)
+    local hunter = SM.LiveShadows(h)[1]
+    t:Need(hunter ~= nil and SM.ShadowRole(hunter).Type == "HUNTER", "a shadow hunter")
+    local x, y, z = Osi.GetPosition(hunter)
+    local e = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 6, angle = 90, faction = "Evil NPC", immortal = true })
+    Osi.CharacterAddTalent(e, "AttackOfOpportunity")
+    Osi.TeleportToPosition(e, x + 1.5, y, z, "", 0, 0)
+    t:Wait(800)
+    t:Check(#SM.AIEngaged(hunter) > 0, "the hunter is held by an enemy with attacks of opportunity")
+    local moves = 0
+    t:Fight(e, 2, function(t)
+        local hx, _, hz = Osi.GetPosition(hunter)
+        if math.sqrt((hx - x) ^ 2 + (hz - z) ^ 2) > 2.5 then moves = moves + 1 end
+    end)
+    t:Check(moves == 0, "the hunter did not walk away from the enemy (" .. moves .. " turns moved)")
+end)
+
 T.Add("listeners_once", function(t)
     SM.OnceHits = 0
     Osi.TimerLaunch("SM_TestOnce", 200)

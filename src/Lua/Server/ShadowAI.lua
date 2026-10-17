@@ -318,6 +318,26 @@ Broken = function(owner)
     return #SM.LiveShadows(owner) * 2 <= startSize[owner]
 end
 
+-- Attacks of opportunity (user note 2026-10-17: shadows kept stepping in and out of enemy reach and took free hits).
+-- A shadow next to an enemy with the talent stays and fights it; it leaves only by a jump/burrow (no attack).
+local AOO_REACH = 2.6
+local function Engaged(shadow)
+    local out = {}
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        if g ~= shadow and Osi.CharacterIsDead(g) == 0 and Dist(shadow, g) <= AOO_REACH and Osi.CharacterIsEnemy(shadow, g) == 1
+            and SM.Hurtable(g) then
+            local ok, has = pcall(Osi.CharacterHasTalent, g, "AttackOfOpportunity")
+            if not ok or has == 1 then out[#out + 1] = g end
+        end
+    end
+    return out
+end
+local function CanDisengage(shadow)
+    for _, s in ipairs(MOVE_SKILLS) do if SkillReady(shadow, s) then return true end end
+    return false
+end
+SM.AIEngaged = Engaged
+
 local function Position(shadow, role, owner)
     local mode = SM.OrderMode and owner and SM.OrderMode(owner) or "ATTACK"
     if mode == "ATTACK" and Broken(owner) then
@@ -336,6 +356,11 @@ local function Position(shadow, role, owner)
         end
     end
     if mode == "HOLD" then return false end  -- SM_HOLD keeps them in place; act from where they stand
+    -- Held in melee by an enemy who strikes those who leave: no retreat, kiting or regrouping on foot.
+    if #Engaged(shadow) > 0 and not CanDisengage(shadow) then
+        SM.Log("AI ENGAGED", role, string.sub(shadow, 1, 8), "stays")
+        return false
+    end
     -- Badly wounded: fall back to a necromancer shadow, else to the Monarch (the necromancer heals the weakest first).
     if role ~= "NECRO" and HpPct(shadow) < RETREAT_HP and Osi.CharacterIsInCombat(shadow) == 1 then
         local healer = nil
@@ -419,6 +444,15 @@ Act = function(shadow, moved)
     if skill == nil or Osi.CharacterHasSkill(shadow, skill) ~= 1 then return end
     defendAround = (SM.OrderMode and owner and (SM.OrderMode(owner) == "DEFEND" or Broken(owner))) and owner or nil
     local target = ChooseTarget(shadow, role, skill, owner)
+    -- Held in melee (attacks of opportunity): a melee shadow strikes one of those holding it, not someone further off
+    -- (walking there would give each of them a free hit), and does not spread out.
+    local engaged = Engaged(shadow)
+    if #engaged > 0 and MELEE[role] and not CanDisengage(shadow) then
+        local held = false
+        for _, g in ipairs(engaged) do if g == target then held = true end end
+        if not held then target = Pick(engaged, function(g) return Value(g, owner) end) or target end
+        moved = true  -- no SPREAD walk below
+    end
     -- Spread out: a melee shadow whose target is already taken by another shadow (or that has none in reach) walks to
     -- a free enemy within 8 m instead of queueing behind its allies, then acts there.
     if not moved and MELEE[role] and role ~= "BEAST" and SM.OrderMode(owner) == "ATTACK" and not Broken(owner)

@@ -530,6 +530,12 @@ const toXml = (pick) => '<?xml version="1.0" encoding="utf-8"?>\n<contentList>\n
   strings.map((s) => `\t<content contentuid="${s.handle}">${xmlEsc(pick(s))}</content>`).join('\n') + '\n</contentList>\n';
 write(`${MODS}/Localization/Russian/${MOD.name}.xml`, toXml(colored));
 write(`${MODS}/Localization/English/${MOD.name}.xml`, toXml(coloredEn));
+// Every other game language gets the English text: without its own file the game showed the Russian fallback, and a
+// French player could not get the mod in English (Nexus bug, 1.5.1).
+for (const lang of ['French', 'German', 'Italian', 'Spanish', 'Amlatspanish', 'Polish', 'Portuguesebrazil', 'Czech',
+  'Chinese', 'Chinesetraditional', 'Japanese', 'Korean']) {
+  write(`${MODS}/Localization/${lang}/${MOD.name}.xml`, toXml(coloredEn));
+}
 const missing = strings.filter((s) => s.key && !en[s.key]).map((s) => s.key);
 fs.writeFileSync(path.join(ROOT, 'build', 'strings_ru.json'), JSON.stringify(Object.fromEntries(strings.filter((s) => s.key).map((s) => [s.key, s.text])), null, 1));
 if (missing.length) console.log(`english: ${missing.length} strings untranslated (see build/strings_ru.json)`);

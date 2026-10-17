@@ -735,6 +735,62 @@ T.Add("demo_void", function(t)
     t:Check(true, "demo finished")
 end)
 
+-- Survey (not a regression test): which Voidwoken/creature templates give their shadow abilities.
+T.Add("void_survey", function(t)
+    local LIST = {
+    { "11bbd0b2-3752-458a-bdd3-d13421fe0efc", "Creatures_ShamblingMound_Flower_A" },
+    { "178f2f38-63e4-4a60-bc01-e8675d8d5962", "Creatures_Molespitter_B_Boss" },
+    { "187c09ee-edeb-4246-89bf-89aae0d77244", "Creatures_Voidwoken_GiantInsect_Dominator_A" },
+    { "1c1ca5fc-19c1-4a52-af88-8ee346d72cfe", "Creatures_Voidwoken_Drillworm_A_Hatchling_ABC" },
+    { "1d1754be-c70b-4a53-bd23-7289d6ce8f5d", "Animals_Frog_Merman_A" },
+    { "2a6e2e75-004a-489e-8a25-7edab7a22603", "Creatures_Voidwoken_Spider_A_Poison" },
+    { "322e1731-0527-483a-a9d7-4e44e5ff38f6", "Creatures_Molespitter_C" },
+    { "3325e440-7d5f-40c4-829b-eeee57e1064f", "DW_Voidling_A" },
+    { "598c927b-7fb2-4244-a791-15668fefe715", "Creatures_Voidwoken_Caster_Ice" },
+    { "59b9ecf1-3ca6-440a-a807-edd99319d858", "Creatures_ShamblingMound_Brute_A" },
+    { "5c0f4a3b-1640-4925-8993-826452655435", "Animals_Salamander_A_Voidwoken" },
+    { "5c702815-5a42-43fd-83f8-f6a321803ebe", "Creatures_Voidwoken_Grunt_A" },
+    { "6ce20f23-6b29-4f3e-9b10-81e1d0a1e799", "Creatures_Voidwoken_Grunt_A_Ice" },
+    { "7b733431-c58f-4c85-a163-4cecfa374a19", "Creatures_Voidwoken_Drillworm_A" },
+    { "85e279da-c737-48d0-bd7f-bb5bfd9137f8", "GameMaster_Voidwoken_Easy_Boar" },
+    { "87bd467b-5eb3-4d79-aac5-fcc35785fa1a", "QUEST_RC_BF_TheBears_Bear_A_Voidwoken" },
+    { "8d10d59e-2060-43d9-8345-3222e3b3c424", "Creatures_Voidwoken_Alan_A_Boss" },
+    { "9b929973-72a8-4e06-9357-acfcf3278f5e", "Creatures_Voidwoken_Drillworm_A_Hatchling_B" },
+    { "a0f68491-6af5-4190-9c45-c4559d29c08f", "Animals_Bear_A_Voidwoken" },
+    { "a107c32a-649a-4bd8-b03a-fb22b1ed6a1e", "GameMaster_Voidwoken_Easy_Molespitter_Poison" },
+    { "a23b5b36-3b78-4b57-b632-21414173c4cc", "Creatures_ShamblingMound_Tank_A" },
+    { "a8ed7933-5f69-4213-a571-ae151cc68322", "Creatures_Molespitter_B" },
+    { "aa02c121-3200-44ce-a9e9-d22c46ac848e", "Creatures_Voidwoken_Caster" },
+    { "abf2b100-4c67-433d-b1b6-d9077666dd70", "Creatures_Molespitter_A" },
+    { "b47abaf4-fc1b-4070-b2e4-49d1476f26c2", "Creatures_ShamblingMound_FlowerBig_A" },
+    { "b7ebea68-d4bf-4b8b-bace-f400f2448c94", "Creatures_Voidwoken_Troll_A_Ice" },
+    { "b84112a6-b3b7-476b-b5cc-1c9c5deb1ba1", "Creatures_Voidwoken_Merman_A" },
+    { "ba7a08c9-cc48-4586-8fed-871a18f73831", "Creatures_ShamblingMound_Ranger_A" },
+    { "c8b96409-5ce4-4f83-80f0-b83084efcd60", "Creatures_Voidwoken_Drillworm_B" },
+    { "df421d91-2be6-4388-b3d9-fa01d915f346", "Animals_Turtle_A_Voidwoken" },
+    { "e1e91da4-e8f7-41dc-9c1f-9ea77c5e62d8", "Creatures_Voidwoken_Spider_A" },
+    { "e3727ad8-152c-4d2a-8c71-8093a5e68839", "Creatures_Voidwoken_Troll_A" },
+    { "e63a712f-fc87-4469-8848-fd8941043afd", "Summons_Plant" },
+    { "e9f49cf8-ac0d-4d18-8c0b-04c241c52323", "Animals_Frog_Merman_A_Giant" },
+    { "eadd1f24-ce0b-42b7-b746-a0a0efd66436", "GameMaster_Voidwoken_Easy_Bear" },
+    { "f1627264-de8d-4794-b090-da63d95f11b5", "Creatures_ShamblingMound_Grunt_A" },
+    { "f9919c26-f527-46d4-9b61-05a425ca2c70", "ARX_Sewers_SpiderSpawn" },
+    }
+    for _, e in ipairs(LIST) do
+        local hx, hy, hz = Osi.GetPosition(t:Host())
+        local c = Osi.CharacterCreateAtPosition(hx + 6, hy, hz + 6, e[1], 0)
+        if c then
+            c = SM.Guid(c)
+            t:Wait(300)
+            local n = SM.NativeSkills(c) or {}
+            local tags = {}
+            for _, tg in ipairs({ "VOIDWOKEN", "DRILLWORM", "ALANBIRD", "VOIDSECT", "MERMAN" }) do if Osi.IsTagged(c, tg) == 1 then tags[#tags + 1] = tg end end
+            t:Note((#n > 0 and "HAS " or "NONE ") .. e[2] .. " [" .. table.concat(tags, ",") .. "] " .. table.concat(n, ", "))
+            Osi.SetOnStage(c, 0)
+        else t:Note("FAILSPAWN " .. e[2]) end
+    end
+end)
+
 T.Add("listeners_once", function(t)
     SM.OnceHits = 0
     Osi.TimerLaunch("SM_TestOnce", 200)

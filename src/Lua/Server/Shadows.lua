@@ -134,33 +134,46 @@ SM.Bind = Bind
 -- their skills personally, not from the template the shadow is summoned from, so they are read off the corpse at
 -- binding time and given back to every summon. The engine's AI spends the shadow's AP on them after our order.
 local NATIVE_MAX = 4
-local NATIVE_SKIP = { "Summon", "Resurrect", "Teleport", "Polymorph", "_SM_", "_SMS_", "Sneak", "Dummy", "Cheat", "Quest" }
--- Monsters whose abilities the game gives them by level placement or story, not in the template (Voidwoken bosses
--- and beasts): their own abilities by family tag, so their shadows fight like them (user note 2026-10-17: the
--- drillworm shadow neither burrowed nor used its abilities).
-local FAMILY_SKILLS = {
-    DRILLWORM = { "Jump_EnemyDrillwormBurrow", "Projectile_EnemyDrillwormSpit", "Cone_EnemyDrillwormBreath" },
-    ALANBIRD = { "Projectile_EnemyFire_Alan", "ProjectileStrike_EnemyMeteorShower_Alan", "Jump_EnemyCurseDive_Alan", "Target_EnemyCurse_Alan" },
-    VOIDSECT = { "Target_InsectShockingTouch", "Projectile_InsectLightningBolt", "Target_InsectFreezingTouch", "Shout_InsectAdrenaline" },
-    MERMAN = { "Projectile_EnemyIceShard", "Target_EnemyWinterBlast", "Shout_EnemyIcebreaker" },
+local NATIVE_SKIP = { "Summon", "Resurrect", "Teleport", "Polymorph", "Suicide", "_SM_", "_SMS_", "Sneak", "Dummy", "Cheat", "Quest" }
+-- Creatures the game gives no skills in their template (they get them by level placement or story): their kin's own
+-- abilities, matched by a word in the template name, so every variant of a kind is covered (user note 2026-10-17:
+-- the drillworm shadow neither burrowed nor used its abilities). Checked on 37 creature templates (test void_survey).
+-- Order matters: the first word that matches wins ("Frog_Merman" is a frog, not the Merman boss).
+local KIN_SKILLS = {
+    { "Drillworm", { "Jump_EnemyDrillwormBurrow", "Projectile_EnemyDrillwormSpit", "Cone_EnemyDrillwormBreath" } },
+    { "Alan", { "Projectile_EnemyFire_Alan", "ProjectileStrike_EnemyMeteorShower_Alan", "Jump_EnemyCurseDive_Alan", "Target_EnemyCurse_Alan" } },
+    { "GiantInsect", { "Target_InsectShockingTouch", "Projectile_InsectLightningBolt", "Target_InsectFreezingTouch", "Shout_InsectAdrenaline" } },
+    { "Frog", { "Projectile_EnemyFrogPoisonBall", "Projectile_EnemyLightningBolt_Frog", "Jump_EnemyTacticalRetreat_Frog" } },
+    { "Merman", { "Projectile_EnemyIceShard", "Target_EnemyWinterBlast", "Shout_EnemyIcebreaker" } },
+    { "Spider", { "Jump_EnemySpiderBurrow", "Shout_EnemySpiderLegs", "Projectile_EnemySpiderlingExplosion" } },
+    { "Voidling", { "Projectile_EnemyGreenVoidlingExplosion" } },
+    { "Bear", { "Quake_EnemyEarthquake_Bear" } },
+    { "Troll", { "Cone_EnemyGroundSmash_Troll", "Projectile_TrollPyroclasticRock", "Shout_EnemyIgnition_Troll", "Target_EnemyCleanseWounds_Troll" } },
+    { "Turtle", { "Rush_EnemyTurtleBatteringRam", "Projectile_EnemyTurtleBubbles", "Target_EnemyTurtleRockSpikes" } },
+    { "Salamander", { "Cone_EnemyFlamebreath_Salamander" } },
+    { "Molespitter", { "Projectile_MolespitterPyroclasticRock", "Cone_EnemyFlamebreath" } },
+    { "ShamblingMound", { "Projectile_EnemyAcidSpores", "Cone_EnemyGroundSmash", "Target_EnemyCripplingBlow_Shambling", "Target_EnemyFortify_Shambling" } },
+    { "Boar", { "Rush_BullRush" } },
 }
 local function NativeSkills(corpse)
     local ch = Ext.GetCharacter(corpse)
     local ok, list = pcall(function() return ch:GetSkills() end)
     if not ok or type(list) ~= "table" then list = {} end
-    for tag, skills in pairs(FAMILY_SKILLS) do
-        if Osi.IsTagged(corpse, tag) == 1 then
-            local merged = {}
-            for _, s in ipairs(skills) do merged[#merged + 1] = s end
-            for _, s in ipairs(list) do merged[#merged + 1] = s end
-            list = merged
+    local function pick(from)
+        local out = {}
+        for _, s in ipairs(from) do
+            local keep = type(s) == "string" and s:match("^(%a+)_") ~= nil
+            for _, bad in ipairs(NATIVE_SKIP) do if keep and string.find(s, bad, 1, true) then keep = false end end
+            if keep and Ext.GetStat(s) ~= nil and #out < NATIVE_MAX then out[#out + 1] = s end
         end
+        return out
     end
-    local out = {}
-    for _, s in ipairs(list) do
-        local keep = type(s) == "string" and s:match("^(%a+)_") ~= nil
-        for _, bad in ipairs(NATIVE_SKIP) do if keep and string.find(s, bad, 1, true) then keep = false end end
-        if keep and Ext.GetStat(s) ~= nil and #out < NATIVE_MAX then out[#out + 1] = s end
+    local out = pick(list)
+    if #out == 0 then  -- nothing usable of its own: the kin's abilities
+        local tpl = Osi.GetTemplate(corpse) or ""
+        for _, kin in ipairs(KIN_SKILLS) do
+            if string.find(tpl, kin[1], 1, true) then out = pick(kin[2]) break end
+        end
     end
     return #out > 0 and out or nil
 end

@@ -105,4 +105,48 @@ const BOOKS = [
       '<i>Daeron\'s words before the seal. They were passed from shadow to shadow until someone wrote them down.</i><br><br>To whoever finds the shard.<br><br>I do not know your name. I know only that you are strong – or the shard would have passed you by.<br><br>They will tell you that you hold the dead. That is true. They will say it offends the gods. Perhaps that is true too. But remember: those you hold fight for you because you did not let them vanish. Do not forget it when you give an order.<br><br>I failed. I wanted rest for Issar and got a seal. You are not bound to walk my path. You are not bound to avenge me. You owe me nothing at all.<br><br>But if one day the thing that devours everything comes – stand. The host will stand with you. It cannot be eaten.<br><br>– Daeron, the First Shadow Sovereign'] },
 ];
 
-module.exports = { GREETINGS, TALK, BOOKS };
+// Quest «Осколки Даэрона» (docs/LORE.md §9): a shard of memory drops when the heir binds an elite shadow (one per act,
+// the earliest not found yet, never above the current act). It is a readable item; the merchant takes it and the
+// heir gets a part of Daeron's strength (status SM_SHARD_<n>; the 4th brings Sir Kael Orven into the army).
+const SHARDS = [
+  { n: 1, title: ['Осколок памяти: Последний закат', 'Shard of Memory: The Last Sunset'],
+    text: [
+      '<i>Обрывок чужой памяти. Он холодный на ощупь и пахнет дымом.</i><br><br>Город горит. Я стою на стене и смотрю, как огонь доедает то, что не доели враги. Моё королевство было маленьким. Мы никому не мешали. Это не спасло.<br><br>У моих ног лежит стражник. Совсем мальчишка, он просил меня поставить его на стену. Я поставил.<br><br>Я вижу, как от него поднимается тень. Она ещё держит копьё. Она ещё смотрит на ворота. Она не знает, что всё кончено.<br><br>Я протягиваю руку и говорю: «Останься».<br><br>И она остаётся.',
+      '<i>A fragment of someone else\'s memory. It is cold to the touch and smells of smoke.</i><br><br>The city burns. I stand on the wall and watch the fire finish what the enemy left. My kingdom was small. We stood in no one\'s way. It did not save us.<br><br>A guard lies at my feet. Just a boy; he begged me to put him on the wall. I did.<br><br>I see a shadow rise from him. It still holds the spear. It still watches the gate. It does not know that it is over.<br><br>I reach out my hand and say: "Stay."<br><br>And it stays.'],
+    reply: [
+      '*Тень берёт осколок, и он тает в её ладонях чёрным дымом. Дым тянется к вам.* Его первая тень. С неё всё началось. Теперь вы будете помнить чуть больше, чем помнили.',
+      '*The shadow takes the shard, and it melts in its palms into black smoke. The smoke reaches for you.* His first shadow. That is where it all began. Now you will remember a little more than you did.'],
+    reward: ['Память о закате', 'Memory of the Sunset', 'Обрывок памяти Первого Повелителя: Память +1.', 'A fragment of the First Sovereign\'s memory: Memory +1.', { Memory: 1 }] },
+  { n: 2, title: ['Осколок памяти: Тень, что просила покоя', 'Shard of Memory: The Shadow That Asked for Rest'],
+    text: [
+      '<i>Обрывок памяти Даэрона. Он тяжелее, чем должен быть.</i><br><br>Илна держала южные ворота до конца. Мне сказали об этом, когда всё уже кончилось.<br><br>Её тень стояла над ней. Я узнал бы её из тысячи: она всегда держала голову чуть набок, когда о чём-то думала.<br><br>Я мог связать её. Одно слово, и моя дочь осталась бы со мной навсегда. Рать уже была большой. Никто бы не осудил.<br><br>Тень повернулась ко мне. Тени не говорят, но я понял. Она устала. Она хотела уйти.<br><br>Я опустил руку.<br><br>В тот же вечер я велел писцу добавить в Устав четвёртый пункт.',
+      '<i>A fragment of Daeron\'s memory. It is heavier than it should be.</i><br><br>Ilna held the south gate to the end. They told me when it was already over.<br><br>Her shadow stood over her. I would have known it among a thousand: she always tilted her head a little when she was thinking.<br><br>I could have bound her. One word, and my daughter would have stayed with me for ever. The host was already large. No one would have judged.<br><br>The shadow turned to me. Shadows do not speak, but I understood. She was tired. She wanted to go.<br><br>I lowered my hand.<br><br>That same evening I told the scribe to add a fourth article to the Code.'],
+    reply: [
+      '*Тень долго держит осколок, прежде чем отпустить.* Илна. Мы не говорили о ней при нём. Теперь вы знаете, почему тень, что просит покоя, отпускают. Пусть его выдержка станет вашей.',
+      '*The shadow holds the shard a long time before letting it go.* Ilna. We never spoke of her in front of him. Now you know why a shadow that asks for rest is let go. May his restraint become yours.'],
+    reward: ['Устав в крови', 'The Code in the Blood', 'Обрывок памяти Первого Повелителя: Лидерство +1.', 'A fragment of the First Sovereign\'s memory: Leadership +1.', { Leadership: 1 }] },
+  { n: 3, title: ['Осколок памяти: Свет Семерых', 'Shard of Memory: The Light of the Seven'],
+    text: [
+      '<i>Обрывок памяти Даэрона. Смотреть на него больно, как на солнце.</i><br><br>Свет. Только свет, со всех сторон, и в нём нет ни одной тени.<br><br>Они тянут. Это не боль, это хуже: будто из тебя вынимают всё, чем ты был, и оставляют только оболочку. Я чувствую, как моя тень трескается.<br><br>Они не смотрят на мелочи. Боги никогда не смотрят на мелочи.<br><br>Самый малый осколок я успеваю спрятать туда, куда свет не заглядывает: в тень собственного меча. Меч упадёт, его подберут, продадут, забудут. Пусть. Однажды его возьмёт рука, в которой горит остальное.<br><br>Тогда меч узнает её.',
+      '<i>A fragment of Daeron\'s memory. Looking at it hurts, like looking at the sun.</i><br><br>Light. Only light, on every side, and not a single shadow in it.<br><br>They pull. It is not pain, it is worse: as if everything you were is drawn out of you, leaving only the shell. I feel my shadow cracking.<br><br>They do not look at small things. Gods never look at small things.<br><br>The smallest shard I manage to hide where the light does not reach: in the shadow of my own sword. The sword will fall, someone will pick it up, sell it, forget it. Let them. One day a hand will take it in which the rest is burning.<br><br>Then the sword will know it.'],
+    reply: [
+      '*Тень смотрит на осколок так, будто он обжигает.* Он спрятал часть себя в клинке. Если вы когда-нибудь держали его меч, вы знаете, о чём я. Возьмите и эту частицу.',
+      '*The shadow looks at the shard as if it burned.* He hid a part of himself in the blade. If you have ever held his sword, you know what I mean. Take this piece too.'],
+    reward: ['Отблеск Раскола', 'Glimmer of the Shattering', 'Обрывок памяти Первого Повелителя: Призывание +1.', 'A fragment of the First Sovereign\'s memory: Summoning +1.', { Summoning: 1 }] },
+  { n: 4, title: ['Осколок памяти: Последний приказ', 'Shard of Memory: The Last Order'],
+    text: [
+      '<i>Последний обрывок памяти Даэрона. Он тёплый.</i><br><br>Они дали мне время попрощаться. Боги бывают великодушны, когда уже победили.<br><br>Каэл стоит передо мной в алом. Он не помнит, как выглядело его лицо, но помнит своё имя и свою клятву.<br><br>«Я ухожу, Каэл. Не знаю куда».<br><br>Он молчит. Он давно молчит.<br><br>«Слушай мой последний приказ. Жди. Сколько понадобится. Когда придёт тот, кого выберет осколок, служи ему, как служил Иссару. Ни шагу назад».<br><br>Каэл опускается на колено. Это единственный ответ, который мне нужен.',
+      '<i>The last fragment of Daeron\'s memory. It is warm.</i><br><br>They gave me time to say farewell. Gods can be generous once they have won.<br><br>Kael stands before me in crimson. He no longer remembers what his face looked like, but he remembers his name and his oath.<br><br>"I am leaving, Kael. I do not know where."<br><br>He is silent. He has been silent for a long time.<br><br>"Hear my last order. Wait. As long as it takes. When the one the shard chooses comes, serve him as you served Issar. Not one step back."<br><br>Kael kneels. It is the only answer I need.'],
+    reply: [
+      '*Тень замирает. Из темноты за её спиной медленно выступает фигура в алом.* Он ждал. Всё это время он ждал. Сир Каэл Орвен, наследник. Последний приказ исполнен.',
+      '*The shadow freezes. From the dark behind it a figure in crimson slowly steps forward.* He waited. All this time he waited. Sir Kael Orven, heir. The last order is fulfilled.'],
+    reward: ['Последний приказ', 'The Last Order', 'Все осколки памяти Первого Повелителя собраны. Сир Каэл Орвен служит вам.', 'All shards of the First Sovereign\'s memory are gathered. Sir Kael Orven serves you.', {}] },
+];
+
+// The hook: the merchant tells where to look (act 1 on).
+TALK.splice(3, 0, { act: 1, key: 'shards',
+  q: ['Как мне узнать о нём больше?', 'How can I learn more about him?'],
+  a: ['*Тень медлит.* Его тень расколота, наследник. Осколки цепляются за сильную волю. Пленяйте тех, чья воля не растаяла, тех, что встают элитными тенями. Иногда в них застревает кусок его памяти. Принесите его мне. Я верну его туда, где ему место.',
+      '*The shadow hesitates.* His shadow is shattered, heir. The shards cling to a strong will. Bind those whose will did not fade, those who rise as elite shadows. Sometimes a piece of his memory is caught in them. Bring it to me. I will return it where it belongs.'] });
+
+module.exports = { GREETINGS, TALK, BOOKS, SHARDS };

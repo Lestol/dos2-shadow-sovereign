@@ -54,6 +54,10 @@ local function OnRestock(trader)
         end
     end
     GiveGoods(trader, "ST_SM_Shop_T" .. tier, level)
+    -- Lore books by the furthest act reached, like the merchant's talk (Merchants.lua OpenLore).
+    local act = 0
+    for n = 1, 4 do if Osi.GlobalGetFlag("SM_LoreAct_" .. n) == 1 then act = n end end
+    if act > 0 then GiveGoods(trader, "ST_SM_Lore_A" .. act, level) end
     SM.Log("restock", SM.DisplayName(trader), ch.CurrentLevel, "tier", tier)
 end
 

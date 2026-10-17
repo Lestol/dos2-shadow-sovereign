@@ -236,8 +236,10 @@ for (const b of BOOKS) {
 }
 // Lore books (src/Lore/lore.js, canon in docs/LORE.md): readable books sold by the shadow merchants.
 const LORE = require(path.join(ROOT, 'src', 'Lore', 'lore.js'));
+// Everything readable: the lore books (sold) and the quest's memory shards (dropped by elite shadows, ShadowQuest.lua).
+const LORE_READ = [...LORE.BOOKS, ...LORE.SHARDS.map((x) => ({ id: 'Shard' + x.n, title: x.title, text: x.text, icon: 'Item_LOOT_Source_Orb_White', value: 0 }))];
 const loreStat = (b) => 'LORE_SM_' + b.id;
-for (const b of LORE.BOOKS) {
+for (const b of LORE_READ) {
   objectTxt += `new entry "${loreStat(b)}"\ntype "Object"\nusing "Gen_Book"\ndata "RootTemplate" "${uuidFrom('lore:' + b.id)}"\n` +
     `data "Act part" "1"\ndata "Value" "${b.value}"\ndata "MinAmount" "1"\ndata "MaxAmount" "1"\ndata "Priority" "1"\ndata "MinLevel" "1"\n\n`;
 }
@@ -284,7 +286,7 @@ for (const b of BOOKS) {
 // The text is a TranslatedStringKey with UUID = BookId (Mods/<mod>/Localization/SM_Books.lsb, written below).
 const LORE_BOOK_BASE = '023c4408-db24-46de-b91f-a944eedb1c44';
 const loreKeys = [];
-for (const b of LORE.BOOKS) {
+for (const b of LORE_READ) {
   let n = cutNode(vanillaNode(LORE_BOOK_BASE));
   const nameH = handleFrom('lorename:' + b.id), descH = handleFrom('loredesc:' + b.id), textH = handleFrom('lorebook:' + b.id);
   strings.push({ handle: nameH, text: b.title[0], key: 'lorename:' + b.id }, { handle: descH, text: 'Прочтите, чтобы узнать больше.', key: 'loredesc' },
@@ -321,6 +323,7 @@ const LUA_TEXT = {
   act_vanguard_off: '*Убрать из авангарда.*', act_banish: '*Изгнать из войска навсегда.*', act_back: '*Назад.*',
   banish_yes: '*Да, изгнать навсегда: %s.*', banish_no: '*Нет, оставить.*', banished: '%s покидает войско навсегда',
   army_limit: 'Войско на поле: не больше %d',
+  shardFound: 'Из тени выпал осколок памяти Первого Повелителя', kael: 'Сир Каэл Орвен',
   order_ATTACK: 'Войско: атака', order_DEFEND: 'Войско: защита', order_HOLD: 'Войско: держать позицию',
   dismiss: 'Вернитесь в мою тень', noShadowsNear: 'Рядом нет теней – навык не потрачен', noEnemiesNear: 'Рядом нет врагов – навык не потрачен', alreadyHidden: 'Войско уже в тени', absorbed: 'Тень поглощена',
   type_SPAWN: 'Теневое отродье', type_NECRO: 'Теневой некромант', type_BEAST: 'Теневой зверь', type_HUNTER: 'Теневой охотник',
@@ -384,7 +387,7 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
     editorData: [{}],
     setflags: [flagGroups((startTrade ? [['Character', 'StartTrade', true]] : []).concat(flags.set || []))],
   });
-  const hub = ['ask', ...LORE.TALK.map((t) => 'lq_' + t.key), 'leave'];
+  const hub = ['ask', ...LORE.SHARDS.map((x) => 'lq_shard_' + x.n), ...LORE.TALK.map((t) => 'lq_' + t.key), 'leave'];
   const dialog = {
     save: {
       header: { time: 0, version: '2.0.8.2' },
@@ -403,6 +406,10 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
               ...LORE.TALK.map((t) => node('lq_' + t.key, 'TagQuestion', 1, t.q[0], ['la_' + t.key], false, false,
                 t.act > 1 ? { check: [['Global', 'SM_LoreAct_' + t.act, true]] } : {})),
               ...LORE.TALK.map((t) => node('la_' + t.key, 'TagAnswer', 0, t.a[0], hub)),
+              // Quest: a found shard (Global SM_ShardHave_<n>, ShadowQuest.lua) is handed over; the answer sets SM_ShardGive_<n>.
+              ...LORE.SHARDS.map((x) => node('lq_shard_' + x.n, 'TagQuestion', 1, 'Вот осколок памяти: «' + x.title[0].replace(/^[^:]+: /, '') + '».', ['la_shard_' + x.n], false, false,
+                { check: [['Global', 'SM_ShardHave_' + x.n, true], ['Global', 'SM_ShardDone_' + x.n, false]] })),
+              ...LORE.SHARDS.map((x) => node('la_shard_' + x.n, 'TagAnswer', 0, x.reply[0], hub, false, false, { set: [['Global', 'SM_ShardGive_' + x.n, true]] })),
               node('leave', 'TagQuestion', 1, '*Уйти.*', [], true),
             ],
           }],
@@ -470,13 +477,18 @@ const bookRow = (b) => `new subtable "1,1"\nobject category "I_${bookStat(b)}",1
 const gearRow = (g) => `new subtable "1,1"\nobject category "I_${g}",1,0,0,0,0,1,0,0\n`;
 let tt = 'treasure itemtypes "Common","Uncommon","Rare","Epic","Legendary","Divine","Unique"\n\n';
 for (let tier = 1; tier <= 4; tier++) {
-  const books = BOOKS.filter((x) => x.act <= tier).map(bookRow).join('') +
-    LORE.BOOKS.filter((x) => x.tier <= tier).map((x) => `new subtable "1,1"\nobject category "I_${loreStat(x)}",1,0,0,0,0,0,0,0\n`).join('');
+  const books = BOOKS.filter((x) => x.act <= tier).map(bookRow).join('');
   const gear = [...(GEAR[tier - 1] || []), ...GEAR[tier]].map(gearRow).join('');
   tt += `new treasuretable "ST_SM_Books_T${tier}"\n${books}\n`;
   tt += `new treasuretable "ST_SM_Gear_T${tier}"\n${gear}\n`;
   // Shadow merchant: books + gear of the tier + vanilla trader gold (to buy the player's loot).
   tt += `new treasuretable "ST_SM_Shop_T${tier}"\n${books}${gear}new subtable "1,1"\nobject category "Trader Gold",1,0,0,0,0,0,0,0\n\n`;
+}
+// Lore books follow the story, not the level (the merchant tells it act by act): ST_SM_Lore_A<act>, cumulative,
+// added by Traders.lua for the furthest act reached (Global SM_LoreAct_<n>). Book `tier` in lore.js = its act.
+for (let act = 1; act <= 4; act++) {
+  tt += `new treasuretable "ST_SM_Lore_A${act}"\n` + LORE.BOOKS.filter((x) => x.tier <= act)
+    .map((x) => `new subtable "1,1"\nobject category "I_${loreStat(x)}",1,0,0,0,0,0,0,0\n`).join('') + '\n';
 }
 write(path.join(PUB, 'Stats', 'Generated', 'TreasureTable.txt'), tt);
 
@@ -569,9 +581,15 @@ const EN_FILE = path.join(SRC, 'i18n', 'en.json');
 const en = { ...GEAR.EN, ...(fs.existsSync(EN_FILE) ? JSON.parse(fs.readFileSync(EN_FILE, 'utf8')) : {}) };
 // Lore (src/Lore/lore.js carries both languages).
 en.loredesc = 'Read it to learn more.';
-for (const b of LORE.BOOKS) { en['lorename:' + b.id] = b.title[1]; en['lorebook:' + b.id] = b.text[1]; }
+for (const b of LORE_READ) { en['lorename:' + b.id] = b.title[1]; en['lorebook:' + b.id] = b.text[1]; }
 LORE.GREETINGS.forEach((g) => { en['dlg:greet_' + g.act] = g.en; });
 for (const t of LORE.TALK) { en['dlg:lq_' + t.key] = t.q[1]; en['dlg:la_' + t.key] = t.a[1]; }
+for (const x of LORE.SHARDS) {
+  en['dlg:lq_shard_' + x.n] = 'Here is a shard of memory: "' + x.title[1].replace(/^[^:]+: /, '') + '".';
+  en['dlg:la_shard_' + x.n] = x.reply[1];
+  en['SM_SHARD_' + x.n + '_DisplayName'] = x.reward[1];
+  en['SM_SHARD_' + x.n + '_Description'] = x.reward[3];
+}
 for (const b of BOOKS) if (en[`${b.skill}_DisplayName`]) en[`book:${b.skill}`] = `Skillbook: ${en[`${b.skill}_DisplayName`]}`;
 // Tooltip colours (Odinblade-style): effect names purple, physical gold, magic blue, numbers green – negative numbers
 // (debuffs: «−20%») red, sign included.
@@ -624,6 +642,7 @@ write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-
   `SM.TierLevel = { ${Object.values(TIER_LEVEL).join(', ')} }  -- tier N of class goods opens at this Monarch level\n` +
   'SM.Texts = {\n' + Object.entries(LUA_TEXT).map(([k, t]) => `    ${k} = { "${handleFrom('lua:' + k)}", "${t}" },`).join('\n') + '\n}\n' +
   `SM.ArmyMenu = { Dialog = "${ARMY_DIALOG}", Slots = { ${Array.from({ length: ARMY_SLOTS }, (_, i) => '"' + handleFrom('dlg:army_slot_' + (i + 1)) + '"').join(', ')} } }\n` +
+  `SM.ShardTemplates = { ${LORE.SHARDS.map((x) => '"' + uuidFrom('lore:Shard' + x.n) + '"').join(', ')} }  -- quest items (ShadowQuest.lua)\n` +
   // Class gear with its sales tier (in-game tests roll every item from its tier table).
   'SM.Gear = {\n' + [1, 2, 3, 4].flatMap((t) => GEAR[t].map((id) => `    { Id = "${id}", Tier = ${t} },`)).join('\n') + '\n}\n' +
   'SM.MerchantTemplates = {\n' +

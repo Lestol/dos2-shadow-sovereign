@@ -61,6 +61,10 @@ const STATUSES = [
   ['SM_DEVOTION', 'Вечная преданность', 'Вампиризм +25%.', 'Skill_Summoning_SoulMate', 'Green',
     { LifeSteal: 25 }, { StatusEffect: 'SM_FX_DevotionAura:Dummy_BodyFX' }],
 ];
+// Quest «Осколки Даэрона» (src/Lore/lore.js SHARDS): a permanent gift on the Sovereign for each returned shard.
+for (const s of require('../src/Lore/lore.js').SHARDS) {
+  STATUSES.push([`SM_SHARD_${s.n}`, s.reward[0], s.reward[2], 'Skill_Summoning_ShadowInfusion', 'Purple', s.reward[4], {}]);
+}
 
 // Set bonuses (tools/gengear.js SETS): SMSET_<KEY>_<n> on the wearer, SMSET_<KEY>_<n>_S on each of his shadows,
 // SMSET_<KEY>_<n>_AURA on enemies near the wearer (SetBonuses.lua refreshes it; AuraEnemies on a scripted status

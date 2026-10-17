@@ -208,6 +208,10 @@ local function Dress(summon, owner, rec)
     Bind(summon, owner)
     Osi.SetTag(summon, "SM_SHADOW")
     Osi.ApplyStatus(summon, rec.Elite and "SM_SHADOW_ELITE" or "SM_SHADOW", -1.0, 1, owner)
+    if rec.Unique == "KAEL" then  -- Sir Kael in his crimson (haze + the crimson set's flame aura)
+        Osi.ApplyStatus(summon, "SMSET_CRIMSON_LOOK", -1.0, 1, owner)
+        Osi.ApplyStatus(summon, "SMSET_CRIMSON_FULL", -1.0, 1, owner)
+    end
     Osi.ApplyStatus(summon, TYPE_STATUS[rec.Type or "KNIGHT"] or "SMT_KNIGHT", -1.0, 1, owner)
     if SM.OrderMode and SM.OrderMode(owner) == "HOLD" then Osi.ApplyStatus(summon, "SM_HOLD", -1.0, 1, owner) end
     local title = TypeName(rec.Type)
@@ -276,6 +280,7 @@ local function AddToRoster(owner, rec)
     end
     vars.Shadows[owner] = roster
 end
+SM.AddToRoster = AddToRoster
 
 local function OnArise(caster, corpse)
     local vars = SM.Vars()
@@ -323,6 +328,7 @@ local function OnArise(caster, corpse)
         Skills = NativeSkills(corpse),
     }
     AddToRoster(caster, rec)
+    if rec.Elite and SM.OnEliteBound then pcall(SM.OnEliteBound, caster) end  -- quest: a shard of memory may drop
     Osi.CharacterStatusText(caster, SM.T("rise"))
 
     if #LiveShadows(caster) < ArmyCap(caster) then

@@ -840,6 +840,49 @@ T.Add("army_menu_options", function(t)
     pcall(Osi.DialogRequestStop, h)
 end)
 
+-- Quest «Осколки Даэрона»: shards drop by act (no shard above the furthest act), hand-over gives the gifts, the 4th
+-- brings Sir Kael. Resets the quest flags first (test profile only).
+T.Add("shard_quest", function(t)
+    local h = t:Host()
+    local function has(n)
+        local c = 0
+        for _, it in ipairs(Ext.GetCharacter(h):GetInventoryItems()) do if Ext.GetItem(it).StatsId == "LORE_SM_Shard" .. n then c = c + 1 end end
+        return c
+    end
+    t:Level(13)
+    if Osi.CharacterGetAbility(h, "Summoning") < 6 then Osi.CharacterAddAbility(h, "Summoning", 6 - Osi.CharacterGetAbility(h, "Summoning")) end
+    for n = 1, 4 do
+        for _, f in ipairs({ "SM_ShardHave_", "SM_ShardDone_", "SM_LoreAct_" }) do Osi.GlobalClearFlag(f .. n) end
+        Osi.RemoveStatus(h, "SM_SHARD_" .. n)
+        pcall(Osi.ItemTemplateRemoveFrom, SM.ShardTemplates[n], h, 5)
+    end
+    local roster = SM.Vars().Shadows[h] or {}
+    for i = #roster, 1, -1 do if roster[i].Unique == "KAEL" then table.remove(roster, i) end end
+    SM.OpenLore("FJ_FortJoy_Main")
+    t:Check(SM.OnEliteBound(h) == 1, "act 1: the first elite gives shard 1")
+    t:Check(SM.OnEliteBound(h) == nil, "act 1: no second shard yet")
+    t:Wait(500)
+    t:Check(has(1) > 0, "shard 1 is in the inventory")
+    SM.OpenLore("ARX_Main")
+    for n = 2, 4 do t:Check(SM.OnEliteBound(h) == n, "act 4: shard " .. n .. " drops") end
+    local mem = Ext.GetCharacter(h).Stats.Memory
+    for n = 1, 4 do Osi.GlobalSetFlag("SM_ShardGive_" .. n); t:Wait(400) end
+    t:Wait(1500)
+    for n = 1, 4 do
+        t:Check(Osi.GlobalGetFlag("SM_ShardDone_" .. n) == 1 and Osi.HasActiveStatus(h, "SM_SHARD_" .. n) == 1, "shard " .. n .. " handed over, gift on")
+        t:Check(has(n) == 0, "shard " .. n .. " taken from the inventory")
+    end
+    t:Check(Ext.GetCharacter(h).Stats.Memory == mem + 1, "Memory +1 (" .. mem .. " -> " .. Ext.GetCharacter(h).Stats.Memory .. ")")
+    local kael
+    for _, r in ipairs(SM.Vars().Shadows[h] or {}) do if r.Unique == "KAEL" then kael = r end end
+    t:Check(kael ~= nil and kael.Elite, "Sir Kael is in the army")
+    local up = false
+    for _, e in ipairs(SM.ArmyList(h)) do if e.Rec == kael and e.Summon then up = e.Summon end end
+    t:Check(up, "Sir Kael stands on the field")
+    if up then t:Check(Osi.HasActiveStatus(up, "SMSET_CRIMSON_LOOK") == 1, "Sir Kael wears crimson") end
+    t:Shot("kael")
+end)
+
 T.Add("listeners_once", function(t)
     SM.OnceHits = 0
     Osi.TimerLaunch("SM_TestOnce", 200)

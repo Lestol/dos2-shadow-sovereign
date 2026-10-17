@@ -40,6 +40,8 @@
   "lua:banish_no": "*No, keep it.*",
   "lua:banished": "%s leaves the army forever",
   "lua:army_limit": "Army on the field: at most %d",
+  "lua:shardFound": "A shard of the First Sovereign's memory fell from the shadow",
+  "lua:kael": "Sir Kael Orven",
   "dlg:army_menu": "*The shadows of your army await orders.* Whom to call, whom to dismiss?",
   "dlg:army_all": "*Call the strongest, as many as the army can hold.*",
   "dlg:army_none": "*Send everyone back into the shadow.*",

@@ -4,13 +4,19 @@
 
 local SLOTS = { "Helmet", "Breast", "Gloves", "Leggings", "Boots", "Belt", "Amulet", "Ring", "Ring2", "Weapon", "Shield" }
 
-local function Worn(char)
+-- Character creation dresses the hero in "<piece>_Preview" copies without boosts (their stats were counted into the
+-- points to distribute — user note 2026-10-15). They count only for the set's look (forLook), never for bonuses.
+local function Worn(char, forLook)
     local have = {}
     for _, slot in ipairs(SLOTS) do
         local item = Osi.CharacterGetEquippedItem(char, slot)
         if item ~= nil and not string.find(item, "NULL_", 1, true) then
             local it = Ext.GetItem(item)
-            if it ~= nil and it.StatsId ~= nil then have[it.StatsId] = true end
+            local id = it and it.StatsId
+            if id ~= nil then
+                local base = string.match(id, "^(.+)_Preview$")
+                if base == nil then have[id] = true elseif forLook then have[base] = true end
+            end
         end
     end
     return have
@@ -50,7 +56,7 @@ local CREATION_TIMER = "SM_SetCreationAura"
 local CREATION_FX = { DUSK = "SM_FX_SetDusk", CRIMSON = "SM_FX_SetCrimson", SWARM = "SM_FX_SetSwarm", SOVEREIGN = "SM_FX_SetSovereign" }
 
 local function RefreshLook(char)
-    local have = Worn(char)
+    local have = Worn(char, true)
     local best, bestCount = nil, LOOK_FROM - 1
     for _, set in ipairs(SM.Sets or {}) do
         local count = 0
@@ -83,6 +89,28 @@ local function RefreshLook(char)
     if inCreation and not creationRetry[char] then
         creationRetry[char] = true
         Osi.TimerLaunch(CREATION_TIMER, 1200)
+    end
+end
+
+-- Changing gender or race in character creation rebuilds the model without any equip event, so the creation aura was
+-- lost until the preset was switched back and forth (user note 2026-10-15). Watch the look and restart the aura.
+local creationSig = {}
+local function LookSig(char)
+    local ch = Ext.GetCharacter(char)
+    if ch == nil then return "" end
+    local male, race = "?", "?"
+    pcall(function() male = tostring(ch.PlayerCustomData.IsMale) end)
+    pcall(function() race = tostring(ch.PlayerCustomData.Race) end)
+    return male .. "/" .. race
+end
+function SM.WatchCreationLook()
+    for char, _ in pairs(creationFx) do
+        local sig = LookSig(char)
+        if creationSig[char] ~= nil and creationSig[char] ~= sig then
+            SM.Log("creation look changed", creationSig[char], "->", sig)
+            RefreshLook(char)
+        end
+        creationSig[char] = sig
     end
 end
 
@@ -247,6 +275,7 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
         return
     end
     if timer ~= AURA_TIMER then return end
+    pcall(SM.WatchCreationLook)
     local ok, err = pcall(ApplyPending)
     if not ok then SM.Log("set on-hit error:", err) end
     ok, err = pcall(PulseAuras)

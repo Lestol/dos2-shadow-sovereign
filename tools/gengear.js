@@ -337,6 +337,18 @@ for (const [id, type, base, act, tier, value, vanillaRoot, icon, name, desc, boo
   names += `new namegroup "${id}"\nadd name "${name}","${full}"\n\n`;
   gear[tier].push(id);
 }
+// Character creation preview (src/Public/Stats/Generated/Equipment.txt → Class_ShadowSovereign_Preview): copies of
+// the starting Duskwalker look WITHOUT boosts — the creation screen counted the real items' boosts into the points to
+// distribute (user note 2026-10-15). SetBonuses.lua counts "<id>_Preview" for the set's look only.
+const PREVIEW = ['ARM_SM_ShadowHood', 'ARM_SM_DuskCoat', 'ARM_SM_DuskGloves', 'ARM_SM_DuskPants', 'ARM_SM_DuskBoots', 'WPN_SM_HunterStaff'];
+for (const [id, type, base, , , value, vanillaRoot, icon, name, desc] of ITEMS.filter((i) => PREVIEW.includes(i[0]))) {
+  const pid = id + '_Preview';
+  const block = [`new entry "${pid}"`, `type "${type}"`, `using "${base}"`, `data "ItemGroup" "${pid}"`, `data "Act part" "1"`,
+    `data "MinLevel" "1"`, `data "Value" "${value}"`, `data "Requirements" "${REQUIREMENTS}"`].join('\n') + '\n\n';
+  if (type === 'Weapon') weapon += block; else if (type === 'Shield') shield += block; else armor += block;
+  visuals += `new itemgroup "${pid}"\n\nadd levelgroup 0,0,"All"\nadd rootgroup "${OWN_MODEL[id] || vanillaRoot}",""\nadd namegroup "${pid}","","${icon}"\n\n`;
+  names += `new namegroup "${pid}"\nadd name "${name}","${desc}"\n\n`;
+}
 for (const s of SETS) for (const p of s.pieces) if (!ITEMS.some((i) => i[0] === p)) throw new Error(`set ${s.key}: no item ${p}`);
 fs.writeFileSync(path.join(DATA, 'Weapon.txt'), weapon, 'utf8');
 fs.writeFileSync(path.join(DATA, 'Armor.txt'), armor, 'utf8');
@@ -356,6 +368,10 @@ for (const [id] of ITEMS) {
   if (!e) throw new Error('no English for ' + id);
   EN[`SMItem_${id}_Name`] = e[0];
   EN[`SMItem_${id}_Desc`] = SET_OF[id] ? `${e[1]} ${setTextEn(SET_OF[id])}` : e[1];
+}
+for (const id of PREVIEW) {
+  EN[`SMItem_${id}_Preview_Name`] = EN_ITEMS[id][0];
+  EN[`SMItem_${id}_Preview_Desc`] = EN_ITEMS[id][1];
 }
 for (const s of SETS) {
   const es = EN_SETS[s.key];

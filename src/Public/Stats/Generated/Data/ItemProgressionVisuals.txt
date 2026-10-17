@@ -334,3 +334,39 @@ add levelgroup 0,0,"All"
 add rootgroup "092b9b0d-9b22-4176-a890-07c6f6b9e3f8",""
 add namegroup "ARM_SM_RulerBelt","","Item_ARM_Metal_Belt_A"
 
+new itemgroup "ARM_SM_ShadowHood_Preview"
+
+add levelgroup 0,0,"All"
+add rootgroup "e72aa8b5-344b-419a-ae41-6f56d279dd4e",""
+add namegroup "ARM_SM_ShadowHood_Preview","","Item_EQ_Armor_Mage_Robe_Helmet_A"
+
+new itemgroup "ARM_SM_DuskCoat_Preview"
+
+add levelgroup 0,0,"All"
+add rootgroup "8f702276-a27f-421e-8f84-ce927c89fea9",""
+add namegroup "ARM_SM_DuskCoat_Preview","","Item_EQ_Armor_Mage_Upperbody_B"
+
+new itemgroup "ARM_SM_DuskGloves_Preview"
+
+add levelgroup 0,0,"All"
+add rootgroup "38975d28-1198-4970-829f-b5c02b4f1f7d",""
+add namegroup "ARM_SM_DuskGloves_Preview","","Item_EQ_Armor_Mage_Arms_B"
+
+new itemgroup "ARM_SM_DuskPants_Preview"
+
+add levelgroup 0,0,"All"
+add rootgroup "0e62c379-f54b-4407-950f-5f16c06c0096",""
+add namegroup "ARM_SM_DuskPants_Preview","","Item_EQ_Armor_Mage_Lowerbody_B"
+
+new itemgroup "ARM_SM_DuskBoots_Preview"
+
+add levelgroup 0,0,"All"
+add rootgroup "a9086733-5b30-4a4d-8354-92ddfd538de5",""
+add namegroup "ARM_SM_DuskBoots_Preview","","Item_EQ_Armor_Mage_Legs_B"
+
+new itemgroup "WPN_SM_HunterStaff_Preview"
+
+add levelgroup 0,0,"All"
+add rootgroup "14ecb80a-152b-40e1-8603-49239a035b6d",""
+add namegroup "WPN_SM_HunterStaff_Preview","","Item_WPN_Humans_Staff_2H_A"
+

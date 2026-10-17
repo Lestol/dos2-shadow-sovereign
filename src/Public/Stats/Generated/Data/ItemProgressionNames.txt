@@ -166,3 +166,21 @@ add name "Око первого Повелителя","Взгляд того, к
 new namegroup "ARM_SM_RulerBelt"
 add name "Пояс Повелителя теней","Знак власти над бесконечным войском."
 
+new namegroup "ARM_SM_ShadowHood_Preview"
+add name "Капюшон тени","Тьма под капюшоном смотрит на врагов вместе с вами."
+
+new namegroup "ARM_SM_DuskCoat_Preview"
+add name "Куртка сумеречного странника","Потёртая куртка того, кто только учится ходить во тьме."
+
+new namegroup "ARM_SM_DuskGloves_Preview"
+add name "Перчатки сумеречного странника","В них удобно держать и кинжал, и посох."
+
+new namegroup "ARM_SM_DuskPants_Preview"
+add name "Штаны сумеречного странника","Залатаны после каждой вылазки."
+
+new namegroup "ARM_SM_DuskBoots_Preview"
+add name "Сапоги сумеречного странника","Кто ходит в сумерках, учится бегать быстро."
+
+new namegroup "WPN_SM_HunterStaff_Preview"
+add name "Посох охотника на тени","Простой посох, в котором уже дремлет тьма. С ним начинал будущий Повелитель."
+

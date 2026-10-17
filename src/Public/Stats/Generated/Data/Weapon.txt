@@ -218,3 +218,12 @@ data "DamageBoost" "15"
 data "Skills" "Target_SM_ArmorBreak"
 data "RuneSlots" "1"
 
+new entry "WPN_SM_HunterStaff_Preview"
+type "Weapon"
+using "_Staffs"
+data "ItemGroup" "WPN_SM_HunterStaff_Preview"
+data "Act part" "1"
+data "MinLevel" "1"
+data "Value" "150"
+data "Requirements" "Constitution 0"
+

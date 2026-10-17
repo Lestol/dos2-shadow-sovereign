@@ -1,77 +1,77 @@
 SHADOW SOVEREIGN
-A summoner class for Divinity: Original Sin 2 — Definitive Edition
+A summoner class for Divinity: Original Sin 2 – Definitive Edition
 
-"The fallen do not rest. The Sovereign tears their shadows out, binds them for good — and they fight on their own."
+"The fallen do not rest. The Sovereign tears their shadows out, binds them for good – and they fight on their own."
 
 The Shadow Sovereign binds the shadows of slain enemies into a permanent army. Shadows fight on their own, with no manual control, follow you between maps and survive saving and loading. The Sovereign himself cracks enemy armour with the power of darkness, and the army finishes what he started.
 
 FEATURES
-- A new class preset in character creation — Shadow Sovereign.
+- A new class preset in character creation – Shadow Sovereign.
 - 29 new skills in three branches, with their own visual effects and icons.
 - A permanent shadow army of up to 16 shadows; up to 10 on the field at once.
-- 8 kinds of shadows — the shadow depends on who the enemy was, each with its own skill.
-- Shadows keep up to 4 combat skills their enemy had in life — a mage's shadow casts its spells.
+- 8 kinds of shadows – the shadow depends on who the enemy was, each with its own skill.
+- Shadows keep up to 4 combat skills their enemy had in life – a mage's shadow casts its spells.
 - Elite shadows rise from bosses and enemies 2+ levels above you.
-- Smart army AI — focus fire, armour breaking first, protecting the Sovereign, kiting, taking cover.
-- Shadow Merchants — the only traders of the class books and gear, in every act hub.
+- Smart army AI – focus fire, armour breaking first, protecting the Sovereign, kiting, taking cover.
+- Shadow Merchants – the only traders of the class books and gear, in every act hub.
 - 4 armour sets with bonuses for the Sovereign and the whole army, each with its own look and aura.
 - 56 class items: weapons, 8 shields, armour and accessories for every tier.
 - English and Russian, picked by the game language (any other language shows English).
 
 THE SHADOW ARMY
-- Bind Shadow — target a corpse. Enemies above your level resist (−20% per level, three attempts).
+- Bind Shadow – target a corpse. Enemies above your level resist (−20% per level, three attempts).
 - The army holds up to 16 shadows. On the field at once: 2 + your Summoning + set bonuses (10 at most). Shadow Army calls the strongest first: elites, then shadows taken from high-level enemies.
 - Shadows fight at your level. Summoning makes them stronger: +10% damage per point, plus health and armour. When your level or Summoning grows, shadows on the field rise again with the new power out of combat.
-- Muster the Army (free, out of combat): the full list of your shadows — pick which ones to call and which to release, one by one or all at once.
+- Muster the Army (free, out of combat): the full list of your shadows – pick which ones to call and which to release, one by one or all at once.
 - Order the Army (free): Attack → Defend (stay close and strike whoever comes at the Sovereign) → Hold position.
 
 Army tactics: shadows finish the target the Sovereign struck; the warlock cracks its armour first; casters, healers, armourless and nearly dead enemies go first. Hunters and necromancers step away from enemies in melee, guardians and knights shield the Sovereign, nobody walks into fire or poison or wastes turns on targets it cannot hurt. When the Sovereign hides, the shadows hide too.
 
 KINDS OF SHADOWS
-- Human → Shadow Warrior — Shadow Cleave cracks armour and causes bleeding.
-- Elf → Shadow Hunter — Shadow Arrow from afar, slows.
-- Dwarf → Shadow Guardian — tough; Shadow Bulwark gives allies armour.
-- Lizard → Shadow Warlock — Corroding Dark breaks armour and burns with acid.
-- Undead → Shadow Necromancer — Dark Mend heals allies and the Sovereign.
-- Voidwoken → Shadow Void Spawn — Devour: life steal, bleeding and disease.
-- Beast → Shadow Beast — fast; Shadow Pounce causes bleeding and cripples.
-- Others → Shadow Knight — front-line fighter.
+- Human → Shadow Warrior – Shadow Cleave cracks armour and causes bleeding.
+- Elf → Shadow Hunter – Shadow Arrow from afar, slows.
+- Dwarf → Shadow Guardian – tough; Shadow Bulwark gives allies armour.
+- Lizard → Shadow Warlock – Corroding Dark breaks armour and burns with acid.
+- Undead → Shadow Necromancer – Dark Mend heals allies and the Sovereign.
+- Voidwoken → Shadow Void Spawn – Devour: life steal, bleeding and disease.
+- Beast → Shadow Beast – fast; Shadow Pounce causes bleeding and cripples.
+- Others → Shadow Knight – front-line fighter.
 Elite shadows get +25% damage and health and a body of dark smoke.
 
 SKILLS
-As in vanilla, skills take 1, 2 or 3 memory slots. The strongest take 3 slots and cost a Source point — one ultimate per branch.
+As in vanilla, skills take 1, 2 or 3 memory slots. The strongest take 3 slots and cost a Source point – one ultimate per branch.
 
 Sovereign: Bind Shadow · Shadow Army · Recall · Return to Shadow · Shadow Swap · Command: "Attack!" · Shadow Sacrifice · Shadow Mending · Realm of Shadows · Army Awakening · Order the Army · Muster the Army.
 
-The Crusher (physical damage, armour breaking): Crushing Hand · Unseen Hand · Repulse · Shadow Rush · Shadow Claws · Armour Break · Shadow Burst · Killing Intent · Sovereign's Execution · Shadow Collapse — darkness crashes down on a 4m area: damage, shattered armour and knockdown for every enemy.
+The Crusher (physical damage, armour breaking): Crushing Hand · Unseen Hand · Repulse · Shadow Rush · Shadow Claws · Armour Break · Shadow Burst · Killing Intent · Sovereign's Execution · Shadow Collapse – darkness crashes down on a 4m area: damage, shattered armour and knockdown for every enemy.
 
-The Dark Lord: Sovereign's Mark · Shadow Shroud · Shadow Armour · Eternal Devotion · Veil of Shadows · Eclipse — 13m of night for 2 turns: enemies are blinded, your side gains +20% damage and +15 dodge.
+The Dark Lord: Sovereign's Mark · Shadow Shroud · Shadow Armour · Eternal Devotion · Veil of Shadows · Eclipse – 13m of night for 2 turns: enemies are blinded, your side gains +20% damage and +15 dodge.
 
 Utility: Call the Shadow Merchant.
 
-Shattered Armour (−20% physical armour and physical resistance) is the class's signature effect — both the Sovereign and the shadows apply it.
+Shattered Armour (−20% physical armour and physical resistance) is the class's signature effect – both the Sovereign and the shadows apply it.
 
 SHADOW MERCHANTS
-Class books and gear are sold only by Shadow Merchants — hooded shadows with their own dialogue and gold. You will find them in the act hubs: Fort Joy (2), Reaper's Coast (2, one aboard the Lady Vengeance), the Nameless Isle and Arx. They never fight and cannot die.
+Class books and gear are sold only by Shadow Merchants – hooded shadows with their own dialogue and gold. You will find them in the act hubs: Fort Joy (2), Reaper's Coast (2, one aboard the Lady Vengeance), the Nameless Isle and Arx. They never fight and cannot die.
 Call the Shadow Merchant (book from level 4) summons one from your own shadow anywhere out of combat.
 
 Stock opens with your level, like vanilla skill books:
-- Level 1 — 12 rank-1 skills; the Duskwalker set, tier-1 weapons and accessories.
-- Level 4 — +8 rank-2 skills; the Crimson Knight set and tier-2 items.
-- Level 9 — +4 rank-3 skills; tiers 2–3, the Swarm King set.
-- Level 13 — the three ultimates; tiers 3–4, the Shadow Sovereign set.
+- Level 1 – 12 rank-1 skills; the Duskwalker set, tier-1 weapons and accessories.
+- Level 4 – +8 rank-2 skills; the Crimson Knight set and tier-2 items.
+- Level 9 – +4 rank-3 skills; tiers 2–3, the Swarm King set.
+- Level 13 – the three ultimates; tiers 3–4, the Shadow Sovereign set.
 Items are created at your level and roll random bonuses like legendary items. Class items have no attribute requirements.
 
 ARMOUR SETS
 Four sets of 5 pieces (helmet, chest, gloves, leggings, boots). Bonuses for 2, 3 and 5 pieces apply to the Sovereign and to every shadow; a full set also weakens nearby enemies.
-- Duskwalker (level 1, robe) — 5 pieces: +20% bind chance, shadows +10% damage; enemies within 4m −10% accuracy.
-- Crimson Knight (level 4, plate) — 5 pieces: +1 shadow in the army, shadows +15% damage; shadow hits have a 25% chance to shatter armour.
-- Swarm King (level 9, leather) — 5 pieces: shadows +20% damage and +1m movement; shadow hits poison (30%) and cause bleeding (30%).
-- Shadow Sovereign (level 13, robe) — 5 pieces: +1 Summoning, shadows +25% damage and +20% health; enemies within 5m −15% physical and −10% elemental resistance.
+- Duskwalker (level 1, robe) – 5 pieces: +20% bind chance, shadows +10% damage; enemies within 4m −10% accuracy.
+- Crimson Knight (level 4, plate) – 5 pieces: +1 shadow in the army, shadows +15% damage; shadow hits have a 25% chance to shatter armour.
+- Swarm King (level 9, leather) – 5 pieces: shadows +20% damage and +1m movement; shadow hits poison (30%) and cause bleeding (30%).
+- Shadow Sovereign (level 13, robe) – 5 pieces: +1 Summoning, shadows +25% damage and +20% health; enemies within 5m −15% physical and −10% elemental resistance.
 From 2 worn pieces the armour is wrapped in a haze of the set's colour; a full set adds an aura of sparks and dark flame.
 
 REQUIREMENTS
-- Divinity: Original Sin 2 — Definitive Edition.
+- Divinity: Original Sin 2 – Definitive Edition.
 - Script Extender by Norbyte: https://github.com/Norbyte/ositools
 
 INSTALLATION
@@ -79,7 +79,7 @@ INSTALLATION
 2. Put ShadowSovereign.pak into Documents\Larian Studios\Divinity Original Sin 2 Definitive Edition\Mods.
 3. In the game: Mods → tick Shadow Sovereign → Confirm.
 4. New game → in the Class section pick the Shadow Sovereign preset.
-The mod can also be added to a game in progress: Shadow Merchants appear in the act hubs when you load your save — buy Bind Shadow from them.
+The mod can also be added to a game in progress: Shadow Merchants appear in the act hubs when you load your save – buy Bind Shadow from them.
 
 UNINSTALLING FROM A GAME IN PROGRESS
 1. Before saving, recall the army with Return to Shadow.
@@ -87,8 +87,8 @@ UNINSTALLING FROM A GAME IN PROGRESS
 The save loads; the hero, level and attributes stay. Class skills, items and books disappear (re-equip normal gear), the mod's statuses are gone.
 
 COMPATIBILITY
-Uses only its own skills, statuses, items and characters — vanilla entries are not overwritten. Checked against Odinblade's class mods, MAJORAS and Full Loot: no conflicts.
+Uses only its own skills, statuses, items and characters – vanilla entries are not overwritten. Checked against Odinblade's class mods, MAJORAS and Full Loot: no conflicts.
 
 CREDITS
-- Larian Studios — Divinity: Original Sin 2.
-- Norbyte — Script Extender and LSLib.
+- Larian Studios – Divinity: Original Sin 2.
+- Norbyte – Script Extender and LSLib.

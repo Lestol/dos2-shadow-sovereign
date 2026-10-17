@@ -10,6 +10,8 @@ const ITEM_STYLE = ', single object centered with a small margin, whole object v
   'solid pure green background, no shadow, no text, no frame';
 
 const S = (p) => ({ kind: 'skill', prompt: 'game ability icon: ' + p + SKILL_STYLE });
+// Sir Kael Orven: the same style in his crimson instead of violet.
+const K = (p) => ({ kind: 'skill', prompt: 'game ability icon: ' + p + SKILL_STYLE.replace('vivid saturated purple and pale lilac glow', 'vivid saturated deep crimson red and pale gold glow') });
 const SKILLS = {
   Target_SM_Arise: S('a bright glowing violet soul flame rising out of an open black clawed palm'),
   Shout_SM_ShadowArmy: S('a swirling violet vortex portal with three large black shadow warrior silhouettes striding out of it toward the viewer, silhouettes big and close'),
@@ -64,6 +66,12 @@ const STATUSES = {
   set_sovereign: S('a black obsidian crown with glowing violet runes and silver trim, emblem'),
   aura_terror: S('a terrified eye surrounded by black creeping shadow tendrils, violet glow'),
   aura_oppression: S('a heavy black shadow pressing down on a small kneeling figure, violet glow'),
+  kael: K('a cracked blackened steel knight helmet with deep crimson glowing eyes in the visor slit, crimson aura'),
+  // Gifts of the quest «Осколки Даэрона»: shards of the First Sovereign's memory.
+  shard_1: S('a glowing violet crystal shard holding a tiny image of a setting sun inside it'),
+  shard_2: S('a glowing violet crystal shard with an ancient written oath and a drop of blood inside it'),
+  shard_3: S('a glowing violet crystal shard with a jagged crack splitting a crown inside it'),
+  shard_4: S('four violet crystal shards fused together into one whole glowing crown-shaped crystal'),
 };
 // Status entries -> key. Not listed: keep the skill icon key (marked/command/eclipse/... use the skill art).
 const STATUS_KEYS = {
@@ -73,7 +81,8 @@ const STATUS_KEYS = {
   SM_ORDER_HOLD: 'hold', SM_HOLD: 'hold', SMSET_DUSK_5_AURA: 'aura_terror', SMSET_SOVEREIGN_5_AURA: 'aura_oppression',
   SM_MARKED: 'Target_SM_MarkOfMonarch', SM_COMMAND: 'Shout_SM_Command', SM_ECLIPSE: 'Shout_SM_Eclipse',
   SM_AWAKENED: 'Shout_SM_Awakening', SM_MONARCH_DOMAIN: 'Shout_SM_MonarchDomain', SM_SHADOW_ARMOR: 'Shout_SM_ShadowArmor',
-  SM_DEVOTION: 'Shout_SM_Devotion',
+  SM_DEVOTION: 'Shout_SM_Devotion', SM_KAEL: 'kael', SM_KAEL_BANNER: 'Shout_SMS_KaelBanner', SM_KAEL_OATH: 'Shout_SMS_KaelOath',
+  SM_SHARD_1: 'shard_1', SM_SHARD_2: 'shard_2', SM_SHARD_3: 'shard_3', SM_SHARD_4: 'shard_4',
 };
 // Set statuses (SMSET_<SET>_*) take the set emblem unless listed above.
 const statusKey = (name) => STATUS_KEYS[name] || (/^SMSET_([A-Z]+)_/.test(name) ? 'set_' + name.match(/^SMSET_([A-Z]+)_/)[1].toLowerCase() : null);
@@ -157,6 +166,9 @@ const SHADOW_SKILLS = {
   Target_SMS_Corrode: S('a black hand casting a sickly green and violet corrosive curse that melts metal'),
   Target_SMS_Mend: S('pale lilac glowing threads stitching together a cracked black heart'),
   Target_SMS_Devour: S('a gaping black void maw full of teeth swallowing violet soul wisps'),
+  Target_SMS_KaelStrike: K('a blackened steel knight bastard sword cleaving down with a blazing crimson edge, red sparks'),
+  Shout_SMS_KaelBanner: K('a tattered crimson war banner with a golden tower emblem planted on a spear, flapping'),
+  Shout_SMS_KaelOath: K('a black steel knight gauntlet gripping a sword hilt planted point down, crimson glowing oath runes around'),
 };
 // Skillbooks: one painted tome; tools/iconcut.js puts each skill's icon on its cover (book_<skill>.png).
 const BOOKS = {

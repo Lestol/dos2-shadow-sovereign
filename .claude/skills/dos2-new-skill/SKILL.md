@@ -19,7 +19,7 @@ description: Чек-лист нового навыка мода Shadow Sovereign
 
 ## 2. Английский
 `src/i18n/en.json`: `<Навык>_DisplayName`, `<Навык>_Description` (и статусов). Сборка: `english: 0 untranslated`.
-Без длинных тире «—» (тест).
+Без длинных тире (U+2014) (тест).
 
 ## 3. Эффект
 Свой визуал – `tools/fxforge.js` (палитры: violet по умолчанию, 'crimson' у Каэла); имя `SM_FX_*` в полях эффекта.

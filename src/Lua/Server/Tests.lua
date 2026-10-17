@@ -153,7 +153,8 @@ function Ctx:Fight(enemy, turns, onTurn)
     self:Until(function() return Osi.CharacterIsInCombat(h) == 1 end, 8000, "combat started")
     local played = 0
     while played < turns do
-        self:Until(function() return cur.heroTurn end, 60000, "hero turn " .. (played + 1))
+        self:Until(function() return cur.heroTurn or Osi.CharacterIsInCombat(h) ~= 1 end, self.turnWait or 60000, "hero turn " .. (played + 1))
+        if Osi.CharacterIsInCombat(h) ~= 1 then break end  -- the fight is over (all enemies down)
         cur.heroTurn = false
         played = played + 1
         onTurn(self)
@@ -668,6 +669,63 @@ T.Add("native_skills", function(t)
         for _, g in ipairs(SM.LiveShadows(h)) do again = again or Osi.CharacterHasSkill(g, "Projectile_Fireball") == 1 end
         t:Check(again, "Fireball comes back with the shadow after Shadow Army")
     end
+end)
+
+-- Demo for the user (not a regression test): an army of Voidwoken and boss shadows against a crowd of enemies.
+-- Logs which shadow casts which skill (own shadow skill or the one it had in life); a shot every hero turn.
+T.Add("demo_void", function(t)
+    local h = t:Host()
+    t:Level(13)
+    if Osi.CharacterGetAbility(h, "Summoning") < 8 then Osi.CharacterAddAbility(h, "Summoning", 8 - Osi.CharacterGetAbility(h, "Summoning")) end
+    t:Dismiss()
+    local BEASTS = {
+        { "8d10d59e-2060-43d9-8345-3222e3b3c424", "Alan (Voidwoken boss)" },
+        { "b84112a6-b3b7-476b-b5cc-1c9c5deb1ba1", "Voidwoken Merman (Fort Joy boss)" },
+        { "7b733431-c58f-4c85-a163-4cecfa374a19", "Drillworm" },
+        { "b7ebea68-d4bf-4b8b-bace-f400f2448c94", "Ice Troll" },
+        { "598c927b-7fb2-4244-a791-15668fefe715", "Voidwoken Ice Caster" },
+        { "187c09ee-edeb-4246-89bf-89aae0d77244", "Giant Insect Dominator" },
+    }
+    for i, b in ipairs(BEASTS) do
+        local c = t:Spawn(b[1], { level = 13, dist = 4, angle = 150 + i * 12 })
+        local native = SM.NativeSkills(c) or {}
+        t:Note(b[2] .. " skills in life: " .. (#native > 0 and table.concat(native, ", ") or "-"))
+        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse " .. b[2])
+        SM.DebugArise(h, c)
+        pcall(Osi.SetOnStage, c, 0)
+        t:Wait(800)
+    end
+    t:Wait(2000)
+    t:Note("army on the field: " .. #SM.LiveShadows(h))
+    t:Shot("demo_army")
+    local enemies = {}
+    for i = 1, 8 do
+        local e = t:Spawn(i % 2 == 0 and "04866ad8-3d06-444c-8596-6bb609de0e50" or "7212fd4c-a5ec-42ef-b637-9b1d72da5656",
+            { level = 13, dist = 11, angle = (i - 4.5) * 9, faction = "Evil NPC" })
+        enemies[#enemies + 1] = e
+    end
+    local mine = {}
+    for _, g in ipairs(SM.LiveShadows(h)) do mine[g] = true end
+    local seen = 0
+    local turn = 0
+    t.turnWait = 300000
+    t:Fight(enemies[1], 6, function(t)
+        turn = turn + 1
+        t:Shot("demo_turn" .. turn)
+        local casts = t:Events("cast")
+        local ev = cur.ev
+        for i = seen + 1, #ev do
+            local e = ev[i]
+            if e[1] == "cast" and mine[e[2]] then t:Note("turn " .. turn .. ": " .. (SM.DisplayName(e[2]) or "?") .. " -> " .. e[3]) end
+        end
+        seen = #ev
+        local alive = 0
+        for _, e in ipairs(enemies) do if Osi.CharacterIsDead(e) == 0 then alive = alive + 1 end end
+        t:Note("turn " .. turn .. ": enemies alive " .. alive .. ", shadows " .. #SM.LiveShadows(h))
+        if alive == 0 then t:Shot("demo_won") end
+    end)
+    t:Check(true, "demo finished")
 end)
 
 T.Add("listeners_once", function(t)

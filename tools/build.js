@@ -234,6 +234,13 @@ for (const b of BOOKS) {
     `data "Value" "${b.value}"\ndata "ComboCategory" "${base.combo}"\ndata "Requirements" "${b.req}"\n` +
     `data "ObjectCategory" "SM_Skillbook"\ndata "MinAmount" "1"\ndata "MaxAmount" "1"\ndata "Priority" "1"\ndata "MinLevel" "1"\n\n`;
 }
+// Lore books (src/Lore/lore.js, canon in docs/LORE.md): readable books sold by the shadow merchants.
+const LORE = require(path.join(ROOT, 'src', 'Lore', 'lore.js'));
+const loreStat = (b) => 'LORE_SM_' + b.id;
+for (const b of LORE.BOOKS) {
+  objectTxt += `new entry "${loreStat(b)}"\ntype "Object"\nusing "Gen_Book"\ndata "RootTemplate" "${uuidFrom('lore:' + b.id)}"\n` +
+    `data "Act part" "1"\ndata "Value" "${b.value}"\ndata "MinAmount" "1"\ndata "MaxAmount" "1"\ndata "Priority" "1"\ndata "MinLevel" "1"\n\n`;
+}
 write(path.join(PUB, 'Stats', 'Generated', 'Data', 'Object.txt'), objectTxt);
 
 // 3. Skillbook root templates, cloned from the vanilla books.
@@ -271,6 +278,26 @@ for (const b of BOOKS) {
   else n = n.replace(/(<attribute id="Description" type="28"[^>]*\/>)/, `$1\n\t\t\t\t\t<attribute id="DisplayName" type="28" handle="${nameH}" value="${xmlEsc(title)}" />`);
   if (!n.includes(nameH)) throw new Error('DisplayName not set for ' + b.skill);
   if (!n.includes(`"${b.skill}"`)) throw new Error('SkillID not set for ' + b.skill);
+  templates += n + '\n';
+}
+// Lore book items: the vanilla readable book (BOOK_GEN_MilitaryEssaysOneSwordsman) with our BookId, name and icon.
+// The text is a TranslatedStringKey with UUID = BookId (Mods/<mod>/Localization/SM_Books.lsb, written below).
+const LORE_BOOK_BASE = '023c4408-db24-46de-b91f-a944eedb1c44';
+const loreKeys = [];
+for (const b of LORE.BOOKS) {
+  let n = cutNode(vanillaNode(LORE_BOOK_BASE));
+  const nameH = handleFrom('lorename:' + b.id), descH = handleFrom('loredesc:' + b.id), textH = handleFrom('lorebook:' + b.id);
+  strings.push({ handle: nameH, text: b.title[0], key: 'lorename:' + b.id }, { handle: descH, text: 'Прочтите, чтобы узнать больше.', key: 'loredesc' },
+    { handle: textH, text: b.text[0], key: 'lorebook:' + b.id });
+  loreKeys.push({ key: 'SM_Lore_' + b.id, handle: textH, text: b.text[0] });
+  n = setAttr(n, 'MapKey', uuidFrom('lore:' + b.id));
+  n = setAttr(n, 'Name', 'BOOK_SM_Lore_' + b.id);
+  n = setAttr(n, 'Stats', loreStat(b));
+  n = setAttr(n, 'Icon', b.icon);
+  n = setAttr(n, 'BookId', 'SM_Lore_' + b.id);
+  n = setText(n, 'DisplayName', nameH, b.title[0]);
+  n = setText(n, 'Description', descH, 'Прочтите, чтобы узнать больше.');
+  for (const must of [nameH, descH, `"SM_Lore_${b.id}"`, `"${loreStat(b)}"`]) if (!n.includes(must)) throw new Error(`lore book ${b.id}: ${must} not set`);
   templates += n + '\n';
 }
 
@@ -357,6 +384,7 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
     editorData: [{}],
     setflags: [flagGroups((startTrade ? [['Character', 'StartTrade', true]] : []).concat(flags.set || []))],
   });
+  const hub = ['ask', ...LORE.TALK.map((t) => 'lq_' + t.key), 'leave'];
   const dialog = {
     save: {
       header: { time: 0, version: '2.0.8.2' },
@@ -364,11 +392,17 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
         dialog: {
           UUID: T(22, uuidFrom('dialog:' + MERCHANT_DIALOG)), automated: T(19, false), category: T(23, 'Generic NPC Dialog'),
           nodes: [{
-            RootNodes: [{ RootNodes: T(22, uuidFrom('dlgnode:greet')) }],
+            // Lore by act (src/Lore/lore.js): the latest greeting whose act is reached opens the talk (root nodes are
+            // tried in order); questions of an act show from that act on (Global SM_LoreAct_<n>, Merchants.lua).
+            RootNodes: [...LORE.GREETINGS].reverse().map((g) => ({ RootNodes: T(22, uuidFrom('dlgnode:greet_' + g.act)) })),
             node: [
-              node('greet', 'TagGreeting', 0, '*Тень склоняет голову.* Мой Повелитель. Всё, что добыто во тьме, принадлежит вам.', ['ask', 'leave']),
+              ...[...LORE.GREETINGS].reverse().map((g) => node('greet_' + g.act, 'TagGreeting', 0, g.ru, hub, false, false,
+                g.act > 1 ? { check: [['Global', 'SM_LoreAct_' + g.act, true]] } : {})),
               node('ask', 'TagQuestion', 1, 'Покажи, что у тебя есть.', ['trade']),
               node('trade', 'TagAnswer', 0, 'Выбирайте, мой Повелитель.', [], true, true),
+              ...LORE.TALK.map((t) => node('lq_' + t.key, 'TagQuestion', 1, t.q[0], ['la_' + t.key], false, false,
+                t.act > 1 ? { check: [['Global', 'SM_LoreAct_' + t.act, true]] } : {})),
+              ...LORE.TALK.map((t) => node('la_' + t.key, 'TagAnswer', 0, t.a[0], hub)),
               node('leave', 'TagQuestion', 1, '*Уйти.*', [], true),
             ],
           }],
@@ -436,7 +470,8 @@ const bookRow = (b) => `new subtable "1,1"\nobject category "I_${bookStat(b)}",1
 const gearRow = (g) => `new subtable "1,1"\nobject category "I_${g}",1,0,0,0,0,1,0,0\n`;
 let tt = 'treasure itemtypes "Common","Uncommon","Rare","Epic","Legendary","Divine","Unique"\n\n';
 for (let tier = 1; tier <= 4; tier++) {
-  const books = BOOKS.filter((x) => x.act <= tier).map(bookRow).join('');
+  const books = BOOKS.filter((x) => x.act <= tier).map(bookRow).join('') +
+    LORE.BOOKS.filter((x) => x.tier <= tier).map((x) => `new subtable "1,1"\nobject category "I_${loreStat(x)}",1,0,0,0,0,0,0,0\n`).join('');
   const gear = [...(GEAR[tier - 1] || []), ...GEAR[tier]].map(gearRow).join('');
   tt += `new treasuretable "ST_SM_Books_T${tier}"\n${books}\n`;
   tt += `new treasuretable "ST_SM_Gear_T${tier}"\n${gear}\n`;
@@ -503,11 +538,40 @@ ${nodes}
   fs.mkdirSync(path.join(STAGE, PUB, 'Localization', 'Stats'), { recursive: true });
   divine('-a', 'convert-resource', '-s', tmp, '-d', path.join(STAGE, PUB, 'Localization', 'Stats', `${group}.lsb`));
 }
+// Lore book texts: like vanilla Mods/<mod>/Localization/*_Books.lsb — the key (UUID) is the book's BookId.
+{
+  const nodes = loreKeys.map((k) => `				<node id="TranslatedStringKey">
+					<attribute id="Content" type="28" handle="${k.handle}" value="${xmlEsc(k.text)}" />
+					<attribute id="ExtraData" type="23" value="" />
+					<attribute id="Speaker" type="22" value="" />
+					<attribute id="Stub" type="19" value="False" />
+					<attribute id="UUID" type="22" value="${k.key}" />
+				</node>`).join('\n');
+  const tmp = write('_tmp/SM_Books.lsx', `<?xml version="1.0" encoding="utf-8"?>
+<save>
+	<version major="3" minor="6" revision="1" build="0" lslib_meta="v1,bswap_guids" />
+	<region id="TranslatedStringKeys">
+		<node id="root">
+			<children>
+${nodes}
+			</children>
+		</node>
+	</region>
+</save>
+`);
+  fs.mkdirSync(path.join(STAGE, MODS, 'Localization'), { recursive: true });
+  divine('-a', 'convert-resource', '-s', tmp, '-d', path.join(STAGE, MODS, 'Localization', 'SM_Books.lsb'));
+}
 
 // 6. Translation XML: Russian from the stats/books, English from src/i18n/en.json (falls back to Russian).
 // English = gear and set texts from gengear.js + src/i18n/en.json + skill books named after the English skill names.
 const EN_FILE = path.join(SRC, 'i18n', 'en.json');
 const en = { ...GEAR.EN, ...(fs.existsSync(EN_FILE) ? JSON.parse(fs.readFileSync(EN_FILE, 'utf8')) : {}) };
+// Lore (src/Lore/lore.js carries both languages).
+en.loredesc = 'Read it to learn more.';
+for (const b of LORE.BOOKS) { en['lorename:' + b.id] = b.title[1]; en['lorebook:' + b.id] = b.text[1]; }
+LORE.GREETINGS.forEach((g) => { en['dlg:greet_' + g.act] = g.en; });
+for (const t of LORE.TALK) { en['dlg:lq_' + t.key] = t.q[1]; en['dlg:la_' + t.key] = t.a[1]; }
 for (const b of BOOKS) if (en[`${b.skill}_DisplayName`]) en[`book:${b.skill}`] = `Skillbook: ${en[`${b.skill}_DisplayName`]}`;
 // Tooltip colours (Odinblade-style): effect names purple, physical gold, magic blue, numbers green — negative numbers
 // (debuffs: «−20%») red, sign included.

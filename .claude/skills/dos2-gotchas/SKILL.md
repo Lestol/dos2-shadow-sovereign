@@ -58,3 +58,7 @@ description: Шпаргалка граблей DOS2 + Script Extender v60 + Osir
 - Навыки монстров: у многих шаблонов (черви, Алан, пауки, медведи…) навыков в шаблоне НЕТ — игра даёт их при
   размещении на карте. `ch:GetSkills()` с трупа из шаблона пуст → KIN_SKILLS в Shadows.lua (по слову в имени
   шаблона). Проверка охвата: `sh tools/intest.sh void_survey` (37 шаблонов, HAS/NONE).
+- Читаемые книги: шаблон предмета с ActionType 11 и `BookId`; текст — TranslatedStringKey с UUID = BookId в
+  `Mods/<мод>/Localization/*_Books.lsb` (Content = handle строки локализации). Делает build.js из src/Lore/lore.js.
+- Диалог: несколько RootNodes — берётся первый, чьи checkflags проходят (приветствия по актам). Esc в диалоге
+  открывает меню игры, а не закрывает диалог; DialogRequestStop из Lua его не закрыл — выходить ответом.

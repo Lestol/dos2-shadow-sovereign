@@ -60,9 +60,24 @@ local function PlaceMerchants(level)
 end
 SM.PlaceMerchants = PlaceMerchants
 
+-- Lore: the merchants tell more act by act (docs/LORE.md §5). The furthest act reached opens its questions
+-- (Global SM_LoreAct_<n>, kept in the save); going back to an earlier map does not close them.
+local LORE_ACT = { { "TUT_", 1 }, { "FJ_", 1 }, { "LV_", 2 }, { "RC_", 2 }, { "CoS_", 3 }, { "ARX_", 4 } }
+local function OpenLore(level)
+    local act = 0
+    for _, p in ipairs(LORE_ACT) do
+        if string.sub(level, 1, #p[1]) == p[1] then act = p[2] end
+    end
+    for n = 1, act do Osi.GlobalSetFlag("SM_LoreAct_" .. n) end
+    if act > 0 then SM.Log("lore act", act, level) end
+end
+SM.OpenLore = OpenLore
+
 Ext.RegisterOsirisListener("GameStarted", 2, "after", function(level)
     local ok, err = pcall(PlaceMerchants, level)
     if not ok then SM.Log("merchants error:", err) end
+    ok, err = pcall(OpenLore, level)
+    if not ok then SM.Log("lore error:", err) end
 end)
 
 function SM.IsMerchant(g)

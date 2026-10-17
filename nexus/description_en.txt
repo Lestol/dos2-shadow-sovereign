@@ -22,7 +22,7 @@ THE SHADOW ARMY
 - Bind Shadow – target a corpse. Enemies above your level resist (−20% per level, three attempts).
 - The army holds up to 16 shadows. On the field at once: 2 + your Summoning + set bonuses (10 at most). Shadow Army calls the strongest first: elites, then shadows taken from high-level enemies.
 - Shadows fight at your level. Summoning makes them stronger: +10% damage per point, plus health and armour. When your level or Summoning grows, shadows on the field rise again with the new power out of combat.
-- Muster the Army (free, out of combat): the full list of your shadows – pick which ones to call and which to release, one by one or all at once.
+- Muster the Army (free, out of combat): the full list of your shadows – call or release them one by one or all at once, set how many shadows Shadow Army calls (handy with a full party), put favourites in the vanguard so they are called first, or banish a shadow from the army for good.
 - Order the Army (free): Attack → Defend (stay close and strike whoever comes at the Sovereign) → Hold position.
 
 Army tactics: shadows finish the target the Sovereign struck; the warlock cracks its armour first; casters, healers, armourless and nearly dead enemies go first. Hunters and necromancers step away from enemies in melee, guardians and knights shield the Sovereign, nobody walks into fire or poison or wastes turns on targets it cannot hurt. When the Sovereign hides, the shadows hide too.

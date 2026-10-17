@@ -791,6 +791,55 @@ T.Add("void_survey", function(t)
     end
 end)
 
+-- Nexus request (1.5.3): army size chosen by the player, vanguard shadows called first, banishing a shadow for good.
+T.Add("army_menu_options", function(t)
+    local h = t:Host()
+    t:Level(10)
+    if Osi.CharacterGetAbility(h, "Summoning") < 6 then Osi.CharacterAddAbility(h, "Summoning", 6 - Osi.CharacterGetAbility(h, "Summoning")) end
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    for i = 1, 4 do
+        local c = t:Spawn(i % 2 == 0 and "04866ad8-3d06-444c-8596-6bb609de0e50" or "7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 3, angle = i * 80 })
+        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse " .. i)
+        SM.DebugArise(h, c)
+        pcall(Osi.SetOnStage, c, 0)
+    end
+    t:Wait(1500)
+    t:Dismiss()
+    local roster = SM.Vars().Shadows[h]
+    t:Need(#roster == 4, "army of 4 (" .. #roster .. ")")
+    local function pick(i) SM.ArmyMenuPick("SM_ArmyPick_" .. i); pcall(Osi.DialogRequestStop, h); t:Wait(700) end
+    SM.OpenArmyMenu(h); t:Wait(500); pcall(Osi.DialogRequestStop, h)
+    -- A: army size
+    local max = SM.ArmyMax(h)
+    local guard = 0
+    while SM.ArmyCap(h) ~= 2 and guard < 12 do pick(1); guard = guard + 1 end
+    t:Check(SM.ArmyCap(h) == 2, "army size set to 2 (max " .. max .. ")")
+    -- B: the last (weakest-listed) shadow to the vanguard: main line = list index + 1, then action 3
+    local target = roster[4]
+    pick(5); pick(3); pick(5)  -- open shadow 4, vanguard on, back
+    t:Check(target.Vanguard == true, "shadow marked as vanguard")
+    Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
+    t:Until(function() return #SM.LiveShadows(h) > 0 end, 8000, "army called")
+    t:Wait(2000)
+    t:Check(#SM.LiveShadows(h) == 2, "Shadow Army calls only 2 (" .. #SM.LiveShadows(h) .. ")")
+    local vanguardUp = false
+    for _, e in ipairs(SM.ArmyList(h)) do if e.Rec == target and e.Summon then vanguardUp = true end end
+    t:Check(vanguardUp, "the vanguard shadow is called first")
+    -- B: banish it (on the field): shadow line, action 4 banish, action 1 yes
+    local idx
+    for i, e in ipairs(SM.ArmyList(h)) do if e.Rec == target then idx = i end end
+    pick(idx + 1); pick(4); pick(1)
+    t:Check(#SM.Vars().Shadows[h] == 3, "banished: army of 3 (" .. #SM.Vars().Shadows[h] .. ")")
+    t:Check(#SM.LiveShadows(h) == 1, "the banished shadow left the field (" .. #SM.LiveShadows(h) .. " left)")
+    -- back to the full size
+    guard = 0
+    while SM.ArmyCap(h) ~= SM.ArmyMax(h) and guard < 12 do pick(1); guard = guard + 1 end
+    t:Check(SM.ArmyCap(h) == SM.ArmyMax(h), "army size back to the max")
+    pcall(Osi.DialogRequestStop, h)
+end)
+
 T.Add("listeners_once", function(t)
     SM.OnceHits = 0
     Osi.TimerLaunch("SM_TestOnce", 200)

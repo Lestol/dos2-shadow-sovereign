@@ -64,13 +64,34 @@ local function EnsureMonarch(char)
 end
 SM.EnsureMonarch = EnsureMonarch
 
-local function ArmyCap(owner)
+-- What the Sovereign can field (Summoning, set bonuses, at most 10).
+local function ArmyMax(owner)
     local summoning = 0
     local ch = Ext.GetCharacter(owner)
     if ch ~= nil and ch.Stats ~= nil then
         summoning = ch.Stats.Summoning or 0
     end
     return math.min(2 + summoning + (SM.SetArmy and SM.SetArmy(owner) or 0), 10)
+end
+-- The player may field fewer (a Nexus player with a full party wanted only 2–3 shadows): «Смотр войска» → army size.
+local function ArmyLimit(owner)
+    local l = SM.Vars().ArmyLimit
+    return l and l[owner] or nil
+end
+local function ArmyCap(owner)
+    local max, limit = ArmyMax(owner), ArmyLimit(owner)
+    return limit and math.min(max, limit) or max
+end
+SM.ArmyMax = ArmyMax
+SM.ArmyCap = ArmyCap
+-- Next army size for the menu: 1, 2, … up to the max, then back to 1 (nil = no own limit = the max).
+function SM.CycleArmyLimit(owner)
+    local vars = SM.Vars()
+    vars.ArmyLimit = vars.ArmyLimit or {}
+    local max, cur = ArmyMax(owner), ArmyCap(owner)
+    local nextN = cur >= max and 1 or cur + 1
+    vars.ArmyLimit[owner] = nextN < max and nextN or nil
+    return ArmyCap(owner)
 end
 
 -- Active[owner] = { [summonGuid] = rosterKey }
@@ -338,7 +359,11 @@ local function SummonFromRoster(caster, count, x, y, z)
     local onField = {}
     for g, key in pairs(ActiveMap(caster)) do onField[key] = true end
     local placed = 0
-    for _, rec in ipairs(roster) do
+    -- The vanguard (marked in «Смотр войска») rises first, then the strongest of the rest.
+    local order = {}
+    for _, rec in ipairs(roster) do if rec.Vanguard then order[#order + 1] = rec end end
+    for _, rec in ipairs(roster) do if not rec.Vanguard then order[#order + 1] = rec end end
+    for _, rec in ipairs(order) do
         if placed >= count then break end
         if not onField[RecKey(rec)] then
             local angle = (placed / math.max(count, 1)) * 2 * math.pi
@@ -740,4 +765,17 @@ function SM.DismissOne(owner, g)
     Osi.PlayEffect(g, FX_EMERGE, "")
     ActiveMap(owner)[g] = nil
     SM.Unsummon(g)
+end
+
+-- A shadow leaves the army for good (from the field too): the player frees a place for a better one.
+function SM.Banish(owner, rec)
+    local key = RecKey(rec)
+    for g, k in pairs(ActiveMap(owner)) do
+        if k == key and SM.IsAlive(g) then SM.DismissOne(owner, g) end
+    end
+    local roster = SM.Vars().Shadows[owner] or {}
+    for i = #roster, 1, -1 do
+        if RecKey(roster[i]) == key then table.remove(roster, i) end
+    end
+    SM.Log("banished", rec.Name)
 end

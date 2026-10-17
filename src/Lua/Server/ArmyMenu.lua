@@ -1,14 +1,35 @@
--- «Смотр войска»: out of combat, a one-speaker dialog lists the army (one line per shadow, SM.ArmyMenu.Slots from
--- build.js). Before it opens each line's text is rewritten (Ext.L10N.CreateTranslatedStringHandle) and only filled
--- lines are shown (Global flag SM_ArmySlot_<i>). A picked line sets SM_ArmyPick_<i>: that shadow is summoned or
--- dismissed and the menu opens again with fresh lines.
+-- «Смотр войска»: out of combat, a one-speaker dialog of generic lines (SM.ArmyMenu.Slots from build.js). Before it
+-- opens each line's text is rewritten (Ext.L10N.CreateTranslatedStringHandle) and only filled lines are shown (Global
+-- flag SM_ArmySlot_<i>). A picked line sets SM_ArmyPick_<i>; the menu reopens with fresh lines. The same lines serve
+-- three screens (after a Nexus player's request, 1.5.4):
+--   main    — line 1: army size on the field (cycles 1..max), lines 2..: the shadows; «call all» / «dismiss all»
+--   shadow  — call / return, vanguard on/off, banish, back
+--   confirm — yes, banish forever / no
 local SKILL_MENU = "Shout_SM_ArmyMenu"
 local REOPEN_TIMER = "SM_ArmyMenuReopen"
-local menu = { owner = nil, list = {} }
+local menu = { owner = nil, list = {}, mode = "main", entry = nil, actions = {} }
 
 local function SetLine(i, text)
     local handle = SM.ArmyMenu.Slots[i]
     pcall(Ext.L10N.CreateTranslatedStringHandle, handle, text)
+end
+
+local function ShowLines(lines)
+    for i = 1, #SM.ArmyMenu.Slots do
+        if lines[i] ~= nil then
+            SetLine(i, lines[i])
+            Osi.GlobalSetFlag("SM_ArmySlot_" .. i)
+        else
+            Osi.GlobalClearFlag("SM_ArmySlot_" .. i)
+        end
+    end
+end
+
+local function EntryText(e)
+    local text = SM.ShadowTitle(e.Rec) .. ", " .. SM.T("level_short", e.Rec.Level or 1)
+    if e.Rec.Vanguard then text = text .. " " .. SM.T("army_vanguard") end
+    if e.Summon ~= nil then text = "<font color=\"#B48CFF\">" .. text .. " " .. SM.T("army_field") .. "</font>" end
+    return text
 end
 
 local function Open(owner)
@@ -18,20 +39,62 @@ local function Open(owner)
         return
     end
     menu.owner, menu.list = owner, list
-    for i = 1, #SM.ArmyMenu.Slots do
-        local e = list[i]
-        if e ~= nil then
-            local text = SM.ShadowTitle(e.Rec) .. ", " .. SM.T("level_short", e.Rec.Level or 1)
-            if e.Summon ~= nil then text = "<font color=\"#B48CFF\">" .. text .. " " .. SM.T("army_field") .. "</font>" end
-            SetLine(i, text)
-            Osi.GlobalSetFlag("SM_ArmySlot_" .. i)
+    local lines = {}
+    if menu.mode == "main" then
+        lines[1] = SM.T("army_size", SM.ArmyCap(owner), SM.ArmyMax(owner))
+        for i, e in ipairs(list) do lines[i + 1] = EntryText(e) end
+        Osi.GlobalSetFlag("SM_ArmyMain")
+    else
+        Osi.GlobalClearFlag("SM_ArmyMain")
+        -- The chosen shadow, found again by its record (the list may have changed).
+        local e = nil
+        for _, x in ipairs(list) do if x.Rec == menu.entry then e = x end end
+        if e == nil then menu.mode = "main" return Open(owner) end
+        menu.actions = {}
+        local function add(text, act) lines[#lines + 1] = text; menu.actions[#lines] = act end
+        if menu.mode == "shadow" then
+            add(EntryText(e), "back")
+            add(SM.T(e.Summon ~= nil and "act_return" or "act_summon"), "toggle")
+            add(SM.T(e.Rec.Vanguard and "act_vanguard_off" or "act_vanguard_on"), "vanguard")
+            add(SM.T("act_banish"), "banish")
+            add(SM.T("act_back"), "back")
         else
-            Osi.GlobalClearFlag("SM_ArmySlot_" .. i)
+            add(SM.T("banish_yes", SM.ShadowTitle(e.Rec)), "banish_yes")
+            add(SM.T("banish_no"), "shadow")
         end
     end
+    ShowLines(lines)
     Osi.Proc_StartDialog(0, SM.ArmyMenu.Dialog, owner)  -- one-speaker story dialog (DialogStartOneSpeakerDialog is not callable)
 end
-SM.OpenArmyMenu = Open
+SM.OpenArmyMenu = function(owner)
+    menu.mode, menu.entry = "main", nil
+    Open(owner)
+end
+
+local function ShadowAction(owner, act)
+    local e = nil
+    for _, x in ipairs(SM.ArmyList(owner)) do if x.Rec == menu.entry then e = x end end
+    if e == nil then menu.mode = "main" return end
+    if act == "back" then
+        menu.mode = "main"
+    elseif act == "shadow" then
+        menu.mode = "shadow"
+    elseif act == "toggle" then
+        if e.Summon ~= nil and SM.IsAlive(e.Summon) then
+            SM.DismissOne(owner, e.Summon)
+        elseif not SM.SummonOne(owner, e.Rec) then
+            Osi.CharacterStatusText(owner, SM.T("armyFull"))
+        end
+    elseif act == "vanguard" then
+        e.Rec.Vanguard = (not e.Rec.Vanguard) or nil
+    elseif act == "banish" then
+        menu.mode = "confirm"
+    elseif act == "banish_yes" then
+        SM.Banish(owner, e.Rec)
+        Osi.CharacterStatusText(owner, SM.T("banished", SM.ShadowTitle(e.Rec)))
+        menu.mode, menu.entry = "main", nil
+    end
+end
 
 local function Pick(flag)
     local owner = menu.owner
@@ -44,15 +107,23 @@ local function Pick(flag)
         return
     end
     local i = tonumber(string.match(flag, "^SM_ArmyPick_(%d+)$"))
-    local e = i and menu.list[i]
-    if e == nil then return end
-    if e.Summon ~= nil and SM.IsAlive(e.Summon) then
-        SM.DismissOne(owner, e.Summon)
-    elseif not SM.SummonOne(owner, e.Rec) then
-        Osi.CharacterStatusText(owner, SM.T("armyFull"))
+    if i == nil then return end
+    if menu.mode == "main" then
+        if i == 1 then
+            Osi.CharacterStatusText(owner, SM.T("army_limit", SM.CycleArmyLimit(owner)))
+        else
+            local e = menu.list[i - 1]
+            if e == nil then return end
+            menu.mode, menu.entry = "shadow", e.Rec
+        end
+    else
+        local act = menu.actions[i]
+        if act == nil then return end
+        ShadowAction(owner, act)
     end
-    Osi.TimerLaunch(REOPEN_TIMER, 400)  -- pick the next one
+    Osi.TimerLaunch(REOPEN_TIMER, 400)
 end
+SM.ArmyMenuPick = Pick  -- tests
 
 Ext.RegisterOsirisListener("GlobalFlagSet", 1, "after", function(flag)
     if string.sub(flag, 1, 12) ~= "SM_ArmyPick_" then return end
@@ -75,6 +146,6 @@ Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
         Osi.CharacterStatusText(owner, SM.T("notInCombat"))
         return
     end
-    local ok, err = pcall(Open, owner)
+    local ok, err = pcall(SM.OpenArmyMenu, owner)
     if not ok then SM.Log("army menu error:", err) end
 end)

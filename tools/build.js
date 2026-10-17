@@ -279,7 +279,7 @@ for (const b of BOOKS) {
 const MERCHANT_BASE = 'f063b117-d217-4ea1-b8d3-1e4d2609d6d5'; // Humans_Male_Blackring_Wizard_A
 const MERCHANT_DIALOG = 'SM_ShadowMerchant';
 const ARMY_DIALOG = 'SM_ArmyMenu';
-const ARMY_SLOTS = 16;  // the army holds up to 16 shadows
+const ARMY_SLOTS = 17;  // the army holds up to 16 shadows, + the «army size» line (ArmyMenu.lua reuses the lines for submenus)
 const merchantNameH = handleFrom('merchant:name');
 strings.push({ handle: merchantNameH, text: 'Теневой торговец', key: 'merchant:name' });
 
@@ -289,6 +289,11 @@ const LUA_TEXT = {
   notInCombat: 'Не в бою', shadow: 'Тень', elite: 'Элита: %s', resist: 'Тень сопротивляется (%d/%d)', lost: 'Тень рассеялась...',
   rise: 'Поднимись!', riseAll: 'Поднимитесь!', joins: '%s вступает в войско', armyEmpty: 'Войско пусто', allHere: 'Все тени уже здесь',
   army_field: '(на поле)', level_short: 'ур. %d', armyFull: 'Войско полно', armyNone: 'Войско пусто — пленяйте тени павших',
+  army_size: '*Размер войска на поле: %d из %d* (выбрать другой)', army_vanguard: '[авангард]',
+  act_summon: '*Призвать.*', act_return: '*Вернуть в тень.*', act_vanguard_on: '*В авангард — призывать первой.*',
+  act_vanguard_off: '*Убрать из авангарда.*', act_banish: '*Изгнать из войска навсегда.*', act_back: '*Назад.*',
+  banish_yes: '*Да, изгнать навсегда: %s.*', banish_no: '*Нет, оставить.*', banished: '%s покидает войско навсегда',
+  army_limit: 'Войско на поле: не больше %d',
   order_ATTACK: 'Войско: атака', order_DEFEND: 'Войско: защита', order_HOLD: 'Войско: держать позицию',
   dismiss: 'Вернитесь в мою тень', noShadowsNear: 'Рядом нет теней — навык не потрачен', noEnemiesNear: 'Рядом нет врагов — навык не потрачен', alreadyHidden: 'Войско уже в тени', absorbed: 'Тень поглощена',
   type_SPAWN: 'Теневое отродье', type_NECRO: 'Теневой некромант', type_BEAST: 'Теневой зверь', type_HUNTER: 'Теневой охотник',
@@ -394,8 +399,8 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
               node('army_menu', 'TagGreeting', 0, '*Тени войска ждут приказа.* Кого призвать, кого отпустить?',
                 slots.map((_, i) => 'army_slot_' + (i + 1)).concat(['army_all', 'army_none', 'army_close'])),
               ...slots,
-              node('army_all', 'TagQuestion', 0, '*Призвать сильнейших, сколько вместит войско.*', [], true, false, { set: [['Global', 'SM_ArmyPick_All', true]] }),
-              node('army_none', 'TagQuestion', 0, '*Отпустить всех в тень.*', [], true, false, { set: [['Global', 'SM_ArmyPick_None', true]] }),
+              node('army_all', 'TagQuestion', 0, '*Призвать сильнейших, сколько вместит войско.*', [], true, false, { check: [['Global', 'SM_ArmyMain', true]], set: [['Global', 'SM_ArmyPick_All', true]] }),
+              node('army_none', 'TagQuestion', 0, '*Отпустить всех в тень.*', [], true, false, { check: [['Global', 'SM_ArmyMain', true]], set: [['Global', 'SM_ArmyPick_None', true]] }),
               node('army_close', 'TagQuestion', 0, '*Закрыть.*', [], true),
             ],
           }],

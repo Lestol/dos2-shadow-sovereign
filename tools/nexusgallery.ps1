@@ -230,23 +230,20 @@ Title $g 'A SMART SHADOW ARMY' 100 860
 Text $g 'FOCUS FIRE · ARMOUR FIRST · GUARD THE SOVEREIGN · KITE · HIDE' 34 0 945 $W $Lilac
 Sigil $g; Save $b $g '08_ai'
 
-# 9. Shadows of the Void and 10. Sir Kael: one wide game frame each (tools/nexusshots3.sh, kept as shots/nx3_*.png),
-# cropped below the portrait row and above the hotbar. Crop: x, y, w, h of the 1920-wide frame.
-function Frame($g, $file, $crop) { Draw-Cover $g $file 0 0 $W $H $crop; Grade $g (Rect-Path 0 0 $W $H) 35 }
+# 9. Shadows of the Void and 10. Sir Kael: three slanted panels like the pages above (tools/nexusshots3.sh, frames kept
+# as shots/nx3_*.png). Crops stay below the name line and above the "...'s turn" banner of the 1600x900 frames.
 $b, $g = New-Canvas
-Frame $g 'shots\nx3_void.png' @(100, 110, 1260, 709)
-Shade-Top $g 200; Vignette $g 150; Shade-Bottom $g 600 255; Shade-Bottom $g 820 255
+Panels $g @(@('shots/nx3_void_a.png', @(330, 112, 430, 590)), @('shots/nx3_void_b.png', @(540, 112, 430, 590)), @('shots/nx3_void_c.png', @(560, 112, 430, 590)))
+Shade-Top $g; Vignette $g 170; Shade-Bottom $g 650 245
 Title $g 'SHADOWS OF THE VOID' 100 860
 Text $g 'VOIDWOKEN, BEASTS AND BOSSES RISE WITH THEIR OWN ABILITIES' 34 0 945 $W $Lilac
 Sigil $g; Save $b $g '09_void'
 
-# 10. Sir Kael Orven.
 $b, $g = New-Canvas
-# His dialog: the title goes on top, the dialog box stays readable at the bottom.
-Frame $g 'shots\nx3_kael_dialog.png' @(60, 140, 1300, 731)
-Shade-Top $g 300 240; Vignette $g 120
-Title $g 'SIR KAEL ORVEN' 96 95
-Text $g 'THE CRIMSON KNIGHT · THE ONLY SHADOW WHO REMEMBERS HIS NAME' 30 0 170 $W $Gold
+Panels $g @(@('shots/nx3_kael_a.png', @(700, 112, 560, 590)), @('shots/nx3_kael_b.png', @(380, 112, 560, 590)))
+Shade-Top $g; Vignette $g 170; Shade-Bottom $g 600 245
+Title $g 'SIR KAEL ORVEN' 104 800
 $k = @('kael', 'Target_SMS_KaelStrike', 'Shout_SMS_KaelBanner', 'Shout_SMS_KaelOath')
-for ($i = 0; $i -lt 4; $i++) { Icon $g $k[$i] 60 (290 + $i * 120) 96 }
+for ($i = 0; $i -lt 4; $i++) { Icon $g $k[$i] (712 + $i * 130) 865 96 }
+Text $g 'THE CRIMSON KNIGHT · THE ONLY SHADOW WHO REMEMBERS HIS NAME' 30 0 990 $W $Gold
 Sigil $g; Save $b $g '10_kael'

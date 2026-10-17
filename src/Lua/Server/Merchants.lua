@@ -42,7 +42,7 @@ end
 local function PlaceMerchants(level)
     local spots = SPOTS[level]
     if spots == nil then return end
-    local monarch = SM.Monarch()
+    local monarch = SM.Customer()
     if monarch == nil then return end
     local vars = SM.Vars()
     vars.Merchants = vars.Merchants or {}
@@ -58,6 +58,7 @@ local function PlaceMerchants(level)
     end
     vars.Merchants[level] = placed
 end
+SM.PlaceMerchants = PlaceMerchants
 
 Ext.RegisterOsirisListener("GameStarted", 2, "after", function(level)
     local ok, err = pcall(PlaceMerchants, level)

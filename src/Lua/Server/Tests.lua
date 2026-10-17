@@ -548,6 +548,78 @@ end)
 Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     if timer == "SM_TestOnce" then SM.OnceHits = (SM.OnceHits or 0) + 1 end
 end)
+-- Nexus bug (1.5.0): sending shadows away gave the Sovereign experience (≈850 per shadow) — they were "killed" by him.
+T.Add("dismiss_no_xp", function(t)
+    local h = t:Host()
+    t:Level(10)
+    if Osi.CharacterGetAbility(h, "Summoning") < 5 then Osi.CharacterAddAbility(h, "Summoning", 5 - Osi.CharacterGetAbility(h, "Summoning")) end
+    for _, s in ipairs({ "Shout_SM_ShadowArmy", "Shout_SM_Dismiss", "Target_SM_Sacrifice" }) do
+        if Osi.CharacterHasSkill(h, s) == 0 then Osi.CharacterAddSkill(h, s, 0) end
+    end
+    t:Dismiss()
+    for i = 1, 3 do
+        local corpse = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 3, angle = i * 90 })
+        Osi.CharacterDie(corpse, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(corpse) == 1 end, 4000, "corpse " .. i)
+        SM.DebugArise(h, corpse)
+        pcall(Osi.SetOnStage, corpse, 0)
+    end
+    t:Wait(1500)
+    t:Need(#SM.LiveShadows(h) > 0, "shadows on the field (" .. #SM.LiveShadows(h) .. ")")
+    local function xp() return Ext.GetCharacter(h).Stats.Experience end
+    local before = xp()
+    t:Cast("Shout_SM_Dismiss", h)
+    t:Until(function() return #SM.LiveShadows(h) == 0 end, 6000, "army dismissed")
+    t:Wait(1500)
+    t:Check(xp() == before, "Return to Shadow gives no experience (" .. before .. " -> " .. xp() .. ")")
+    t:Cast("Shout_SM_ShadowArmy", h)
+    t:Until(function() return #SM.LiveShadows(h) > 0 end, 8000, "army back")
+    before = xp()
+    local one = SM.LiveShadows(h)[1]
+    SM.DismissOne(h, one)
+    t:Wait(2000)
+    t:Check(xp() == before, "Muster: dismissing one shadow gives no experience (" .. before .. " -> " .. xp() .. ")")
+    local s2 = SM.LiveShadows(h)[1]
+    if s2 then
+        before = xp()
+        t:Cast("Target_SM_Sacrifice", s2)
+        t:Wait(1500)
+        t:Check(xp() == before, "Shadow Sacrifice gives no experience (" .. before .. " -> " .. xp() .. ")")
+    end
+end)
+
+-- Nexus bug (1.5.0): the mod added to a game in progress — nobody knows Bind Shadow yet (its book is sold by the
+-- merchants), so no merchant was placed and the stock was rolled for level 1.
+T.Add("merchants_no_sovereign", function(t)
+    local h = t:Host()
+    t:Level(12)
+    local level = SM.Level(h)
+    local skillsBack = {}
+    for _, g in ipairs(Osi.DB_IsPlayer:Get(nil)) do
+        local p = SM.Guid(g[1])
+        if Osi.CharacterHasSkill(p, "Target_SM_Arise") == 1 then
+            skillsBack[#skillsBack + 1] = p
+            Osi.CharacterRemoveSkill(p, "Target_SM_Arise")
+        end
+    end
+    t:Check(SM.Monarch() == nil, "nobody is the Sovereign")
+    local lvl = Osi.GetRegion(h)
+    local vars = SM.Vars()
+    for _, m in ipairs((vars.Merchants or {})[lvl] or {}) do if SM.Exists(m) then Osi.SetOnStage(m, 0) end end
+    if vars.Merchants then vars.Merchants[lvl] = nil end
+    SM.PlaceMerchants(lvl)
+    local placed = (vars.Merchants or {})[lvl] or {}
+    t:Check(#placed > 0 and SM.Exists(placed[1]), "merchants are placed in " .. tostring(lvl) .. " (" .. #placed .. ")")
+    t:Check(SM.Customer() == h, "merchants serve the host character")
+    if placed[1] then
+        SM.Restock(placed[1])
+        local goods = 0
+        for _, it in ipairs(SM.InventoryStats(placed[1])) do if string.find(it.Stats, "_SM_", 1, true) then goods = goods + 1 end end
+        t:Check(goods > 0, "merchant has class goods (" .. goods .. ", tier " .. SM.Tier(SM.Level(SM.Customer())) .. " for level " .. level .. ")")
+    end
+    for _, p in ipairs(skillsBack) do Osi.CharacterAddSkill(p, "Target_SM_Arise", 0) end
+end)
+
 T.Add("listeners_once", function(t)
     SM.OnceHits = 0
     Osi.TimerLaunch("SM_TestOnce", 200)

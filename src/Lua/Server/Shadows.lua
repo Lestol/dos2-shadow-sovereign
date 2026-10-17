@@ -328,13 +328,20 @@ local function OnArmy(caster)
     Osi.CharacterStatusText(caster, (placed + moved) == 0 and SM.T("allHere") or SM.T("riseAll"))
 end
 
+-- A shadow leaves the field. Never with the Sovereign as the killer: the engine then pays him experience for it
+-- (Nexus bug, 1.5.0: ~850 XP per dismissed shadow).
+local NO_KILLER = "NULL_00000000-0000-0000-0000-000000000000"
+function SM.Unsummon(g)
+    Osi.CharacterDie(g, 0, "Physical", NO_KILLER)
+end
+
 -- "Return to my shadow": every shadow on the field dissolves; the army keeps them all.
 local function OnDismiss(caster)
     local live = LiveShadows(caster)
     for _, g in ipairs(live) do
         Osi.PlayEffect(g, FX_EMERGE, "")
         ActiveMap(caster)[g] = nil
-        Osi.CharacterDie(g, 0, "Physical", caster)
+        SM.Unsummon(g)
     end
     Osi.CharacterStatusText(caster, #live > 0 and SM.T("dismiss") or SM.T("alreadyHidden"))
 end
@@ -352,7 +359,7 @@ end
 local function OnSacrifice(caster, shadow)
     if ActiveMap(caster)[shadow] == nil then return end
     ActiveMap(caster)[shadow] = nil
-    Osi.CharacterDie(shadow, 0, "Physical", caster)
+    SM.Unsummon(shadow)
     local ch = Ext.GetCharacter(caster)
     if ch ~= nil and ch.Stats ~= nil then
         local pct = (ch.Stats.CurrentVitality / math.max(ch.Stats.MaxVitality, 1)) * 100
@@ -451,7 +458,7 @@ local function UpdateStale()
                         end
                         map[g] = nil
                         stamps[g] = nil
-                        Osi.CharacterDie(g, 0, "Physical", owner)
+                        SM.Unsummon(g)
                         local fresh = Summon(owner, rec, x, y, z, nil)
                         if fresh ~= nil then Osi.CharacterSetHitpointsPercentage(fresh, pct) end
                         SM.Log("shadow updated to", power, rec.Name)
@@ -679,5 +686,5 @@ function SM.DismissOne(owner, g)
     if ActiveMap(owner)[g] == nil then return end
     Osi.PlayEffect(g, FX_EMERGE, "")
     ActiveMap(owner)[g] = nil
-    Osi.CharacterDie(g, 0, "Physical", owner)
+    SM.Unsummon(g)
 end

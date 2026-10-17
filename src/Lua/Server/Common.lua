@@ -84,6 +84,15 @@ function SM.Monarch()
     return nil
 end
 
+-- Whom the shadow merchants serve: the Sovereign, or — before anyone has learned Bind Shadow (the mod added to a game
+-- in progress, the books are still to be bought) — the host character.
+function SM.Customer()
+    local m = SM.Monarch()
+    if m ~= nil then return m end
+    local h = Osi.CharacterGetHostCharacter()
+    return h and SM.Guid(h) or nil
+end
+
 -- Sales tier (1..4) of class goods at a level; SM.TierLevel comes from Generated.lua.
 function SM.Tier(level)
     local tier = 1

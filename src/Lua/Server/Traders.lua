@@ -43,7 +43,7 @@ local function OnRestock(trader)
     local ch = Ext.GetCharacter(trader)
     if ch == nil then return end
     if not SM.IsMerchant(trader) then return end
-    local monarch = SM.Monarch()
+    local monarch = SM.Customer()
     local level = monarch and SM.Level(monarch) or 1
     local tier = SM.Tier(level)
 

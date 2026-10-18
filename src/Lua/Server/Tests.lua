@@ -269,6 +269,10 @@ Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
         Out("SHOT " .. cur.castShots.prefix .. cur.castShotN)
     end
 end)
+-- Attacks started (Osiris listeners may be registered only at load – a test registering one crashed the game).
+Ext.RegisterOsirisListener("CharacterStartAttackObject", 3, "after", function(target, owner, attacker)
+    if cur then cur.ev[#cur.ev + 1] = { "attack", SM.Guid(attacker), SM.Guid(target) } end
+end)
 Ext.RegisterOsirisListener("DialogStarted", 2, "after", function(dialog, inst)
     if cur then cur.ev[#cur.ev + 1] = { "dialog", dialog, inst } end
 end)
@@ -322,6 +326,13 @@ T.Add("skills", function(t)
         "Target_SM_CrushingGrip", "Target_SM_ArmorBreak", "Target_SM_Repulse", "Target_SM_Execute", "Target_SM_ShadowClaws",
         "Target_SM_MarkOfMonarch", "Target_SM_ShadowCollapse", "Rush_SM_ShadowRush" }) do
         if Osi.CharacterHasSkill(h, s) == 0 then Osi.CharacterAddSkill(h, s, 0) end
+    end
+    -- «Смотр войска» opens only with someone in the army (an earlier test may have emptied it)
+    if #(SM.Vars().Shadows[h] or {}) == 0 then
+        local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 3, angle = 200 })
+        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse for the army")
+        SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0) t:Wait(800)
     end
     t:Dismiss()
     -- Fort Joy's collar (SOURCE_MUTED) blocks every Source skill and the max is 1 point there: lift both for the test.
@@ -875,11 +886,15 @@ T.Add("shard_quest", function(t)
     SM.OpenLore("ARX_Main")
     for n = 2, 4 do t:Check(SM.OnEliteBound(h) == n, "act 4: shard " .. n .. " drops") end
     t:Wait(1500)  -- level-up and removed gifts reach the stats with a delay
+    local function sts() local o = {} for _, st in ipairs(Ext.GetCharacter(h):GetStatuses()) do if string.find(st, "^SM") then o[#o + 1] = st end end return table.concat(o, ",") end
+    t:Note("statuses before: " .. sts())
     local mem = Ext.GetCharacter(h).Stats.Memory
     local function kaelUp()
         for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "KAEL" then return e.Summon, e.Rec end end
     end
-    local function give(n) Osi.GlobalSetFlag("SM_ShardGive_" .. n); t:Wait(1500) end
+    local function give(n) Osi.GlobalSetFlag("SM_ShardGive_" .. n); t:Wait(1500); t:Note("after shard " .. n .. ": Memory " .. Ext.GetCharacter(h).Stats.Memory .. ", base " .. tostring(Ext.GetCharacter(h).Stats.BaseMemory)) end
+    t:Wait(3000)
+    t:Note("baseline later: Memory " .. Ext.GetCharacter(h).Stats.Memory .. " (taken " .. mem .. ")")
     give(1)
     t:Check(select(2, kaelUp()) == nil, "shard 1: no Kael yet")
     -- Shard 2: the nameless Crimson Knight joins (stage 1).
@@ -915,6 +930,7 @@ T.Add("shard_quest", function(t)
         t:Check(Osi.GlobalGetFlag("SM_ShardDone_" .. n) == 1 and Osi.HasActiveStatus(h, "SM_SHARD_" .. n) == 1, "shard " .. n .. " handed over, gift on")
         t:Check(has(n) == 0, "shard " .. n .. " taken from the inventory")
     end
+    t:Note("statuses after: " .. sts())
     t:Check(Ext.GetCharacter(h).Stats.Memory == mem + 1, "Memory +1 (" .. mem .. " -> " .. Ext.GetCharacter(h).Stats.Memory .. ")")
     local count = 0
     for _, r2 in ipairs(SM.Vars().Shadows[h] or {}) do if r2.Unique == "KAEL" then count = count + 1 end end
@@ -1248,13 +1264,19 @@ T.Add("demo_korvin", function(t)
     local v = SM.Vars().Act1
     t.turnWait = 300000
     local turn = 0
-    t:Fight(k, 8, function(t)
+    t:Fight(k, 10, function(t)
         turn = turn + 1
         local ch = Ext.GetCharacter(k)
-        t:Note("turn " .. turn .. ": Korvin armour " .. tostring(ch and ch.Stats.CurrentArmor) .. ", hp " .. tostring(ch and ch.Stats.CurrentVitality) .. ", lantern " .. tostring(v.Lantern) .. ", shadows on field " .. #SM.LiveShadows(h))
+        t:Note("turn " .. turn .. ": Korvin armour " .. tostring(ch and ch.Stats.CurrentArmor) .. ", hp " .. tostring(ch and ch.Stats.CurrentVitality) .. ", lantern " .. tostring(v.Lantern) .. " flares " .. tostring(v.Flares) .. ", shadows on field " .. #SM.LiveShadows(h))
         t:Shot("demo_kv_" .. turn)
         if v.Yielded then return end
-        if Osi.CharacterIsDead(k) == 0 then t:Attack(k, 1) end
+        if Osi.CharacterIsDead(k) == 0 then
+            -- like a player: the class's armour-breaking skills first, then the weapon
+            for _, s in ipairs({ "Target_SM_CrushingGrip", "Target_SM_ArmorBreak", "Target_SM_ShadowClaws" }) do
+                if Osi.CharacterHasSkill(h, s) == 1 then Osi.CharacterUseSkill(h, s, k, 0, 0, 0) t:Wait(3500) end
+            end
+            t:Attack(k, 1)
+        end
     end)
     t:Check(v.Lantern == false, "the lantern burst in the fight")
     t:Check(v.Yielded, "Korvin yielded")
@@ -1270,6 +1292,60 @@ T.Add("demo_korvin", function(t)
     t:Shot("demo_kv_after")
 end)
 
+-- Probe: do the army's shadows act in a plain fight? (after demo_korvin every shadow idled 20 s a turn)
+T.Add("probe_army_acts", function(t)
+    local h = t:Host()
+    if #SM.LiveShadows(h) == 0 then
+        for i = 1, 3 do
+            local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 6, dist = 3, angle = i * 100 })
+            Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+            t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse")
+            SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0) t:Wait(600)
+        end
+    end
+    local players = Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}
+    t:Note("dialogs with players before the fight: " .. #players)
+    local mine = {}
+    for _, g in ipairs(SM.LiveShadows(h)) do mine[g] = true end
+    local e = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 6, dist = 5, angle = 0, faction = "Evil NPC" })
+    local seen = #cur.ev
+    t.turnWait = 120000
+    t:Fight(e, 2, function(t) end)
+    local acts = 0
+    for i = seen + 1, #cur.ev do local ev = cur.ev[i] if (ev[1] == "attack" or ev[1] == "cast") and mine[ev[2]] then acts = acts + 1 end end
+    t:Check(acts > 0, "the shadows act (" .. acts .. " attacks/casts)")
+end)
+
+-- A warrior shadow held in melee by a weakened enemy finishes it with a plain attack (bug 2026-10-18: the attack was
+-- ordered in the tick the turn started and dropped – the shadow idled 20 s). The first fight after a load never
+-- starts in this setup, so round 1 is a warm-up without a check.
+T.Add("finish_engaged", function(t)
+    local h = t:Host()
+    t:Level(6)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 6, dist = 3, angle = 0 })
+    Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse")
+    SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0) t:Wait(1200)
+    local w = SM.LiveShadows(h)[1]
+    t:Need(w ~= nil, "a warrior shadow")
+    for round = 1, 3 do
+        local x, y, z = Osi.GetPosition(w)
+        local e = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 6, dist = 6, angle = 90, faction = "Evil NPC" })
+        Osi.CharacterAddTalent(e, "AttackOfOpportunity")
+        Osi.TeleportToPosition(e, x + 1.4, y, z, "", 0, 0)
+        Osi.CharacterSetHitpointsPercentage(e, 8)
+        t:Wait(600)
+        local seen = #cur.ev
+        t.turnWait = 120000
+        t:Fight(e, 2, function(t) end)
+        if round > 1 then t:Check(Osi.CharacterIsDead(e) == 1, "round " .. round .. ": the weakened enemy is finished off") end
+        if Osi.CharacterIsDead(e) == 0 then pcall(Osi.SetOnStage, e, 0) end
+        t:Wait(1500)
+    end
+end)
+
 -- Demo: Oddo in a fight (run after demo_korvin) – shots at the moment of each of his skills (demo_od_*).
 T.Add("demo_oddo", function(t)
     local h = t:Host()
@@ -1282,7 +1358,7 @@ T.Add("demo_oddo", function(t)
     Osi.CharacterSetHitpointsPercentage(h, 45)
     for _, s in ipairs(SM.LiveShadows(h)) do if s ~= g then Osi.ApplyStatus(s, "BLEEDING", 12.0, 1, s) Osi.CharacterSetHitpointsPercentage(s, 50) break end end
     local enemies = {}
-    for i = 1, 4 do enemies[i] = t:Spawn(i % 2 == 0 and "04866ad8-3d06-444c-8596-6bb609de0e50" or "7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 7, dist = 8, angle = (i - 2.5) * 18, faction = "Evil NPC" }) end
+    for i = 1, 6 do enemies[i] = t:Spawn(i % 2 == 0 and "04866ad8-3d06-444c-8596-6bb609de0e50" or "7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 9, dist = 9, angle = (i - 3.5) * 15, faction = "Evil NPC" }) end
     cur.castShots = { prefix = "demo_od_", [g] = true }
     local casts = {}
     local seen = #cur.ev
@@ -1475,6 +1551,7 @@ end)
 -- Attacks of opportunity: a hunter held in melee by an enemy with the talent stays and fights instead of kiting.
 T.Add("aoo_stay", function(t)
     local h = t:Host()
+    t:Level(10)  -- the elf is level 10: a lower hero often fails to bind it
     t:Dismiss()
     local c = t:Spawn("04866ad8-3d06-444c-8596-6bb609de0e50", { level = 10, dist = 3, angle = 0 })
     Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")

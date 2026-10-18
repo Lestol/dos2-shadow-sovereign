@@ -17,7 +17,8 @@ const PALETTES = {
   blood: [0.75, 0.08, 0.45], // magenta for debuffs
   dusk: [0.2, 0.04, 0.4],     // (was 0.16 0.05 0.28: read as brown dust on bright ground)
   crimson: [0.85, 0.05, 0.08], // «Алый рыцарь» set aura
-  ink: [0.8, 0.58, 0.25],      // Oddo the Chronicler: sepia ink and old paper
+  ink: [1.0, 0.62, 0.18],      // Oddo the Chronicler: sepia ink and old paper (0.8/0.58/0.25 was not seen)
+  holy: [1.0, 0.92, 0.6],      // the Dusk Watch lantern: harsh white-gold
   venom: [0.3, 0.9, 0.08],     // «Король роя» set aura  // near-black violet: smoke textures are brownish, a dark tint turns them into shadow smoke
 };
 
@@ -354,6 +355,10 @@ const COMPOSITES = [
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.2],
   ]],
   // Oddo the Chronicler (act 1): his skills in sepia ink.
+  // Brother Korvin's lantern: a white-gold glow in his left hand while it burns.
+  ['SM_FX_LanternHand', [
+    ['RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Hand_01', 'holy', 0],
+  ], { keepPhases: true, loop: true }],
   ['SM_FX_OddoPrepare', [
     ['RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Root_01', 'ink', 0],
   ], { keepPhases: true, loop: true }],

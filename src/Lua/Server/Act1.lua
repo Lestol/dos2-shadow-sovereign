@@ -11,7 +11,12 @@ local HELPER = "7212fd4c-a5ec-42ef-b637-9b1d72da5656"  -- a magister
 local POLL = "SM_KorvinPoll"
 local OUTCOME = "SM_KorvinOutcome"
 local PAGES = 7
+local LANTERN_FLARES = 3  -- armour broken three times: the lantern bursts on the third (Poll)
+local LANTERN_HOLDS = 2  -- never the whole army: the player must keep someone to break the armour with
 local AFFLICTIONS = { "BLEEDING", "POISONED", "BURNING", "CRIPPLED", "CURSED", "DISEASED", "ACID", "SM_SHATTERED", "WEAK", "SLOWED", "BLIND" }
+
+SM.ShadowBaseOf = SM.ShadowBaseOf or {}
+SM.ShadowBaseOf[SM.KorvinTemplate] = HELPER  -- Shadows.lua OnArise
 
 local function V() local v = SM.Vars() v.Act1 = v.Act1 or {} return v.Act1 end
 local function Alive(g) return g ~= nil and SM.Exists(g) and Osi.CharacterIsDead(g) == 0 end
@@ -73,7 +78,7 @@ local function StartFight(owner)
     Osi.SetFaction(k, "Evil NPC")
     Osi.CharacterSetImmortal(k, 1)
     Osi.ApplyStatus(k, "SM_LANTERN", -1.0, 1, k)
-    v.Lantern, v.Yielded, v.Helpers = true, false, {}
+    v.Lantern, v.Yielded, v.Helpers, v.Flares = true, false, {}, LANTERN_FLARES
     local x, y, z = Osi.GetPosition(k)
     for i = 1, 2 do
         local hx, hy, hz = Osi.FindValidPosition(x + (i == 1 and 2.5 or -2.5), y, z + 1.5, 4.0, k)
@@ -130,6 +135,9 @@ SM.BreakLantern = BreakLantern
 
 -- Each of Korvin's turns while the lantern burns: one shadow of the army (never a unique one) is drawn in.
 local function Pull(owner)
+    local held = 0
+    for _, rec in ipairs(SM.Vars().Shadows[owner] or {}) do if rec.Lantern then held = held + 1 end end
+    if held >= LANTERN_HOLDS then return false end
     for _, g in ipairs(SM.LiveShadows(owner)) do
         local _, rec = SM.RecOf(g)
         if rec ~= nil and rec.Unique == nil then
@@ -171,9 +179,22 @@ local function Poll()
     local k = v.Korvin
     if owner == nil or not Alive(k) then return end
     local ch = Ext.GetCharacter(k)
-    if v.Lantern and ch and ch.Stats and ch.Stats.CurrentArmor <= 0 then BreakLantern(owner) end
+    if v.Lantern and ch and ch.Stats and ch.Stats.CurrentArmor <= 0 then
+        -- the lantern flares: his armour comes back and it snatches a shadow – the third break bursts it
+        v.Flares = (v.Flares or 1) - 1
+        if v.Flares > 0 then
+            pcall(function() ch.Stats.CurrentArmor = ch.Stats.MaxArmor end)
+            Osi.PlayEffect(k, "RS3_FX_GP_Status_Blessed_01", "")
+            Bark(k, "korvin_flare")
+            Bark(owner, "lantern_flares_" .. v.Flares)
+            Pull(owner)
+            SM.Log("lantern flares, left", v.Flares)
+        else
+            BreakLantern(owner)
+        end
+    end
     local pct = ch and ch.Stats and ch.Stats.MaxVitality > 0 and ch.Stats.CurrentVitality * 100 / ch.Stats.MaxVitality or 100
-    if not v.Yielded and pct <= 20 then Yield(owner) end
+    if not v.Yielded and not v.Lantern and pct <= 20 then Yield(owner) end  -- the lantern first: he yields only after it bursts
     if v.Yielded and Osi.CharacterIsInCombat(owner) == 0 then
         Osi.Proc_StartDialog(0, "SM_KorvinYield", k, owner)
         return  -- done polling

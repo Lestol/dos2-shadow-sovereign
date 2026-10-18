@@ -22,7 +22,8 @@ local SKILL_BY_ROLE = {
     HUNTER = "Target_SMS_Arrow",
     BEAST = "Rush_SMS_Pounce",
 }
-local RANGE = { Target_SMS_Mend = 10, Target_SMS_Corrode = 11, Target_SMS_Arrow = 13, Target_SMS_Cleave = 2.5, Target_SMS_Devour = 2.5, Rush_SMS_Pounce = 8 }
+local RANGE = { Target_SMS_Mend = 10, Target_SMS_Corrode = 11, Target_SMS_Arrow = 13, Target_SMS_Cleave = 2.5, Target_SMS_Devour = 2.5, Rush_SMS_Pounce = 8,
+    Target_SMS_OddoFootnote = 12, Target_SMS_OddoRewrite = 10, Target_SMS_KaelStrike = 2.5 }
 local FINISH_HP = 15     -- below this an enemy gets a plain attack, not a skill
 local RETREAT_HP = 30    -- below this a shadow falls back to its healers
 local MELEE = { WARRIOR = true, KNIGHT = true, SPAWN = true, GUARDIAN = true, BEAST = true }
@@ -491,7 +492,11 @@ Act = function(shadow, moved)
     if target == nil then return end
     if target ~= shadow and role ~= "NECRO" and Osi.CharacterIsEnemy(shadow, target) == 1
         and (HpPct(target) < FINISH_HP or Remaining(target) <= PlainHit(shadow)) then
-        Osi.CharacterAttack(shadow, target)
+        -- A plain attack ordered in the very tick the turn starts is dropped by the game (the shadow then idled the
+        -- whole turn – seen when an engaged shadow did not step first, 2026-10-18): order it a moment later.
+        local timer = "SM_AI_" .. string.sub(shadow, 1, 8)
+        pending[timer] = { shadow = shadow, attack = target }
+        Osi.TimerLaunch(timer, 300)
         SM.Log("AI FINISH", role, string.sub(shadow, 1, 8), "->", string.sub(target, 1, 8))
         return
     end

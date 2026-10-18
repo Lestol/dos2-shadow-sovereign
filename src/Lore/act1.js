@@ -13,7 +13,10 @@ const BARKS = {
   oddo_inside2: ['Бейте по стеклу! Нет, не по мне – по стеклу!', 'Hit the glass! No, not me – the glass!'],
   oddo_inside3: ['Сноска: магистры не умеют уклоняться.', 'Footnote: magisters cannot dodge.'],
   oddo_free: ['Свобода! И ни одной чистой страницы...', 'Freedom! And not a single clean page...'],
-  lantern_hint: ['Фонарь держит ваши тени. Разбейте его.', 'The lantern holds your shadows. Break it.'],
+  lantern_hint: ['Фонарь держится на его броне. Расколите её – трижды.', 'The lantern draws on his armour. Break it – three times.'],
+  korvin_flare: ['Фонарь, держать строй! По описи!', 'Lantern, hold the line! By the inventory!'],
+  lantern_flares_2: ['Фонарь вспыхнул и вернул ему броню. Ещё дважды!', 'The lantern flared and gave his armour back. Twice more!'],
+  lantern_flares_1: ['Стекло треснуло! Ещё раз!', 'The glass cracked! Once more!'],
 };
 
 // Korvin: speaker 0. He meets the heir out of combat; «fight» answers set SM_KorvinFight (Lua starts the fight).

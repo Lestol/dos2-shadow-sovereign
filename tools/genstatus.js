@@ -14,7 +14,7 @@ const STATUSES = [
   // Shadows
   ['SM_SHADOW', 'Тень Повелителя', 'Солдат теневого войска. Сражается сам за своего Повелителя.', 'Skill_Summoning_ShadowInfusion', 'Purple',
     { PoisonResistance: 50, ArmorBoost: 10, MagicArmorBoost: 10 }, { MaterialType: 'Replacement', Material: SKIN, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
-  ['SM_SHADOW_ELITE', 'Элитная тень', 'Тень, пленённая из могучего врага. Урон +25%, здоровье +25%.', 'Skill_Summoning_ShadowInfusion', 'Purple',
+  ['SM_SHADOW_ELITE', 'Элитная тень', 'Тень, пленённая из могучего врага: её воля не до конца растворилась во тьме.', 'Skill_Summoning_ShadowInfusion', 'Purple',
     { PoisonResistance: 50, DamageBoost: 25, VitalityBoost: 25, ArmorBoost: 25, MagicArmorBoost: 25 }, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX', MaterialType: 'Overlay', Material: SMOKE, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
   ['SMT_WARRIOR', 'Теневой воин', 'Тень человека. Раскалывает броню ударами оружия.', 'Skill_Warrior_CripplingBlow', 'Purple',
     { ArmorBoost: 40, MagicArmorBoost: 10 }, { Skills: 'Target_SMS_Cleave' }],
@@ -38,11 +38,11 @@ const STATUSES = [
   ['SM_MONARCH', 'Повелитель Теней', 'Повелитель теневого войска: на поле до 10 теней одновременно (2 + уровень Призывания + бонусы комплектов).', 'Skill_Summoning_ShadowInfusion', 'Purple',
     { MaxSummons: 9 }, {}],
   // Buffs / debuffs
-  ['SM_SHATTERED', 'Расколотая броня', 'Доспехи треснули: −20% физической брони и −20% физического сопротивления.', 'statIcons_Fortified', 'Red',
+  ['SM_SHATTERED', 'Расколотая броня', 'Доспехи треснули под ударом тьмы.', 'statIcons_Fortified', 'Red',
     { ArmorBoost: -20, PhysicalResistance: -20 }, { StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX' }],
-  ['SM_MARKED', 'Метка Повелителя', 'Жертва войска: −20% физического сопротивления, −10 к уклонению.', 'Skill_Rogue_GagOrder', 'Red',
+  ['SM_MARKED', 'Метка Повелителя', 'Жертва, которую выбрало войско.', 'Skill_Rogue_GagOrder', 'Red',
     { PhysicalResistance: -20, DodgeBoost: -10 }, { StatusEffect: 'RS3_FX_GP_Status_Marked_01:Dummy_BodyFX' }],
-  ['SM_COMMAND', 'Приказ: «В атаку!»', 'Урон +15%, передвижение +2 м.', 'Skill_Warrior_Inspire', 'Green',
+  ['SM_COMMAND', 'Приказ: «В атаку!»', 'Приказ Повелителя гонит тени вперёд.', 'Skill_Warrior_Inspire', 'Green',
     { DamageBoost: 15, Movement: 200 }, { StatusEffect: 'SM_FX_CommandAura:Dummy_BodyFX' }],
   ['SM_ORDER_DEFEND', 'Войско: защита', 'Тени держатся рядом и бьют только тех, кто подошёл к Повелителю.', 'Skill_Warrior_Taunt', 'Green',
     {}, {}],
@@ -50,27 +50,27 @@ const STATUSES = [
     {}, {}],
   ['SM_HOLD', 'Держать позицию', 'Приказ Повелителя: не сходить с места.', 'Skill_Ranger_TacticalRetreat', 'Green',
     { Movement: -10000 }, {}],
-  ['SM_ECLIPSE', 'Затмение', 'Тьма укрывает: урон +20%, уклонение +15.', 'Skill_Air_Skillcrafting_SmokeCover', 'Green',
+  ['SM_ECLIPSE', 'Затмение', 'Тьма укрывает своих.', 'Skill_Air_Skillcrafting_SmokeCover', 'Green',
     { DamageBoost: 20, DodgeBoost: 15 }, { StatusEffect: 'SM_FX_SetSovereign:Dummy_BodyFX' }],  // flames only: the full shadow overlay hid the hero's gear
-  ['SM_AWAKENED', 'Пробуждение', 'Урон +50%, +2 ОД каждый ход.', 'Skill_Summoning_Supercharge', 'Green',
+  ['SM_AWAKENED', 'Пробуждение', 'Войско пробуждено: тени бьют без устали.', 'Skill_Summoning_Supercharge', 'Green',
     { DamageBoost: 50, APRecovery: 2 }, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX' }],
-  ['SM_MONARCH_DOMAIN', 'Царство теней', 'Урон +20%.', 'Skill_Summoning_PowerInfusion', 'Green',
+  ['SM_MONARCH_DOMAIN', 'Царство теней', 'Вокруг Повелителя сгущается его царство: тени и союзники бьют сильнее.', 'Skill_Summoning_PowerInfusion', 'Green',
     { DamageBoost: 20 }, { StatusEffect: 'RS3_FX_GP_Status_DeathResist_01:Dummy_BodyFX' }],
-  ['SM_SHADOW_ARMOR', 'Теневая броня', 'Физическая броня +30%, физическое сопротивление +15%.', 'Skill_Warrior_DeflectiveBarrier', 'Green',
+  ['SM_SHADOW_ARMOR', 'Теневая броня', 'Тьма ложится на тело плотной бронёй.', 'Skill_Warrior_DeflectiveBarrier', 'Green',
     { ArmorBoost: 30, PhysicalResistance: 15 }, { StatusEffect: 'SM_FX_ArmorAura:Dummy_BodyFX' }],
-  ['SM_DEVOTION', 'Вечная преданность', 'Вампиризм +25%.', 'Skill_Summoning_SoulMate', 'Green',
+  ['SM_DEVOTION', 'Вечная преданность', 'Каждый удар возвращает частицу жизни.', 'Skill_Summoning_SoulMate', 'Green',
     { LifeSteal: 25 }, { StatusEffect: 'SM_FX_DevotionAura:Dummy_BodyFX' }],
 ];
 // Sir Kael Orven (quest reward): the only crimson shadow, with his own skills; his banner and oath in crimson too.
 const CRIMSON = MAT('SM_Mat_CrimsonSkin');
 STATUSES.push(
-  ['SM_KAEL', 'Сир Каэл Орвен', 'Алый рыцарь, командир стражи Иссара. Единственная тень, которую можно вернуть к памяти. Урон +25%, здоровье +25%.', 'Skill_Warrior_CripplingBlow', 'Red',
+  ['SM_KAEL', 'Сир Каэл Орвен', 'Алый рыцарь, командир стражи Иссара. Единственная тень, которую можно вернуть к памяти.', 'Skill_Warrior_CripplingBlow', 'Red',
     { PoisonResistance: 50, DamageBoost: 25, VitalityBoost: 25, ArmorBoost: 60, MagicArmorBoost: 30 },
     { Skills: 'Target_SMS_KaelStrike', StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX',
       MaterialType: 'Replacement', Material: CRIMSON, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
-  ['SM_KAEL_BANNER', 'Знамя Иссара', 'Под алым знаменем: урон +15%, физическая броня +20%.', 'Skill_Warrior_Inspire', 'Green',
+  ['SM_KAEL_BANNER', 'Знамя Иссара', 'Под алым знаменем павшего королевства.', 'Skill_Warrior_Inspire', 'Green',
     { DamageBoost: 15, ArmorBoost: 20 }, { StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX' }],
-  ['SM_KAEL_OATH', 'Ни шагу назад', 'Клятва рыцаря: физическая броня +50%, физическое сопротивление +20%.', 'Skill_Warrior_Taunt', 'Green',
+  ['SM_KAEL_OATH', 'Ни шагу назад', 'Клятва рыцаря: ни шагу назад.', 'Skill_Warrior_Taunt', 'Green',
     { ArmorBoost: 50, PhysicalResistance: 20 }, { StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX' }],
   // How much of himself Kael has got back (shards 2/3/4 handed over; ShadowQuest.lua SM.KaelStage). Shown on him only.
   ['SM_KAEL_MEMORY_1', 'Память Каэла: 1 из 3', 'Алый рыцарь почти ничего не помнит. Найдите следующий осколок памяти Даэрона – и он вспомнит своё имя.', 'Skill_Warrior_CripplingBlow', 'Red', {}, {}],
@@ -81,19 +81,21 @@ STATUSES.push(
 // brother Korvin's lantern (it holds while his physical armour holds – break the armour, the lantern bursts).
 const INK = MAT('SM_Mat_InkSkin');
 STATUSES.push(
-  ['SM_ODDO', 'Оддо, летописец рати', 'Летописец Безмолвной рати: записывает подвиги войска. Урон +10%, здоровье +15%.', 'Skill_Water_Restoration', 'Purple',
+  ['SM_ODDO', 'Оддо, летописец рати', 'Летописец Безмолвной рати: записывает подвиги войска.', 'Skill_Water_Restoration', 'Purple',
     { PoisonResistance: 50, DamageBoost: 10, VitalityBoost: 15, ArmorBoost: 30, MagicArmorBoost: 40 },
     { Skills: 'Target_SMS_OddoFootnote;Target_SMS_OddoRewrite', StatusEffect: 'SM_FX_InkAura:Dummy_BodyFX',
       MaterialType: 'Replacement', Material: INK, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
-  ['SM_FOOTNOTE', 'Сноска', 'Вписан в хронику мелким шрифтом: меткость −15, урон −10%.', 'Skill_Rogue_CorruptedBlade', 'Red',
+  ['SM_ODDO_LOOK', 'Облик «Летописец»', 'Чернила и старая бумага.', 'Skill_Water_Restoration', 'Purple', {},
+    { MaterialType: 'Overlay', Material: MAT('SM_Mat_SetInk'), MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'No', MaterialApplyNormalMap: 'No' }],
+  ['SM_FOOTNOTE', 'Сноска', 'Вписан в хронику мелким шрифтом.', 'Skill_Rogue_CorruptedBlade', 'Red',
     { AccuracyBoost: -15, DamageBoost: -10 }, { StatusEffect: 'SM_FX_InkAura:Dummy_BodyFX' }],
-  ['SM_LANTERN', 'Фонарь дозора', 'Пока цела физическая броня Корвина, фонарь горит и каждый ход втягивает одну тень войска. Расколите броню – фонарь лопнет.', 'Skill_Warrior_Inspire', 'Red',
-    { ArmorBoost: 60 }, { StatusEffect: 'RS3_FX_GP_Status_Blessed_01:Dummy_BodyFX' }],
+  ['SM_LANTERN', 'Фонарь дозора', 'Фонарь каждый ход втягивает одну тень войска (не больше двух сразу). Расколите броню Корвина – фонарь вспыхнет и вернёт её. На третий раз он лопнет.', 'Skill_Warrior_Inspire', 'Red',
+    { ArmorBoost: 60, VitalityBoost: 100 }, { StatusEffect: 'RS3_FX_GP_Status_Blessed_01:Dummy_BodyFX;SM_FX_LanternHand:Dummy_L_HandFX' }],
 );
 // Ranks of shadows (Ranks.lua): veterans and named shadows.
 STATUSES.push(
-  ['SM_RANK_VETERAN', 'Ветеран', 'Тень пережила много боёв: урон +10%, здоровье +10%.', 'statIcons_Fortified', 'Green', { DamageBoost: 10, VitalityBoost: 10 }, {}],
-  ['SM_RANK_NAMED', 'Именная тень', 'Тень вспомнила имя из прошлой жизни: урон +20%, здоровье +20%, инициатива +2.', 'Skill_Warrior_Inspire', 'Green', { DamageBoost: 20, VitalityBoost: 20, Initiative: 2 }, {}],
+  ['SM_RANK_VETERAN', 'Ветеран', 'Тень пережила много боёв.', 'statIcons_Fortified', 'Green', { DamageBoost: 10, VitalityBoost: 10 }, {}],
+  ['SM_RANK_NAMED', 'Именная тень', 'Тень вспомнила имя из прошлой жизни.', 'Skill_Warrior_Inspire', 'Green', { DamageBoost: 20, VitalityBoost: 20, Initiative: 2 }, {}],
 );
 // Quest «Осколки Даэрона» (src/Lore/lore.js SHARDS): a permanent gift on the Sovereign for each returned shard.
 for (const s of require('../src/Lore/lore.js').SHARDS) {

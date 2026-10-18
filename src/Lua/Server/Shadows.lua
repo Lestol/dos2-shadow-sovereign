@@ -238,7 +238,11 @@ local function Dress(summon, owner, rec)
     if rec.Unique == "ODDO" then
         -- Oddo the Chronicler (Act1.lua): ink-stained, his own skills (SM_ODDO).
         Osi.ApplyStatus(summon, "SM_ODDO", -1.0, 1, owner)
+        Osi.ApplyStatus(summon, "SM_ODDO_LOOK", -1.0, 1, owner)
         Osi.SetTag(summon, "SM_ODDO")
+        -- the scribe's body came with a staff and its skill: he fights with his own (ink) skills only
+        local w = Osi.CharacterGetEquippedItem(summon, "Weapon")
+        if w ~= nil and not string.find(w, "NULL_", 1, true) then pcall(Osi.ItemRemove, w) end
     elseif rec.Unique == "KAEL" then
         -- Sir Kael Orven: the only crimson shadow (SM_KAEL: crimson skin and flames, his own skills), called by name.
         Osi.ApplyStatus(summon, "SM_KAEL", -1.0, 1, owner)
@@ -329,6 +333,9 @@ local function OnArise(caster, corpse)
 
     local fullTemplate = Osi.GetTemplate(corpse) or ""
     local template = SM.Guid(fullTemplate)
+    -- NPCs with a dialog of our own (brother Korvin) rise from their plain base: a shadow from the dialog template
+    -- stood idle in combat (checked in game 2026-10-18).
+    if SM.ShadowBaseOf and SM.ShadowBaseOf[template] then template = SM.ShadowBaseOf[template] end
     local name, nameHandle = SM.DisplayName(corpse)
     local corpseLevel = SM.Level(corpse)
     local diff = corpseLevel - SM.Level(caster)

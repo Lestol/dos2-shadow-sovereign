@@ -24,6 +24,8 @@ const MATERIALS = [
   // "Cursed" overlays and the Void_01 shell did not show at all. The full set adds a particle aura (SMSET_<KEY>_AURA_FX).
   ['SM_Mat_SetDusk', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.003 0 0.008', Color02: '0.08 0.015 0.22', ColorBorder: '0.35 0.08 0.8' }],
   ['SM_Mat_SetCrimson', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.006 0 0.001', Color02: '0.18 0.005 0.025', ColorBorder: '0.9 0.06 0.1' }],
+  // Oddo the Chronicler (Overlay): sepia ink haze with an amber rim.
+  ['SM_Mat_SetInk', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.01 0.006 0.002', Color02: '0.22 0.13 0.04', ColorBorder: '1.0 0.65 0.2' }],
   ['SM_Mat_SetSwarm', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.001 0.003 0', Color02: '0.02 0.09 0.01', ColorBorder: '0.3 0.75 0.05' }],
   ['SM_Mat_SetSovereign', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0 0 0', Color02: '0.015 0 0.04', ColorBorder: '0.7 0.25 1' }],
 ];

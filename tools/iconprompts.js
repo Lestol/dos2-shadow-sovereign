@@ -82,6 +82,7 @@ const STATUS_KEYS = {
   SM_MARKED: 'Target_SM_MarkOfMonarch', SM_COMMAND: 'Shout_SM_Command', SM_ECLIPSE: 'Shout_SM_Eclipse',
   SM_AWAKENED: 'Shout_SM_Awakening', SM_MONARCH_DOMAIN: 'Shout_SM_MonarchDomain', SM_SHADOW_ARMOR: 'Shout_SM_ShadowArmor',
   SM_DEVOTION: 'Shout_SM_Devotion', SM_KAEL: 'kael', SM_KAEL_BANNER: 'Shout_SMS_KaelBanner', SM_KAEL_OATH: 'Shout_SMS_KaelOath',
+  SM_KAEL_MEMORY_1: 'kael', SM_KAEL_MEMORY_2: 'kael', SM_KAEL_MEMORY_3: 'kael',
   SM_SHARD_1: 'shard_1', SM_SHARD_2: 'shard_2', SM_SHARD_3: 'shard_3', SM_SHARD_4: 'shard_4',
 };
 // Set statuses (SMSET_<SET>_*) take the set emblem unless listed above.
@@ -178,4 +179,7 @@ const BOOKS = {
 };
 
 const ALL = { ...SKILLS, ...SHADOW_SKILLS, ...STATUSES, ...BOOKS, ...ITEMS };
-module.exports = { ALL, SKILLS, SHADOW_SKILLS, STATUSES, BOOKS, ITEMS, STATUS_KEYS, statusKey };
+// Skills drawn with another skill's art (same picture, another owner): entry name -> key.
+const SKILL_ICON_ALIAS = { Shout_SM_IssarBanner: 'Shout_SMS_KaelBanner' };
+const skillKey = (name) => SKILL_ICON_ALIAS[name] || name;
+module.exports = { skillKey, ALL, SKILLS, SHADOW_SKILLS, STATUSES, BOOKS, ITEMS, STATUS_KEYS, statusKey };

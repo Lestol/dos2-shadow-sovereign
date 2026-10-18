@@ -196,13 +196,13 @@ const ICON_MAP = (() => {
     if (!own['SMA_' + key]) own['SMA_' + key] = require('./iconforge.js').decodePNG(fs.readFileSync(ownPng[key])).rgba;
     return 'SMA_' + key;
   };
-  const { statusKey } = require('./iconprompts.js');
+  const { statusKey, skillKey } = require('./iconprompts.js');
   for (const b of BOOKS) BOOK_ICONS[b.skill] = ownIcon('book_' + b.skill);
   for (const f of statFiles) {
     const p = path.join(dir, f);
     const t = fs.readFileSync(p, 'utf8').split(/(?=^new entry )/m).map((b) => {
       const name = (b.match(/^new entry "([^"]+)"/) || [])[1];
-      const icon = name && ownIcon(/^Status_/.test(f) ? statusKey(name) : name);
+      const icon = name && ownIcon(/^Status_/.test(f) ? statusKey(name) : skillKey(name));
       return icon ? b.replace(/data "Icon" "[^"]+"/, `data "Icon" "${icon}"`) : b;
     }).join('');
     fs.writeFileSync(p, t, 'utf8');
@@ -323,7 +323,12 @@ const LUA_TEXT = {
   act_vanguard_off: '*Убрать из авангарда.*', act_banish: '*Изгнать из войска навсегда.*', act_back: '*Назад.*',
   banish_yes: '*Да, изгнать навсегда: %s.*', banish_no: '*Нет, оставить.*', banished: '%s покидает войско навсегда',
   army_limit: 'Войско на поле: не больше %d',
-  shardFound: 'Из тени выпал осколок памяти Первого Повелителя', kael: 'Сир Каэл Орвен',
+  shardFound: 'Из тени выпал осколок памяти Первого Повелителя', kael: 'Сир Каэл Орвен', kael_nameless: 'Алый рыцарь',
+  kael_joins: 'В войско встал Алый рыцарь – уникальная тень. Говорите с ним: каждый новый осколок вернёт ему часть памяти',
+  kael_stage2: 'Алый рыцарь вспомнил своё имя – сир Каэл Орвен. Новый навык: «Знамя Иссара»',
+  kael_stage3: 'Каэл вспомнил Раскол и последний приказ. Новый навык: «Ни шагу назад»',
+  kael_hello: '...ты... его наследник?', kael_nobanish: '*Алый рыцарь не уйдёт: его клятва не исполнена.*',
+  kael_free: 'Сир Каэл Орвен ушёл на покой. Его меч остался у вас',
   order_ATTACK: 'Войско: атака', order_DEFEND: 'Войско: защита', order_HOLD: 'Войско: держать позицию',
   dismiss: 'Вернитесь в мою тень', noShadowsNear: 'Рядом нет теней – навык не потрачен', noEnemiesNear: 'Рядом нет врагов – навык не потрачен', alreadyHidden: 'Войско уже в тени', absorbed: 'Тень поглощена',
   type_SPAWN: 'Теневое отродье', type_NECRO: 'Теневой некромант', type_BEAST: 'Теневой зверь', type_HUNTER: 'Теневой охотник',
@@ -426,7 +431,7 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
               // Quest: a found shard (Global SM_ShardHave_<n>, ShadowQuest.lua) is handed over; the answer sets SM_ShardGive_<n>.
               ...LORE.SHARDS.map((x) => node('lq_shard_' + x.n, 'TagQuestion', 1, 'Вот осколок памяти: «' + x.title[0].replace(/^[^:]+: /, '') + '».', ['la_shard_' + x.n], false, false,
                 { check: [['Global', 'SM_ShardHave_' + x.n, true], ['Global', 'SM_ShardDone_' + x.n, false]] })),
-              ...LORE.SHARDS.map((x) => node('la_shard_' + x.n, 'TagAnswer', 0, x.reply[0], hub, false, false, { set: [['Global', 'SM_ShardGive_' + x.n, true]] })),
+              ...LORE.SHARDS.map((x) => node('la_shard_' + x.n, 'TagAnswer', 0, x.reply[0] + (x.kael ? ' ' + x.kael[0] : ''), hub, false, false, { set: [['Global', 'SM_ShardGive_' + x.n, true]] })),
               node('leave', 'TagQuestion', 1, '*Уйти.*', [], true),
             ],
           }],
@@ -469,9 +474,13 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
   };
   write(`${MODS}/Story/Dialogs/${ARMY_DIALOG}.lsj`, JSON.stringify(army, null, '\t'));
 
-  // Sir Kael Orven (quest reward): the only shadow you can talk to. Speaker 0 = Kael, 1 = the heir.
-  const K = LORE.KAEL;
-  const khub = [...K.TALK.map((t) => 'k_q_' + t.key), 'k_leave'];
+  // Sir Kael Orven (quest reward): the only shadow you can talk to. Speaker 0 = Kael, 1 = the heir. He gets himself
+  // back shard by shard (lore.js KAEL): stage 1 nameless (shard 2), stage 2 his name (Global SM_ShardDone_3),
+  // stage 3 everything (SM_ShardDone_4). The latest stage's greeting wins (root nodes tried in order); topics show
+  // by stage. The first greeting of each stage is shown once (SM_KaelMet / SM_KaelMet2 / SM_KaelMet3).
+  const K = LORE.KAEL, KN = K.NAMELESS;
+  const S2 = ['Global', 'SM_ShardDone_3', true], S3 = ['Global', 'SM_ShardDone_4', true], NOT2 = ['Global', 'SM_ShardDone_3', false];
+  const khub = [...KN.TALK.map((t) => 'k_q_' + t.key), ...K.TALK.map((t) => 'k_q_' + t.key), 'k_q_free', 'k_leave1', 'k_leave'];
   const kael = {
     save: {
       header: { time: 0, version: '2.0.8.2' },
@@ -479,14 +488,31 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
         dialog: {
           UUID: T(22, uuidFrom('dialog:' + KAEL_DIALOG)), automated: T(19, false), category: T(23, 'Generic NPC Dialog'),
           nodes: [{
-            RootNodes: [{ RootNodes: T(22, uuidFrom('dlgnode:k_greet_first')) }, { RootNodes: T(22, uuidFrom('dlgnode:k_greet')) }],
+            RootNodes: ['k_greet_first', 'k_greet', 'k_greet2_first', 'k_greet2', 'k_greet1_first', 'k_greet1']
+              .map((k) => ({ RootNodes: T(22, uuidFrom('dlgnode:' + k)) })),
             node: [
               node('k_greet_first', 'TagGreeting', 0, K.GREET_FIRST[0], khub, false, false,
+                { check: [S3, ['Global', 'SM_KaelMet3', false]], set: [['Global', 'SM_KaelMet3', true]] }),
+              node('k_greet', 'TagGreeting', 0, K.GREET[0], khub, false, false, { check: [S3] }),
+              node('k_greet2_first', 'TagGreeting', 0, K.NAME_FIRST[0], khub, false, false,
+                { check: [S2, ['Global', 'SM_KaelMet2', false]], set: [['Global', 'SM_KaelMet2', true]] }),
+              node('k_greet2', 'TagGreeting', 0, K.GREET[0], khub, false, false, { check: [S2] }),
+              node('k_greet1_first', 'TagGreeting', 0, KN.GREET_FIRST[0], khub, false, false,
                 { check: [['Global', 'SM_KaelMet', false]], set: [['Global', 'SM_KaelMet', true]] }),
-              node('k_greet', 'TagGreeting', 0, K.GREET[0], khub, false, false, { check: [['Global', 'SM_KaelMet', true]] }),
-              ...K.TALK.map((t) => node('k_q_' + t.key, 'TagQuestion', 1, t.q[0], ['k_a_' + t.key])),
+              node('k_greet1', 'TagGreeting', 0, KN.GREET[0], khub),
+              ...KN.TALK.map((t) => node('k_q_' + t.key, 'TagQuestion', 1, t.q[0], ['k_a_' + t.key], false, false, { check: [NOT2] })),
+              ...KN.TALK.map((t) => node('k_a_' + t.key, 'TagAnswer', 0, t.a[0], khub)),
+              ...K.TALK.map((t) => node('k_q_' + t.key, 'TagQuestion', 1, t.q[0], ['k_a_' + t.key], false, false, { check: [t.stage >= 3 ? S3 : S2] })),
               ...K.TALK.map((t) => node('k_a_' + t.key, 'TagAnswer', 0, t.a[0], khub)),
-              node('k_leave', 'TagQuestion', 1, K.LEAVE[0], [], true),
+              // Release by the Code: Kael asks whether it is an order; "a gift" sets SM_KaelRelease (ShadowQuest.lua).
+              node('k_q_free', 'TagQuestion', 1, K.FREE.q[0], ['k_a_free'], false, false, { check: [S3] }),
+              node('k_a_free', 'TagAnswer', 0, K.FREE.a[0], ['k_q_free_yes', 'k_q_free_no']),
+              node('k_q_free_yes', 'TagQuestion', 1, K.FREE.yes[0], ['k_a_free_yes']),
+              node('k_a_free_yes', 'TagAnswer', 0, K.FREE.yesA[0], [], true, false, { set: [['Global', 'SM_KaelRelease', true]] }),
+              node('k_q_free_no', 'TagQuestion', 1, K.FREE.no[0], ['k_a_free_no']),
+              node('k_a_free_no', 'TagAnswer', 0, K.FREE.noA[0], khub),
+              node('k_leave1', 'TagQuestion', 1, KN.LEAVE[0], [], true, false, { check: [NOT2] }),
+              node('k_leave', 'TagQuestion', 1, K.LEAVE[0], [], true, false, { check: [S2] }),
             ],
           }],
           speakerlist: [{ speaker: [{ index: T(22, '0'), list: T(23, KAEL_TEMPLATE) }, { index: T(22, '1'), list: T(23, 'e0d1ff71-04a8-4340-ae64-9684d846eb83') }] }],
@@ -528,6 +554,10 @@ for (let tier = 1; tier <= 4; tier++) {
   // Shadow merchant: books + gear of the tier + vanilla trader gold (to buy the player's loot).
   tt += `new treasuretable "ST_SM_Shop_T${tier}"\n${books}${gear}new subtable "1,1"\nobject category "Trader Gold",1,0,0,0,0,0,0,0\n\n`;
 }
+// Quest rewards (gengear tier 'Q'): one Legendary roll each, e.g. ST_SM_KaelSword (ShadowQuest.lua).
+for (const id of GEAR.QUEST) tt += `new treasuretable "ST_SM_${id.replace(/^(WPN|ARM)_SM_/, '')}"
+${gearRow(id)}
+`;
 // Lore books follow the story, not the level (the merchant tells it act by act): ST_SM_Lore_A<act>, cumulative,
 // added by Traders.lua for the furthest act reached (Global SM_LoreAct_<n>). Book `tier` in lore.js = its act.
 for (let act = 1; act <= 4; act++) {
@@ -630,10 +660,16 @@ LORE.GREETINGS.forEach((g) => { en['dlg:greet_' + g.act] = g.en; });
 for (const t of LORE.TALK) { en['dlg:lq_' + t.key] = t.q[1]; en['dlg:la_' + t.key] = t.a[1]; }
 en['kael:name'] = 'Sir Kael Orven';
 en['dlg:k_greet_first'] = LORE.KAEL.GREET_FIRST[1]; en['dlg:k_greet'] = LORE.KAEL.GREET[1]; en['dlg:k_leave'] = LORE.KAEL.LEAVE[1];
-for (const t of LORE.KAEL.TALK) { en['dlg:k_q_' + t.key] = t.q[1]; en['dlg:k_a_' + t.key] = t.a[1]; }
+for (const t of [...LORE.KAEL.TALK, ...LORE.KAEL.NAMELESS.TALK]) { en['dlg:k_q_' + t.key] = t.q[1]; en['dlg:k_a_' + t.key] = t.a[1]; }
+{
+  const K = LORE.KAEL, F = K.FREE;
+  Object.assign(en, { 'dlg:k_greet2_first': K.NAME_FIRST[1], 'dlg:k_greet2': K.GREET[1], 'dlg:k_greet1_first': K.NAMELESS.GREET_FIRST[1],
+    'dlg:k_greet1': K.NAMELESS.GREET[1], 'dlg:k_leave1': K.NAMELESS.LEAVE[1], 'dlg:k_q_free': F.q[1], 'dlg:k_a_free': F.a[1],
+    'dlg:k_q_free_yes': F.yes[1], 'dlg:k_a_free_yes': F.yesA[1], 'dlg:k_q_free_no': F.no[1], 'dlg:k_a_free_no': F.noA[1] });
+}
 for (const x of LORE.SHARDS) {
   en['dlg:lq_shard_' + x.n] = 'Here is a shard of memory: "' + x.title[1].replace(/^[^:]+: /, '') + '".';
-  en['dlg:la_shard_' + x.n] = x.reply[1];
+  en['dlg:la_shard_' + x.n] = x.reply[1] + (x.kael ? ' ' + x.kael[1] : '');
   en['SM_SHARD_' + x.n + '_DisplayName'] = x.reward[1];
   en['SM_SHARD_' + x.n + '_Description'] = x.reward[3];
 }

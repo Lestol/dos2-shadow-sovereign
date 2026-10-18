@@ -1,7 +1,8 @@
 -- Quest «Осколки Даэрона» (docs/LORE.md §9, texts in src/Lore/lore.js): binding an elite shadow may drop a shard of
 -- the First Sovereign's memory (a readable item) – one per act, the earliest not found yet, never above the furthest
 -- act reached. The shadow merchant takes it (dialog answer sets Global SM_ShardGive_<n>) and the Sovereign gets a
--- permanent gift (SM_SHARD_<n>); the 4th shard brings Sir Kael Orven, a unique elite shadow, into the army.
+-- permanent gift (SM_SHARD_<n>); the 2nd shard brings Sir Kael Orven, a unique elite shadow, into the army – nameless
+-- at first, he remembers more with shards 3 and 4 (SM.KaelStage).
 -- Flags (Global, kept in the save): SM_ShardHave_<n> found, SM_ShardDone_<n> handed over.
 local SHARDS = 4
 -- Sir Kael has his own template with a dialog (build.js: SM.KaelTemplate, a human knight).
@@ -25,11 +26,46 @@ function SM.OnEliteBound(owner)
     return nil
 end
 
+-- Sir Kael gets himself back shard by shard (user decision 2026-10-18, docs/LORE.md §9): he joins with shard 2 as the
+-- nameless Crimson Knight (stage 1), remembers his name with shard 3 (stage 2), everything with shard 4 (stage 3).
+-- 0 = not in the army yet. Global SM_KaelFree: the heir set him free by the Code – he never comes back.
+function SM.KaelStage()
+    if Osi.GlobalGetFlag("SM_ShardDone_2") == 0 then return 0 end
+    return 1 + Osi.GlobalGetFlag("SM_ShardDone_3") + Osi.GlobalGetFlag("SM_ShardDone_4")
+end
+function SM.KaelName() return SM.T(SM.KaelStage() >= 2 and "kael" or "kael_nameless") end
+
+local STAGE_SKILLS = { "Target_SMS_KaelStrike", "Shout_SMS_KaelBanner", "Shout_SMS_KaelOath" }  -- one more per stage
+
+-- Name, skills and the memory status of the stage (Dress calls it when he rises; a new shard calls it on the field).
+function SM.KaelRefresh(summon)
+    local stage = math.max(1, SM.KaelStage())
+    for i = 1, 3 do
+        if i <= stage and Osi.CharacterHasSkill(summon, STAGE_SKILLS[i]) == 0 then pcall(Osi.CharacterAddSkill, summon, STAGE_SKILLS[i], 0) end
+        if i ~= stage then Osi.RemoveStatus(summon, "SM_KAEL_MEMORY_" .. i) end
+    end
+    Osi.ApplyStatus(summon, "SM_KAEL_MEMORY_" .. stage, -1.0, 1, summon)
+    pcall(Osi.CharacterSetCustomName, summon, SM.KaelName())
+end
+
+local function KaelEntry(owner)
+    for _, e in ipairs(SM.ArmyList(owner)) do if e.Rec.Unique == "KAEL" then return e end end
+    return nil
+end
+
 local function JoinKael(owner)
+    if KaelEntry(owner) ~= nil or Osi.GlobalGetFlag("SM_KaelFree") == 1 then return end
     local rec = { Template = SM.KaelTemplate, Name = SM.T("kael"), Level = SM.Level(owner), Type = "KNIGHT", Elite = true, Unique = "KAEL" }
     SM.AddToRoster(owner, rec)
-    if not SM.SummonOne(owner, rec) then Osi.ShowNotification(owner, SM.T("joins", SM.ShadowTitle(rec))) end
-    SM.Log("Kael joins")
+    SM.SummonOne(owner, rec)
+    Osi.ShowNotification(owner, SM.T("kael_joins"))
+    local e = KaelEntry(owner)
+    if e ~= nil and e.Summon ~= nil then Osi.CharacterStatusText(e.Summon, SM.T("kael_hello")) end
+    SM.Log("Kael joins, stage", SM.KaelStage())
+end
+
+function SM.KaelJoinCheck(owner)
+    if SM.KaelStage() >= 1 then pcall(JoinKael, owner) end
 end
 
 function SM.HandOverShard(owner, n)
@@ -37,11 +73,52 @@ function SM.HandOverShard(owner, n)
     pcall(Osi.ItemTemplateRemoveFrom, SM.ShardTemplates[n], owner, 1)
     Osi.GlobalSetFlag("SM_ShardDone_" .. n)
     Osi.ApplyStatus(owner, "SM_SHARD_" .. n, -1.0, 1, owner)
-    if n == SHARDS then JoinKael(owner) end
+    if n >= 2 then
+        local e = KaelEntry(owner)
+        if e == nil then
+            JoinKael(owner)
+        else
+            if n == 3 or n == 4 then Osi.ShowNotification(owner, SM.T(SM.KaelStage() >= 3 and "kael_stage3" or "kael_stage2")) end
+            if e.Summon ~= nil then SM.KaelRefresh(e.Summon) end
+        end
+    end
     SM.Log("shard handed over", n)
 end
 
+-- Set free by the Code (his dialog, stage 3): his sword goes to the heir, Kael leaves the army for good. Done a moment
+-- after the answer, when the dialog has closed.
+local RELEASE_TIMER = "SM_KaelReleaseTimer"
+local BAG = "244deb74-a42b-44b3-94b1-a7fe3620b98e"
+function SM.ReleaseKael(owner)
+    local e = KaelEntry(owner)
+    if e == nil then return end
+    local x, y, z = Osi.GetPosition(owner)
+    local bag = Osi.CreateItemTemplateAtPosition(BAG, x, y - 5, z)
+    Osi.GenerateTreasure(bag, "ST_SM_KaelSword", SM.Level(owner), owner)
+    for _, it in ipairs(Ext.GetItem(bag):GetInventoryItems()) do
+        Osi.NRD_ItemSetIdentified(it, 1)
+        Osi.ItemToInventory(it, owner, 1, 1, 0)
+    end
+    Osi.ItemRemove(bag)
+    SM.Banish(owner, e.Rec)
+    Osi.GlobalSetFlag("SM_KaelFree")
+    Osi.ShowNotification(owner, SM.T("kael_free"))
+    SM.Log("Kael set free")
+end
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer ~= RELEASE_TIMER then return end
+    local owner = SM.Customer()
+    if owner == nil then return end
+    local ok, err = pcall(SM.ReleaseKael, owner)
+    if not ok then SM.Log("quest error:", err) end
+end)
+
 Ext.RegisterOsirisListener("GlobalFlagSet", 1, "after", function(flag)
+    if flag == "SM_KaelRelease" then
+        Osi.GlobalClearFlag(flag)
+        Osi.TimerLaunch(RELEASE_TIMER, 1500)
+        return
+    end
     local n = tonumber(string.match(flag, "^SM_ShardGive_(%d)$"))
     if n == nil then return end
     Osi.GlobalClearFlag(flag)
@@ -60,6 +137,8 @@ Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
             Osi.ApplyStatus(owner, "SM_SHARD_" .. n, -1.0, 1, owner)
         end
     end
+    -- Saves from before 1.5.5 (Kael came with shard 4): shard 2 already handed over brings him now.
+    SM.KaelJoinCheck(owner)
 end)
 
 -- Sir Kael falls in battle: his arms vanish with him (no loot from a shadow).

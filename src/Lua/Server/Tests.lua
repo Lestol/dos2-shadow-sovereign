@@ -856,6 +856,7 @@ T.Add("shard_quest", function(t)
     end
     t:Level(13)
     if Osi.CharacterGetAbility(h, "Summoning") < 6 then Osi.CharacterAddAbility(h, "Summoning", 6 - Osi.CharacterGetAbility(h, "Summoning")) end
+    for _, f in ipairs({ "SM_KaelFree", "SM_KaelMet", "SM_KaelMet2", "SM_KaelMet3" }) do Osi.GlobalClearFlag(f) end
     for n = 1, 4 do
         for _, f in ipairs({ "SM_ShardHave_", "SM_ShardDone_", "SM_LoreAct_" }) do Osi.GlobalClearFlag(f .. n) end
         Osi.RemoveStatus(h, "SM_SHARD_" .. n)
@@ -871,25 +872,49 @@ T.Add("shard_quest", function(t)
     SM.OpenLore("ARX_Main")
     for n = 2, 4 do t:Check(SM.OnEliteBound(h) == n, "act 4: shard " .. n .. " drops") end
     local mem = Ext.GetCharacter(h).Stats.Memory
-    for n = 1, 4 do Osi.GlobalSetFlag("SM_ShardGive_" .. n); t:Wait(400) end
-    t:Wait(1500)
+    local function kaelUp()
+        for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "KAEL" then return e.Summon, e.Rec end end
+    end
+    local function give(n) Osi.GlobalSetFlag("SM_ShardGive_" .. n); t:Wait(1500) end
+    give(1)
+    t:Check(select(2, kaelUp()) == nil, "shard 1: no Kael yet")
+    -- Shard 2: the nameless Crimson Knight joins (stage 1).
+    give(2)
+    local up, rec = kaelUp()
+    t:Check(rec ~= nil and rec.Elite, "shard 2: the Crimson Knight is in the army")
+    t:Check(up ~= nil, "shard 2: he stands on the field")
+    t:Check(SM.KaelStage() == 1 and SM.ShadowTitle(rec) == SM.T("kael_nameless"), "stage 1: nameless (" .. tostring(rec and SM.ShadowTitle(rec)) .. ")")
+    if up then
+        t:Check(Osi.HasActiveStatus(up, "SM_KAEL") == 1 and Osi.HasActiveStatus(up, "SM_SHADOW") == 0, "he is crimson (SM_KAEL, not the violet skin)")
+        t:Check(Osi.HasActiveStatus(up, "SM_KAEL_MEMORY_1") == 1, "memory 1 of 3")
+        t:Check(Osi.CharacterHasSkill(up, "Target_SMS_KaelStrike") == 1 and Osi.CharacterHasSkill(up, "Shout_SMS_KaelBanner") == 0, "stage 1: only Crimson Strike")
+        t:Check(Osi.GetTemplate(up) and string.find(Osi.GetTemplate(up), SM.KaelTemplate, 1, true) ~= nil, "his own template (dialog)")
+    end
+    -- Shard 3: his name and the banner (stage 2), on the field at once.
+    give(3)
+    up, rec = kaelUp()
+    t:Check(SM.KaelStage() == 2 and SM.ShadowTitle(rec) == SM.T("kael"), "stage 2: Sir Kael Orven")
+    if up then
+        t:Check(Osi.CharacterHasSkill(up, "Shout_SMS_KaelBanner") == 1 and Osi.CharacterHasSkill(up, "Shout_SMS_KaelOath") == 0, "stage 2: + Banner of Issar")
+        t:Check(Osi.HasActiveStatus(up, "SM_KAEL_MEMORY_2") == 1 and Osi.HasActiveStatus(up, "SM_KAEL_MEMORY_1") == 0, "memory 2 of 3")
+    end
+    -- Shard 4: everything (stage 3).
+    give(4)
+    up, rec = kaelUp()
+    t:Check(SM.KaelStage() == 3, "stage 3")
+    if up then
+        t:Check(Osi.CharacterHasSkill(up, "Shout_SMS_KaelOath") == 1, "stage 3: + Not One Step Back")
+        t:Check(Osi.HasActiveStatus(up, "SM_KAEL_MEMORY_3") == 1, "memory 3 of 3")
+        SM.KaelTest = up
+    end
     for n = 1, 4 do
         t:Check(Osi.GlobalGetFlag("SM_ShardDone_" .. n) == 1 and Osi.HasActiveStatus(h, "SM_SHARD_" .. n) == 1, "shard " .. n .. " handed over, gift on")
         t:Check(has(n) == 0, "shard " .. n .. " taken from the inventory")
     end
     t:Check(Ext.GetCharacter(h).Stats.Memory == mem + 1, "Memory +1 (" .. mem .. " -> " .. Ext.GetCharacter(h).Stats.Memory .. ")")
-    local kael
-    for _, r in ipairs(SM.Vars().Shadows[h] or {}) do if r.Unique == "KAEL" then kael = r end end
-    t:Check(kael ~= nil and kael.Elite, "Sir Kael is in the army")
-    local up = false
-    for _, e in ipairs(SM.ArmyList(h)) do if e.Rec == kael and e.Summon then up = e.Summon end end
-    t:Check(up, "Sir Kael stands on the field")
-    if up then
-        t:Check(Osi.HasActiveStatus(up, "SM_KAEL") == 1 and Osi.HasActiveStatus(up, "SM_SHADOW") == 0, "Sir Kael is crimson (SM_KAEL, not the violet skin)")
-        for _, sk in ipairs({ "Target_SMS_KaelStrike", "Shout_SMS_KaelBanner", "Shout_SMS_KaelOath" }) do t:Check(Osi.CharacterHasSkill(up, sk) == 1, "Sir Kael knows " .. sk) end
-        t:Check(Osi.GetTemplate(up) and string.find(Osi.GetTemplate(up), SM.KaelTemplate, 1, true) ~= nil, "Sir Kael uses his own template (dialog)")
-        SM.KaelTest = up
-    end
+    local count = 0
+    for _, r2 in ipairs(SM.Vars().Shadows[h] or {}) do if r2.Unique == "KAEL" then count = count + 1 end end
+    t:Check(count == 1, "only one Kael in the army (" .. count .. ")")
     t:Shot("kael")
 end)
 
@@ -992,6 +1017,92 @@ T.Add("nx_kael", function(t)
     t.turnWait = 240000
     t:Fight(enemies[1], 3, function(t) end)
     cur.castShots = nil
+end)
+
+-- His dialog at each stage (shots kael_dlg_1..3): the stage is faked by the shard flags and put back after.
+T.Add("kael_dialog_look", function(t)
+    local h = t:Host()
+    local e
+    for _, x in ipairs(SM.ArmyList(h)) do if x.Rec.Unique == "KAEL" then e = x end end
+    t:Need(e ~= nil, "Kael in the army (run shard_quest first)")
+    if not e.Summon then SM.SummonOne(h, e.Rec) t:Wait(2000) for _, x in ipairs(SM.ArmyList(h)) do if x.Rec.Unique == "KAEL" then e = x end end end
+    local g = e.Summon
+    Osi.RemoveStatus(g, "SM_HOLD")
+    local x, y, z = Osi.GetPosition(h)
+    Osi.TeleportToPosition(g, x + 1.8, y, z + 0.6, "", 0, 0)
+    pcall(Osi.CharacterSetFightMode, h, 0, 1)
+    local saved = { Osi.GlobalGetFlag("SM_ShardDone_3"), Osi.GlobalGetFlag("SM_ShardDone_4") }
+    for stage = 1, 3 do
+        if stage >= 2 then Osi.GlobalSetFlag("SM_ShardDone_3") else Osi.GlobalClearFlag("SM_ShardDone_3") end
+        if stage >= 3 then Osi.GlobalSetFlag("SM_ShardDone_4") else Osi.GlobalClearFlag("SM_ShardDone_4") end
+        for _, f in ipairs({ "SM_KaelMet", "SM_KaelMet2", "SM_KaelMet3" }) do Osi.GlobalClearFlag(f) end
+        SM.KaelRefresh(g)
+        t:Wait(800)
+        local before = t:Events("dialog")
+        Osi.Proc_StartDialog(0, "SM_Kael", g, h)
+        t:Until(function() return t:Events("dialog") > before end, 5000, "dialog at stage " .. stage)
+        t:Wait(2500)
+        t:Shot("kael_dlg_" .. stage)
+        t:Wait(1000)
+        pcall(Osi.DialogRequestStopForDialog, "SM_Kael", h)
+        pcall(Osi.DialogRequestStop, h)
+        t:Wait(1500)
+    end
+    if saved[1] == 1 then Osi.GlobalSetFlag("SM_ShardDone_3") else Osi.GlobalClearFlag("SM_ShardDone_3") end
+    if saved[2] == 1 then Osi.GlobalSetFlag("SM_ShardDone_4") else Osi.GlobalClearFlag("SM_ShardDone_4") end
+    SM.KaelRefresh(g)
+end)
+
+-- Sir Kael cannot be banished from «Смотр войска»; fallen in battle he stays in the army (run after shard_quest).
+T.Add("kael_guard", function(t)
+    local h = t:Host()
+    local function entry() for i, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "KAEL" then return e, i end end end
+    local e, idx = entry()
+    t:Need(e ~= nil, "Kael in the army (run shard_quest first)")
+    local function pick(i) SM.ArmyMenuPick("SM_ArmyPick_" .. i); pcall(Osi.DialogRequestStop, h); t:Wait(700) end
+    SM.OpenArmyMenu(h); t:Wait(500); pcall(Osi.DialogRequestStop, h)
+    pick(idx + 1); pick(4); pick(1)  -- his line, the 4th action (banish for others), then the «yes» line
+    t:Check(entry() ~= nil, "Kael is still in the army after trying to banish him")
+    if not e.Summon then SM.SummonOne(h, e.Rec) t:Wait(2000) e = entry() end
+    t:Need(e.Summon ~= nil, "Kael on the field")
+    local g = e.Summon
+    Osi.CharacterDie(g, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(g) == 1 end, 4000, "Kael falls")
+    t:Wait(1500)
+    e = entry()
+    t:Check(e ~= nil, "fallen Kael stays in the army")
+    t:Check(e and SM.SummonOne(h, e.Rec), "he can be called again")
+    t:Wait(2000)
+    e = entry()
+    t:Check(e and e.Summon and Osi.HasActiveStatus(e.Summon, "SM_KAEL_MEMORY_" .. math.max(1, SM.KaelStage())) == 1, "called again with his memory")
+end)
+
+-- Set free by the Code (his dialog answer sets SM_KaelRelease): his sword to the heir, Kael gone for good (run last).
+T.Add("kael_release", function(t)
+    local h = t:Host()
+    local function entry() for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "KAEL" then return e end end end
+    t:Need(entry() ~= nil and SM.KaelStage() == 3, "Kael at stage 3 (run shard_quest first)")
+    local function swords()
+        local c = 0
+        for _, it in ipairs(Ext.GetCharacter(h):GetInventoryItems()) do if Ext.GetItem(it).StatsId == "WPN_SM_KaelSword" then c = c + 1 end end
+        return c
+    end
+    local before = swords()
+    Osi.GlobalSetFlag("SM_KaelRelease")
+    t:Until(function() return Osi.GlobalGetFlag("SM_KaelFree") == 1 end, 6000, "Kael released")
+    t:Wait(1000)
+    t:Check(entry() == nil, "Kael left the army")
+    t:Check(swords() == before + 1, "his sword is in the heir's inventory")
+    local skill = false
+    for _, it in ipairs(Ext.GetCharacter(h):GetInventoryItems()) do
+        if Ext.GetItem(it).StatsId == "WPN_SM_KaelSword" then
+            Osi.CharacterEquipItem(h, it); t:Wait(800)
+            skill = Osi.CharacterHasSkill(h, "Shout_SM_IssarBanner") == 1
+        end
+    end
+    t:Check(skill, "the sword grants Banner of Issar")
+    SM.KaelJoinCheck(h)  -- what a load does (GameStarted): a freed Kael never comes back
+    t:Check(entry() == nil, "a freed Kael never comes back")
 end)
 
 -- Sir Kael is armed (sword + shield), and his arms never stay behind as loot (run after shard_quest).

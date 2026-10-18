@@ -183,6 +183,21 @@ data "Act part" "0"
 data "ArmorBoost" "50"
 data "PhysicalResistance" "20"
 
+new entry "Stats_SM_KAEL_MEMORY_1"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+
+new entry "Stats_SM_KAEL_MEMORY_2"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+
+new entry "Stats_SM_KAEL_MEMORY_3"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+
 new entry "Stats_SM_SHARD_1"
 type "Potion"
 data "Act" "1"

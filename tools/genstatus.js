@@ -64,14 +64,18 @@ const STATUSES = [
 // Sir Kael Orven (quest reward): the only crimson shadow, with his own skills; his banner and oath in crimson too.
 const CRIMSON = MAT('SM_Mat_CrimsonSkin');
 STATUSES.push(
-  ['SM_KAEL', 'Сир Каэл Орвен', 'Алый рыцарь, командир стражи Иссара. Единственная тень, что помнит своё имя. Урон +25%, здоровье +25%.', 'Skill_Warrior_CripplingBlow', 'Red',
+  ['SM_KAEL', 'Сир Каэл Орвен', 'Алый рыцарь, командир стражи Иссара. Единственная тень, которую можно вернуть к памяти. Урон +25%, здоровье +25%.', 'Skill_Warrior_CripplingBlow', 'Red',
     { PoisonResistance: 50, DamageBoost: 25, VitalityBoost: 25, ArmorBoost: 60, MagicArmorBoost: 30 },
-    { Skills: 'Target_SMS_KaelStrike;Shout_SMS_KaelBanner;Shout_SMS_KaelOath', StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX',
+    { Skills: 'Target_SMS_KaelStrike', StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX',
       MaterialType: 'Replacement', Material: CRIMSON, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
   ['SM_KAEL_BANNER', 'Знамя Иссара', 'Под алым знаменем: урон +15%, физическая броня +20%.', 'Skill_Warrior_Inspire', 'Green',
     { DamageBoost: 15, ArmorBoost: 20 }, { StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX' }],
   ['SM_KAEL_OATH', 'Ни шагу назад', 'Клятва рыцаря: физическая броня +50%, физическое сопротивление +20%.', 'Skill_Warrior_Taunt', 'Green',
     { ArmorBoost: 50, PhysicalResistance: 20 }, { StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX' }],
+  // How much of himself Kael has got back (shards 2/3/4 handed over; ShadowQuest.lua SM.KaelStage). Shown on him only.
+  ['SM_KAEL_MEMORY_1', 'Память Каэла: 1 из 3', 'Алый рыцарь почти ничего не помнит. Найдите следующий осколок памяти Даэрона – и он вспомнит своё имя.', 'Skill_Warrior_CripplingBlow', 'Red', {}, {}],
+  ['SM_KAEL_MEMORY_2', 'Память Каэла: 2 из 3', 'Каэл вспомнил имя и Иссар. Последний осколок вернёт ему всё остальное.', 'Skill_Warrior_CripplingBlow', 'Red', {}, {}],
+  ['SM_KAEL_MEMORY_3', 'Память Каэла: 3 из 3', 'Каэл помнит всё: Раскол, Илну и последний приказ.', 'Skill_Warrior_CripplingBlow', 'Red', {}, {}],
 );
 // Quest «Осколки Даэрона» (src/Lore/lore.js SHARDS): a permanent gift on the Sovereign for each returned shard.
 for (const s of require('../src/Lore/lore.js').SHARDS) {

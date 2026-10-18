@@ -242,6 +242,7 @@ local function Dress(summon, owner, rec)
         Osi.ApplyStatus(summon, "SMSET_CRIMSON_LOOK", -1.0, 1, owner)
         Osi.SetTag(summon, "SM_KAEL")
         ArmKael(summon, owner)
+        if SM.KaelRefresh then SM.KaelRefresh(summon) end  -- name, skills and memory of his stage (ShadowQuest.lua)
     else
         Osi.ApplyStatus(summon, rec.Elite and "SM_SHADOW_ELITE" or "SM_SHADOW", -1.0, 1, owner)
         Osi.ApplyStatus(summon, TYPE_STATUS[rec.Type or "KNIGHT"] or "SMT_KNIGHT", -1.0, 1, owner)
@@ -249,7 +250,7 @@ local function Dress(summon, owner, rec)
     if SM.OrderMode and SM.OrderMode(owner) == "HOLD" then Osi.ApplyStatus(summon, "SM_HOLD", -1.0, 1, owner) end
     local title = TypeName(rec.Type)
     if rec.Elite then title = SM.T("elite", title) end
-    if rec.Unique == "KAEL" then title = SM.T("kael") end
+    if rec.Unique == "KAEL" then title = SM.KaelName and SM.KaelName() or SM.T("kael") end
     pcall(Osi.CharacterSetCustomName, summon, rec.Unique == "KAEL" and title or (title .. " (" .. SM.RecName(rec) .. ")"))
 end
 
@@ -786,7 +787,7 @@ function SM.ArmyList(owner)
 end
 
 function SM.ShadowTitle(rec)
-    if rec.Unique == "KAEL" then return SM.T("kael") end
+    if rec.Unique == "KAEL" then return SM.KaelName and SM.KaelName() or SM.T("kael") end
     local title = TypeName(rec.Type)
     if rec.Elite then title = SM.T("elite", title) end
     return title .. " (" .. SM.RecName(rec) .. ")"

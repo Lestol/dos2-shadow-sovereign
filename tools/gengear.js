@@ -196,6 +196,10 @@ const ITEMS = [
   ['ARM_SM_RulerBelt', 'Armor', '_Belts', 1, 4, 1800, ...PLATE_BELT, 'Пояс Повелителя теней',
     'Знак власти над бесконечным войском.',
     { Leadership: 2, MemoryBoost: 1 }],
+  // ===== Quest (tier 'Q': never sold; ShadowQuest.lua gives it when Sir Kael is set free, table ST_SM_KaelSword) =====
+  ['WPN_SM_KaelSword', 'Weapon', '_Swords', 1, 'Q', 2500, '374cf6c2-3606-49a9-875b-be0adf103807', 'Item_WPN_Human_Normal_BastardSword_A', 'Меч сира Каэла',
+    'Меч командира стражи Иссара. Он стоял у ворот павшего королевства тысячу лет и теперь стоит рядом с вами. Даёт навык «Знамя Иссара».',
+    { 'Damage Type': 'Physical', Summoning: 1, Leadership: 1, ConstitutionBoost: 2, DamageBoost: 15, CriticalChance: 5, Skills: 'Shout_SM_IssarBanner', RuneSlots: 1 }],
 ];
 
 // Set bonuses (Lua: SetBonuses.lua). Monarch statuses SMSET_<KEY>_<n>; "shadow" ones go on every live shadow of the
@@ -291,6 +295,7 @@ const EN_ITEMS = {
   ARM_SM_ShadowStep: ['Shadowstep', 'Steps in these boots leave no tracks – only shadows.'],
   WPN_SM_DragonStaff: ['Staff of Draconic Fury', 'Carved from the bone of an ancient dragon. Grants the skill “Shadow Burst”.'],
   WPN_SM_DragonFang: ['Fang of the Ancient Dragon', 'The fang of a dragon before whom whole armies fell.'],
+  WPN_SM_KaelSword: ['Sword of Sir Kael', "The sword of the captain of Issar's guard. It stood at the gate of the fallen kingdom for a thousand years, and now it stands beside you. Grants the skill “Banner of Issar”."],
   WPN_SM_FirstBlade: ['Blade of the First Sovereign', "The sword of Daeron, the first Shadow Sovereign. It knows the hand of its heir: a strike with the blade has a 25% chance to crack the enemy's armour (−20% physical armour and resistance for 2 turns). Grants the skill “Sovereign's Execution”."],
   WPN_SM_AbyssRift: ['Rift of the Abyss', 'A jagged blade from the deepest dark. Its blow cracks any armour. Grants the skill “Armour Break”.'],
   ARM_SM_MonarchRing: ['Signet of the Shadow Sovereign', 'The mark of the true ruler of shadows.'],
@@ -323,19 +328,20 @@ const setText = (s) => `Комплект «${s.name}» (5 частей): ` +
 
 let weapon = '', armor = '', shield = '', visuals = '', names = '';
 const gear = { 1: [], 2: [], 3: [], 4: [] };
+const QUEST = [];  // quest rewards: not in the shops (build.js: one table each, ST_SM_<name without WPN_SM_>)
 // Items with an own 3D model (tools/weaponforge.js) use its root template instead of the vanilla look.
 const OWN_MODEL = Object.fromEntries(Object.values(require('./weaponforge.js').MODELS).filter((m) => m.enabled).map((m) => [m.item, m.ourTemplate]));
 for (const [id, type, base, act, tier, value, vanillaRoot, icon, name, desc, boosts] of ITEMS) {
   const rootgroup = OWN_MODEL[id] || vanillaRoot;
   const lines = [`new entry "${id}"`, `type "${type}"`, `using "${base}"`, `data "ItemGroup" "${id}"`, `data "Act part" "1"`,
-    `data "MinLevel" "${TIER_LEVEL[tier]}"`, `data "Value" "${value}"`, `data "Requirements" "${REQUIREMENTS}"`]
+    `data "MinLevel" "${TIER_LEVEL[tier] || TIER_LEVEL[4]}"`, `data "Value" "${value}"`, `data "Requirements" "${REQUIREMENTS}"`]
     .concat(Object.entries(boosts).map(([k, v]) => `data "${k}" "${v}"`));
   const block = lines.join('\n') + '\n\n';
   if (type === 'Weapon') weapon += block; else if (type === 'Shield') shield += block; else armor += block;
   visuals += `new itemgroup "${id}"\n\nadd levelgroup 0,0,"All"\nadd rootgroup "${rootgroup}",""\nadd namegroup "${id}","","${icon}"\n\n`;
   const full = SET_OF[id] ? `${desc} ${setText(SET_OF[id])}` : desc;
   names += `new namegroup "${id}"\nadd name "${name}","${full}"\n\n`;
-  gear[tier].push(id);
+  if (tier === 'Q') QUEST.push(id); else gear[tier].push(id);
 }
 // Character creation preview (src/Public/Stats/Generated/Equipment.txt → Class_ShadowSovereign_Preview): copies of
 // the starting Duskwalker look WITHOUT boosts – the creation screen counted the real items' boosts into the points to
@@ -360,6 +366,7 @@ console.log(`gear: ${ITEMS.length} items, ${SETS.length} sets`);
 // Not enumerable: GEAR is iterated by tier.
 Object.defineProperty(gear, 'TIER_LEVEL', { value: TIER_LEVEL });
 Object.defineProperty(gear, 'SETS', { value: SETS });
+Object.defineProperty(gear, 'QUEST', { value: QUEST });
 // English strings for build.js, keyed like the Russian ones: item names/descriptions (build.js turns them into
 // SMItem_<id>_Name/Desc) and the set bonus statuses (genstatus.js: SMSET_<KEY>_<n>[_S|_AURA]).
 const EN = {};

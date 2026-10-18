@@ -124,6 +124,10 @@ const SHARDS = [
     reply: [
       '*Тень долго держит осколок, прежде чем отпустить.* Илна. Мы не говорили о ней при нём. Теперь вы знаете, почему тень, что просит покоя, отпускают. Пусть его выдержка станет вашей.',
       '*The shadow holds the shard a long time before letting it go.* Ilna. We never spoke of her in front of him. Now you know why a shadow that asks for rest is let go. May his restraint become yours.'],
+    // The same answer brings the Crimson Knight (ShadowQuest.lua JoinKael): the merchant warns he is not like the others.
+    kael: [
+      '*Из темноты за спиной тени медленно выступает фигура в алом доспехе. Она молчит.* А этот... Этот – не просто тень, Повелитель. Он помнит. Немного, но помнит. Берегите его: в нём ещё спят осколки Даэрона. Каждый, что вы найдёте, вернёт ему кусочек его самого.',
+      '*From the dark behind the shadow a figure in crimson armour slowly steps forward. It is silent.* And this one... This is not just a shadow, Sovereign. He remembers. A little, but he remembers. Keep him safe: shards of Daeron still sleep in him. Each one you find will give him back a piece of himself.'],
     reward: ['Устав в крови', 'The Code in the Blood', 'Обрывок памяти Первого Повелителя: Лидерство +1.', 'A fragment of the First Sovereign\'s memory: Leadership +1.', { Leadership: 1 }] },
   { n: 3, title: ['Осколок памяти: Свет Семерых', 'Shard of Memory: The Light of the Seven'],
     text: [
@@ -138,9 +142,9 @@ const SHARDS = [
       '<i>Последний обрывок памяти Даэрона. Он тёплый.</i><br><br>Они дали мне время попрощаться. Боги бывают великодушны, когда уже победили.<br><br>Каэл стоит передо мной в алом. Он не помнит, как выглядело его лицо, но помнит своё имя и свою клятву.<br><br>«Я ухожу, Каэл. Не знаю куда».<br><br>Он молчит. Он давно молчит.<br><br>«Слушай мой последний приказ. Жди. Сколько понадобится. Когда придёт тот, кого выберет осколок, служи ему, как служил Иссару. Ни шагу назад».<br><br>Каэл опускается на колено. Это единственный ответ, который мне нужен.',
       '<i>The last fragment of Daeron\'s memory. It is warm.</i><br><br>They gave me time to say farewell. Gods can be generous once they have won.<br><br>Kael stands before me in crimson. He no longer remembers what his face looked like, but he remembers his name and his oath.<br><br>"I am leaving, Kael. I do not know where."<br><br>He is silent. He has been silent for a long time.<br><br>"Hear my last order. Wait. As long as it takes. When the one the shard chooses comes, serve him as you served Issar. Not one step back."<br><br>Kael kneels. It is the only answer I need.'],
     reply: [
-      '*Тень замирает. Из темноты за её спиной медленно выступает фигура в алом.* Он ждал. Всё это время он ждал. Сир Каэл Орвен, наследник. Последний приказ исполнен.',
-      '*The shadow freezes. From the dark behind it a figure in crimson slowly steps forward.* He waited. All this time he waited. Sir Kael Orven, heir. The last order is fulfilled.'],
-    reward: ['Последний приказ', 'The Last Order', 'Все осколки памяти Первого Повелителя собраны. Сир Каэл Орвен служит вам.', 'All shards of the First Sovereign\'s memory are gathered. Sir Kael Orven serves you.', {}] },
+      '*Тень замирает. Где-то в войске алый рыцарь впервые за тысячу лет опускается на колено.* Он вспомнил. Последний приказ – «жди и служи тому, кого выберет осколок». Он ждал. Всё это время он ждал вас, наследник. Поговорите с ним.',
+      '*The shadow freezes. Somewhere in the army the crimson knight kneels for the first time in a thousand years.* He remembers. The last order – "wait, and serve the one the shard chooses". He waited. All this time he waited for you, heir. Speak with him.'],
+    reward: ['Последний приказ', 'The Last Order', 'Все осколки памяти Первого Повелителя собраны. Сир Каэл Орвен вспомнил последний приказ.', 'All shards of the First Sovereign\'s memory are gathered. Sir Kael Orven remembers the last order.', {}] },
 ];
 
 // The hook: the merchant tells where to look (act 1 on).
@@ -150,36 +154,65 @@ TALK.splice(3, 0, { act: 1, key: 'shards',
       '*The shadow hesitates.* His shadow is shattered, heir. The shards cling to a strong will. Bind those whose will did not fade, those who rise as elite shadows. Sometimes a piece of his memory is caught in them. Bring it to me. I will return it where it belongs.'] });
 
 // Sir Kael Orven: the only shadow the heir can talk to (dialog SM_Kael). He fell silent a year after binding
-// (book «Клятва Алого рыцаря»); the shards of Daeron's memory gave him his words back. First meeting: GREET_FIRST
-// (sets Global SM_KaelMet), later: GREET.
+// (book «Клятва Алого рыцаря»); the shards of Daeron's memory give him back himself, stage by stage (docs/LORE.md §9):
+//   stage 1 (shard 2) – the nameless Crimson Knight: NAMELESS greetings and topics only;
+//   stage 2 (shard 3) – his name and Issar: NAME_FIRST once, then GREET; TALK topics with stage <= 2;
+//   stage 3 (shard 4) – the last order: GREET_FIRST (the visor) once, then GREET; all topics, FREE (release).
+// First greetings set Global SM_KaelMet / SM_KaelMet2 / SM_KaelMet3.
 const KAEL = {
-  GREET_FIRST: ['*Алая тень поднимает забрало. Под ним нет лица – только тьма и два красных огонька.* Голос... У вас его голос, наследник. Я молчал так долго, что забыл, как это делается. Осколки вернули мне слова. Сир Каэл Орвен к вашим услугам. Ни шагу назад.',
-    '*The crimson shadow raises its visor. There is no face beneath – only darkness and two red embers.* That voice... You have his voice, heir. I was silent so long I forgot how it is done. The shards gave my words back. Sir Kael Orven, at your service. Not one step back.'],
+  NAMELESS: {
+    GREET_FIRST: ['*Алая тень поворачивает к вам голову. Голос глухой, будто из-под земли.* ...ты... Этот голос. Я слышал его. На стене. Чей это голос?',
+      '*The crimson shadow turns its head to you. Its voice is muffled, as if from under the earth.* ...you... That voice. I heard it. On the wall. Whose voice is it?'],
+    GREET: ['*Алый рыцарь молча ждёт. Рука лежит на рукояти меча.*', '*The crimson knight waits in silence. His hand rests on the hilt of his sword.*'],
+    TALK: [
+      { key: 'n_who', q: ['Кто ты?', 'Who are you?'],
+        a: ['*Долгая пауза.* Не помню. Помню стену. Ворота. Помню, что нельзя отходить. *Он сжимает кулак.* Имя было. Его забрали. Осколки... В них оно. Найди их.',
+            '*A long pause.* I do not remember. I remember a wall. A gate. I remember that I must not step back. *He clenches his fist.* There was a name. It was taken. The shards... it is in them. Find them.'] },
+      { key: 'n_remember', q: ['Что ты помнишь?', 'What do you remember?'],
+        a: ['Огонь. Башню под луной. Человека, который смеялся над плохими шутками. *Огоньки под забралом вздрагивают.* Больше нет. Пока нет.',
+            'Fire. A tower beneath the moon. A man who laughed at bad jokes. *The embers under the visor flicker.* Nothing more. Not yet.'] },
+    ],
+    LEAVE: ['*Кивнуть и отойти.*', '*Nod and step away.*'],
+  },
+  NAME_FIRST: ['*Алый рыцарь выпрямляется. Голос стал твёрже, почти живой.* Каэл. Каэл Орвен. Я вспомнил, Повелитель. Командир стражи Иссара. Я стоял у ворот, пока ворота стояли. *Он ударяет кулаком в нагрудник.* Сир Каэл Орвен к вашим услугам. Остальное... ещё в тумане.',
+    '*The crimson knight straightens. His voice is firmer now, almost alive.* Kael. Kael Orven. I remember, Sovereign. Captain of Issar\'s guard. I stood at the gate while the gate stood. *He strikes his breastplate with his fist.* Sir Kael Orven, at your service. The rest... is still in the fog.'],
+  GREET_FIRST: ['*Каэл поднимает забрало. Под ним нет лица – только тьма и два алых уголька.* Теперь я помню всё, наследник. Раскол. Илну. Его последний приказ. У вас его голос – я узнал его ещё тогда, в первый день, но не знал, чей он. Я ждал вас тысячу лет. Ни шагу назад.',
+    '*Kael raises his visor. There is no face beneath – only darkness and two crimson embers.* Now I remember everything, heir. The Shattering. Ilna. His last order. You have his voice – I knew it on the very first day, but did not know whose it was. I waited a thousand years for you. Not one step back.'],
   GREET: ['*Каэл ударяет кулаком в нагрудник.* Повелитель. Что прикажете?',
     '*Kael strikes his breastplate with his fist.* Sovereign. Your orders?'],
   TALK: [
-    { key: 'who', q: ['Кто ты, Каэл?', 'Who are you, Kael?'],
+    { key: 'who', stage: 2, q: ['Кто ты, Каэл?', 'Who are you, Kael?'],
       a: ['Командир стражи Иссара. Был им, когда Иссар ещё стоял. Остаюсь им, пока стоит хоть одна его тень. Я поклялся стоять у ворот. Ворот больше нет. Поэтому я стою рядом с вами.',
           'Captain of Issar\'s guard. I was, while Issar still stood. I remain so while even one of its shadows stands. I swore to stand at the gate. There is no gate any more. So I stand beside you.'] },
-    { key: 'daeron', q: ['Каким был Даэрон?', 'What was Daeron like?'],
+    { key: 'daeron', stage: 2, q: ['Каким был Даэрон?', 'What was Daeron like?'],
       a: ['Он смеялся над моими шутками. Даже над плохими. Он не хотел войны и ненавидел приказывать мёртвым. Говорил мне: «Каждый приказ – долг, Каэл. Я плачу его каждую ночь». Я не знаю, сколько ночей у него было после печати. Надеюсь, ни одной.',
           'He laughed at my jokes. Even the bad ones. He did not want war, and he hated giving orders to the dead. He told me: "Every order is a debt, Kael. I pay it every night." I do not know how many nights he had after the seal. I hope none.'] },
-    { key: 'ilna', q: ['Ты знал Илну?', 'Did you know Ilna?'],
+    { key: 'ilna', stage: 3, q: ['Ты знал Илну?', 'Did you know Ilna?'],
       a: ['*Каэл долго молчит.* Я учил её держать щит. Через год она держала его лучше меня. Когда он опустил руку над её тенью, я понял, что служу правильному человеку. Не спрашивайте меня о ней больше, Повелитель. Не потому что больно. Потому что это – его.',
           '*Kael is silent for a long time.* I taught her to hold a shield. A year later she held it better than I did. When he lowered his hand over her shadow, I knew I served the right man. Do not ask me about her again, Sovereign. Not because it hurts. Because it is his.'] },
-    { key: 'issar', q: ['Каким был Иссар?', 'What was Issar like?'],
+    { key: 'issar', stage: 2, q: ['Каким был Иссар?', 'What was Issar like?'],
       a: ['Маленьким. Башня под полумесяцем, три деревни, рынок по четвергам, где пекли хлеб с тмином. Ничего, ради чего стоило бы нас уничтожать. Нас всё равно уничтожили. Боги и Вечные спорили о мире, а растоптали нас. Так бывает с теми, кто стоит между.',
           'Small. A tower beneath a crescent moon, three villages, a market on Thursdays where they baked caraway bread. Nothing worth destroying us for. They destroyed us anyway. The gods and the Eternals argued over the world and trampled us. That is what happens to those who stand in between.'] },
-    { key: 'shadows', q: ['Каково это – быть тенью?', 'What is it like to be a shadow?'],
+    { key: 'shadows', stage: 2, q: ['Каково это – быть тенью?', 'What is it like to be a shadow?'],
       a: ['Холодно и тихо. Я не помню вкуса хлеба и лица матери. Помню, как держать меч, и помню клятву. Другие тени не помнят и этого. Не жалейте их, Повелитель. Им не больно. Просто ведите их достойно, как он вёл.',
           'Cold and quiet. I do not remember the taste of bread or my mother\'s face. I remember how to hold a sword, and I remember my oath. The other shadows do not remember even that. Do not pity them, Sovereign. They feel no pain. Just lead them with honour, as he did.'] },
-    { key: 'want', q: ['Чего ты хочешь, Каэл?', 'What do you want, Kael?'],
+    { key: 'want', stage: 3, q: ['Чего ты хочешь, Каэл?', 'What do you want, Kael?'],
       a: ['Хотеть – это для живых. *Пауза.* Но если спрашиваете... Я хочу, чтобы последний приказ был исполнен до конца. Чтобы тот, кого выбрал осколок, дошёл туда, куда не дошёл он. А потом, может быть, покоя.',
           'Wanting is for the living. *A pause.* But if you ask... I want the last order fulfilled to the end. I want the one the shard chose to reach where he could not. And then, perhaps, rest.'] },
-    { key: 'free', q: ['Ты свободен, Каэл. По Уставу ты можешь уйти.', 'You are free, Kael. By the Code you may go.'],
-      a: ['*Тишина. Огоньки под забралом на миг гаснут – и загораются снова.* По Уставу – могу. Он сам писал этот пункт. Но Иссар стоит, пока стоит хоть одна его тень. Я остаюсь, Повелитель. Не по приказу. По выбору. Это первое, что я выбираю за тысячу лет.',
-          '*Silence. The embers under the visor go dark for a moment – and light again.* By the Code – I may. He wrote that article himself. But Issar stands while even one of its shadows stands. I stay, Sovereign. Not by order. By choice. It is the first thing I have chosen in a thousand years.'] },
   ],
+  // Stage 3 only. By the Code (article IV) a shadow that wants rest is let go: Kael asks if it is an order; "a gift"
+  // releases him (Global SM_KaelRelease, ShadowQuest.lua: his sword to the heir, Kael leaves the army for good).
+  FREE: {
+    q: ['Ты свободен, Каэл. По Уставу ты можешь уйти.', 'You are free, Kael. By the Code you may go.'],
+    a: ['*Тишина. Огоньки под забралом на миг гаснут – и загораются снова.* По Уставу – могу. Он сам писал этот пункт. Это приказ, Повелитель?',
+        '*Silence. The embers under the visor go dark for a moment – and light again.* By the Code – I may. He wrote that article himself. Is that an order, Sovereign?'],
+    yes: ['Это не приказ. Это дар. Иди, Каэл: ты заслужил покой.', 'It is not an order. It is a gift. Go, Kael: you have earned your rest.'],
+    yesA: ['*Каэл долго смотрит на вас. Потом снимает с пояса меч и протягивает его рукоятью вперёд.* Тогда возьмите это. Он стоял у ворот Иссара дольше меня. Пусть теперь стоит рядом с вами. *Алые огни под забралом медленно гаснут.* Спасибо, наследник. Ни шагу назад.',
+           '*Kael looks at you for a long time. Then he unbuckles his sword and offers it hilt first.* Then take this. It stood at the gate of Issar longer than I did. Let it stand beside you now. *The crimson embers under the visor slowly fade.* Thank you, heir. Not one step back.'],
+    no: ['Нет. Останься, Каэл.', 'No. Stay, Kael.'],
+    noA: ['Тогда я остаюсь. Не по приказу – по выбору. Это первое, что я выбираю за тысячу лет. *Он ударяет кулаком в нагрудник.*',
+          'Then I stay. Not by order – by choice. It is the first thing I have chosen in a thousand years. *He strikes his breastplate with his fist.*'],
+  },
   LEAVE: ['Ни шагу назад, Каэл.', 'Not one step back, Kael.'],
 };
 

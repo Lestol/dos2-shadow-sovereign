@@ -26,5 +26,8 @@
   "shard_2": 1,
   "shard_3": 2,
   "shard_4": 2,
-  "legacy": 2
+  "legacy": 2,
+  "oddo": 2,
+  "footnote": 2,
+  "lantern": 1
 }

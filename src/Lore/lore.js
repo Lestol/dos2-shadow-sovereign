@@ -267,4 +267,9 @@ const JOURNAL = {
   ],
 };
 
-module.exports = { GREETINGS, TALK, BOOKS, SHARDS, KAEL, RANKS, JOURNAL };
+// Act 1 (src/Lore/act1.js): Korvin, Oddo, the torn pages; its quests join the journal.
+const ACT1 = require('./act1.js');
+Object.assign(JOURNAL.OBJECTIVES, ACT1.JOURNAL.OBJECTIVES);
+JOURNAL.QUESTS.push(...ACT1.JOURNAL.QUESTS);
+
+module.exports = { GREETINGS, TALK, BOOKS, SHARDS, KAEL, RANKS, JOURNAL, ACT1 };

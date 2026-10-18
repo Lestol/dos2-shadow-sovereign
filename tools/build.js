@@ -136,6 +136,8 @@ function lintStats() {
 const md5 = (s) => crypto.createHash('md5').update(s).digest('hex');
 const uuidFrom = (s) => { const h = md5('SM:' + s); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`; };
 const handleFrom = (s) => 'h' + uuidFrom('handle:' + s).replace(/-/g, 'g');
+// Data-described dialogs (makeDialog): handles of lines Lua rewrites, and their English (merged into en later).
+const DLG_DYNAMIC = {}, DLG_EN = {};
 const xmlEsc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const write = (rel, text) => { const p = path.join(STAGE, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text, 'utf8'); return p; };
 const divine = (...args) => execFileSync(DIVINE, ['-g', 'dos2de', ...args], { stdio: 'pipe' }).toString();
@@ -237,7 +239,8 @@ for (const b of BOOKS) {
 // Lore books (src/Lore/lore.js, canon in docs/LORE.md): readable books sold by the shadow merchants.
 const LORE = require(path.join(ROOT, 'src', 'Lore', 'lore.js'));
 // Everything readable: the lore books (sold) and the quest's memory shards (dropped by elite shadows, ShadowQuest.lua).
-const LORE_READ = [...LORE.BOOKS, ...LORE.SHARDS.map((x) => ({ id: 'Shard' + x.n, title: x.title, text: x.text, icon: 'Item_LOOT_Source_Orb_White', value: 0 }))];
+const LORE_READ = [...LORE.BOOKS, ...LORE.SHARDS.map((x) => ({ id: 'Shard' + x.n, title: x.title, text: x.text, icon: 'Item_LOOT_Source_Orb_White', value: 0 })),
+  ...LORE.ACT1.PAGES.map((p) => ({ id: 'Page' + p.n, title: p.title, text: p.text, icon: p.n === 7 ? 'Item_BOOK_Letter_A' : 'Item_BOOK_Parchment_ABC', value: 0 }))];
 const loreStat = (b) => 'LORE_SM_' + b.id;
 for (const b of LORE_READ) {
   objectTxt += `new entry "${loreStat(b)}"\ntype "Object"\nusing "Gen_Book"\ndata "RootTemplate" "${uuidFrom('lore:' + b.id)}"\n` +
@@ -334,6 +337,10 @@ const LUA_TEXT = {
   type_SPAWN: 'Теневое отродье', type_NECRO: 'Теневой некромант', type_BEAST: 'Теневой зверь', type_HUNTER: 'Теневой охотник',
   type_GUARDIAN: 'Теневой страж', type_WARLOCK: 'Теневой чернокнижник', type_WARRIOR: 'Теневой воин', type_KNIGHT: 'Теневой рыцарь',
 };
+// Act 1 (act1.js): barks and names for Lua (English via the en block below).
+for (const [k, t] of Object.entries(LORE.ACT1.BARKS)) LUA_TEXT[k] = t[0];
+LUA_TEXT.oddo = LORE.ACT1.ODDO.name[0];
+LUA_TEXT.korvin = LORE.ACT1.KORVIN.name[0];
 // Ranks of shadows (Ranks.lua): fixed texts + the name pools from lore.js (rn_m_<i>, rn_f_<i>, rn_c_<i>, re_m_<i>, re_f_<i>).
 Object.assign(LUA_TEXT, {
   rank_vet: '%s-ветеран', rank_named: '%s, %s', rank_vet_up: '%s – теперь ветеран войска',
@@ -385,6 +392,25 @@ const KAEL_TEMPLATE = uuidFrom('kael:template');
   for (const must of [nameH, KAEL_DIALOG, KAEL_TEMPLATE]) if (!n.includes(must)) throw new Error(`Kael template: ${must} not set`);
   templates += n + '\n';
 }
+
+// Act 1 NPCs with a dialog of their own (same recipe as Kael): brother Korvin and Oddo the Chronicler.
+const npcTemplate = (key, base, nameRu, dialog) => {
+  const tpl = uuidFrom(key + ':template');
+  const nameH = handleFrom(key + ':name');
+  strings.push({ handle: nameH, text: nameRu, key: key + ':name' });
+  let n = cutNode(vanillaNode(base));
+  n = setAttr(n, 'MapKey', tpl);
+  n = setAttr(n, 'Name', 'SM_' + key);
+  if (/<attribute id="DisplayName"/.test(n)) n = setText(n, 'DisplayName', nameH, nameRu);
+  else n = n.replace(/(<attribute id="MapKey"[^>]*\/>)/, `$1\n\t\t\t\t\t<attribute id="DisplayName" type="28" handle="${nameH}" value="${nameRu}" />`);
+  n = n.replace(/<attribute id="DefaultDialog" type="22" value="[^"]*" \/>\n?/, '');
+  n = n.replace(/(<attribute id="DisplayName" type="28"[^>]*\/>)/, `$1\n\t\t\t\t\t<attribute id="DefaultDialog" type="22" value="${dialog}" />`);
+  for (const must of [nameH, dialog, tpl]) if (!n.includes(must)) throw new Error(`${key} template: ${must} not set`);
+  templates += n + '\n';
+  return tpl;
+};
+const KORVIN_TEMPLATE = npcTemplate('korvin', '7212fd4c-a5ec-42ef-b637-9b1d72da5656', LORE.ACT1.KORVIN.name[0], 'SM_Korvin');
+const ODDO_TEMPLATE = npcTemplate('oddo', MERCHANT_BASE, LORE.ACT1.ODDO.name[0], 'SM_Oddo');
 
 // Own 3D weapon models (tools/weaponforge.js): textures, material and visual banks, and an item root template per
 // model – a clone of the vanilla weapon template with our visual. gengear.js points the item at it.
@@ -534,6 +560,33 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
     },
   };
   write(`${MODS}/Story/Dialogs/${KAEL_DIALOG}.lsj`, JSON.stringify(kael, null, '\t'));
+
+  // Dialogs described as data (src/Lore/act1.js…): nodes { key: { s, t: [ru, en], next: [keys] | 'HUB', end, check, set,
+  // dynamic } }; 'HUB' = every heir line (s: 1) of the dialog. Flags are Global. A dynamic line's handle goes to
+  // Generated.lua (SM.DlgHandles) – Lua rewrites its text before the dialog opens.
+  const makeDialog = (name, npcTpl, def) => {
+    const keys = Object.keys(def.nodes);
+    const hubKeys = keys.filter((k) => def.nodes[k].s === 1);
+    const flags = (list) => (list || []).map(([f, v]) => ['Global', f, v]);
+    const nodes = keys.map((k) => {
+      const d = def.nodes[k];
+      const ctor = d.s === 1 ? 'TagQuestion' : (def.roots.includes(k) ? 'TagGreeting' : 'TagAnswer');
+      const next = d.next === 'HUB' ? hubKeys : (d.next || []);
+      if (d.dynamic) DLG_DYNAMIC[k] = handleFrom('dlg:' + k);
+      DLG_EN['dlg:' + k] = d.t[1];
+      return node(k, ctor, d.s, d.t[0], next, !!d.end, false, { check: flags(d.check), set: flags(d.set) });
+    });
+    const dlg = { save: { header: { time: 0, version: '2.0.8.2' }, regions: { dialog: {
+      UUID: T(22, uuidFrom('dialog:' + name)), automated: T(19, false), category: T(23, 'Generic NPC Dialog'),
+      nodes: [{ RootNodes: def.roots.map((k) => ({ RootNodes: T(22, uuidFrom('dlgnode:' + k)) })), node: nodes }],
+      speakerlist: [{ speaker: [{ index: T(22, '0'), list: T(23, npcTpl) }, { index: T(22, '1'), list: T(23, 'e0d1ff71-04a8-4340-ae64-9684d846eb83') }] }],
+    } } } };
+    write(`${MODS}/Story/Dialogs/${name}.lsj`, JSON.stringify(dlg, null, '\t'));
+  };
+  makeDialog('SM_Korvin', KORVIN_TEMPLATE, LORE.ACT1.KORVIN.dialog);
+  makeDialog('SM_KorvinYield', KORVIN_TEMPLATE, LORE.ACT1.KORVIN.yield);
+  makeDialog('SM_Oddo', ODDO_TEMPLATE, LORE.ACT1.ODDO.dialog);
+  // Page hand-in lines in Oddo's dialog are added the same way (one question + Oddo's reply per page).
 }
 
 // The game's quest journal (like the official ArmorSets mod: Story/Journal/*.lsx in the mod). Texts: lore.js JOURNAL.
@@ -698,6 +751,11 @@ for (const b of LORE_READ) { en['lorename:' + b.id] = b.title[1]; en['lorebook:'
 LORE.GREETINGS.forEach((g) => { en['dlg:greet_' + g.act] = g.en; });
 for (const t of LORE.TALK) { en['dlg:lq_' + t.key] = t.q[1]; en['dlg:la_' + t.key] = t.a[1]; }
 en['kael:name'] = 'Sir Kael Orven';
+for (const [k, t] of Object.entries(LORE.ACT1.BARKS)) en['lua:' + k] = t[1];
+Object.assign(en, DLG_EN);
+for (const p of LORE.ACT1.PAGES) if (p.gift) { en['SM_PAGE_' + p.n + '_DisplayName'] = p.gift[1]; en['SM_PAGE_' + p.n + '_Description'] = p.gift[3]; }
+en['lua:oddo'] = LORE.ACT1.ODDO.name[1]; en['lua:korvin'] = LORE.ACT1.KORVIN.name[1];
+en['korvin:name'] = LORE.ACT1.KORVIN.name[1]; en['oddo:name'] = LORE.ACT1.ODDO.name[1];
 {
   const J = LORE.JOURNAL;
   en['jrn:category'] = J.category[1];
@@ -777,10 +835,12 @@ write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-
   `SM.TierLevel = { ${Object.values(TIER_LEVEL).join(', ')} }  -- tier N of class goods opens at this Monarch level\n` +
   'SM.Texts = {\n' + Object.entries(LUA_TEXT).map(([k, t]) => `    ${k} = { "${handleFrom('lua:' + k)}", "${t}" },`).join('\n') + '\n}\n' +
   `SM.ArmyMenu = { Dialog = "${ARMY_DIALOG}", Slots = { ${Array.from({ length: ARMY_SLOTS }, (_, i) => '"' + handleFrom('dlg:army_slot_' + (i + 1)) + '"').join(', ')} } }\n` +
-  `SM.KaelTemplate = "${KAEL_TEMPLATE}"
-` +
+  `SM.KaelTemplate = "${KAEL_TEMPLATE}"\n` +
+  `SM.KorvinTemplate = "${KORVIN_TEMPLATE}"\nSM.OddoTemplate = "${ODDO_TEMPLATE}"\n` +
+  `SM.PageTemplates = { ${LORE.ACT1.PAGES.map((p) => '"' + uuidFrom('lore:Page' + p.n) + '"').join(', ')} }  -- act 1 quest items\n` +
+  'SM.DlgHandles = {\n' + Object.entries(DLG_DYNAMIC).map(([k, h]) => `    ${k} = "${h}",`).join('\n') + '\n}\n' +
   // «Наследие» (Legacy.lua): its description handle and the gifts it lists (status, name and description handles).
-  `SM.Legacy = { Desc = "${handleFrom('stat:SM_LEGACY_Description')}", Gifts = { ${LORE.SHARDS.map((x) => `{ "SM_SHARD_${x.n}", "${handleFrom('stat:SM_SHARD_' + x.n + '_DisplayName')}", "${handleFrom('stat:SM_SHARD_' + x.n + '_Description')}" }`).join(', ')} } }
+  `SM.Legacy = { Desc = "${handleFrom('stat:SM_LEGACY_Description')}", Gifts = { ${[...LORE.SHARDS.map((x) => 'SM_SHARD_' + x.n), ...LORE.ACT1.PAGES.filter((p) => p.gift).map((p) => 'SM_PAGE_' + p.n)].map((id) => `{ "${id}", "${handleFrom('stat:' + id + '_DisplayName')}", "${handleFrom('stat:' + id + '_Description')}" }`).join(', ')} } }
 ` +
   `SM.RankNames = { m = ${LORE.RANKS.male.length}, f = ${LORE.RANKS.female.length}, c = ${LORE.RANKS.creature.length}, e = ${LORE.RANKS.epithet.length} }  -- Ranks.lua
 ` +

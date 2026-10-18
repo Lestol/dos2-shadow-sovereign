@@ -87,6 +87,10 @@ for (const s of require('../src/Lore/lore.js').SHARDS) {
   // No icon: the gift works but is not shown at the portrait – the one visible icon is SM_LEGACY (Legacy.lua).
   STATUSES.push([`SM_SHARD_${s.n}`, s.reward[0], s.reward[2], '', 'Purple', s.reward[4], {}]);
 }
+// Torn pages of the Code (act1.js PAGES): gifts without icons, listed in «Наследие» like the shards.
+for (const p of require('../src/Lore/lore.js').ACT1.PAGES) {
+  if (p.gift) STATUSES.push([`SM_PAGE_${p.n}`, p.gift[0], p.gift[2], '', 'Purple', p.gift[4], {}]);
+}
 // «Наследие Первого Повелителя»: the single visible icon for all the heir's permanent gifts; Legacy.lua rewrites its
 // description with the list of what has been gathered.
 STATUSES.push(['SM_LEGACY', 'Наследие Первого Повелителя', 'Дары Первого Повелителя.', 'Skill_Summoning_ShadowInfusion', 'Purple', {}, {}]);

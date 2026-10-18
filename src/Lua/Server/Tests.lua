@@ -1571,7 +1571,8 @@ T.Add("shooter_ranged", function(t)
     local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 3, angle = 0 })
     Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
     t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "magister corpse")
-    SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0) t:Wait(1500)
+    SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0)
+    t:Wait(4000)  -- a shadow risen below the hero's power is raised again at once (new GUID): take the settled one
     local g = SM.LiveShadows(h)[1]
     t:Need(g ~= nil and SM.ShadowRole(g).Type == "WARRIOR", "a warrior shadow")
     local x, y, z = Osi.GetPosition(g)
@@ -1579,13 +1580,20 @@ T.Add("shooter_ranged", function(t)
     Osi.ItemToInventory(cb, g, 1, 0, 0) Osi.CharacterEquipItem(g, cb)
     t:Until(function() return SM.AIHasRangedWeapon(g) end, 4000, "the crossbow is in its hands")
     local e = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 16, dist = 10, angle = 0, faction = "Evil NPC" })
+    local sx, _, sz = Osi.GetPosition(g)
+    local ex, _, ez = Osi.GetPosition(e)
     local seen = #cur.ev
     t.turnWait = 120000
     t:Fight(e, 2, function(t) end)
     local hits, minDist = 0, 99
     for i = seen + 1, #cur.ev do local ev = cur.ev[i] if ev[1] == "attacked" and ev[2] == e and ev[3] == g then hits = hits + 1 end end
     t:Check(hits >= 1, "it shoots the enemy (" .. hits .. " hits)")
-    t:Check(Osi.GetDistanceTo(g, e) > 3, string.format("it keeps its distance (%.1f m)", Osi.GetDistanceTo(g, e)))
+    -- it does not walk up to the enemy (the enemy may come to it: then it stays and shoots – attacks of opportunity)
+    local gx, _, gz = Osi.GetPosition(g)
+    local walked = math.sqrt((gx - sx) ^ 2 + (gz - sz) ^ 2)
+    local hx, _, hz = Osi.GetPosition(h)
+    t:Note(string.format("enemy spawned %.1f m from the shooter; the shooter walked %.1f m", math.sqrt((sx - ex) ^ 2 + (sz - ez) ^ 2), walked))
+    t:Check(walked < 4, string.format("it does not walk into melee (walked %.1f m)", walked))
 end)
 
 -- 1.5.5: a story shadow can be steered by the player («Смотр войска» → «Управлять самому») and handed back.

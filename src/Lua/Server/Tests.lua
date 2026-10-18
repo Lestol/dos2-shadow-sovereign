@@ -205,6 +205,14 @@ end
 -- test wait for a hero turn that never came (full regression 2026-10-18). Hostiles fighting the hero leave the stage.
 function Ctx:ClearCombat()
     local h = self:Host()
+    -- a dialog an earlier test left open (the army menu, a unique shadow's talk) blocks every new dialog
+    local open = #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {})
+    if open > 0 then
+        for _, d in ipairs({ "SM_ArmyMenu", "SM_Kael", "SM_Oddo", "SM_Korvin", "SM_KorvinYield", "SM_ShadowMerchant" }) do pcall(Osi.DialogRequestStopForDialog, d, h) end
+        local w = 0
+        while #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) > 0 and w < 4000 do coroutine.yield(250); w = w + 250 end
+        Out("  .. closed a dialog left by an earlier test (" .. #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) .. " still open)")
+    end
     if Osi.CharacterIsInCombat(h) == 0 then return end
     local removed = 0
     for _, g in pairs(Ext.GetAllCharacters()) do
@@ -1184,7 +1192,13 @@ T.Add("act1_lantern", function(t)
     t:Wait(800)
     local d0 = t:Events("dialog")
     Osi.Proc_StartDialog(0, "SM_Korvin", k, h)
-    t:Until(function() return t:Events("dialog") > d0 end, 5000, "Korvin's dialog")
+    if not t:Soon(function() return t:Events("dialog") > d0 end, 5000) then
+        local rows = Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}
+        local ok, on = pcall(Osi.ObjectIsOnStage, k)
+        t:Note("no dialog: dist " .. string.format("%.1f", Osi.GetDistanceTo(k, h)) .. ", onstage " .. tostring(on) .. ", combat h/k " .. Osi.CharacterIsInCombat(h) .. "/" .. Osi.CharacterIsInCombat(k)
+            .. ", player dialogs " .. #rows .. ", dead k " .. Osi.CharacterIsDead(k) .. ", k faction " .. tostring(Osi.GetFaction(k)))
+    end
+    t:Until(function() return t:Events("dialog") > d0 end, 100, "Korvin's dialog")
     t:Wait(2000)
     t:Shot("act1_korvin_talk")
     pcall(Osi.DialogRequestStopForDialog, "SM_Korvin", h)
@@ -1392,6 +1406,15 @@ T.Add("probe_memory", function(t)
         return a, b
     end
     unequipAll()
+    local all = {}
+    for _, st in ipairs(Ext.GetCharacter(h):GetStatuses()) do all[#all + 1] = st end
+    t:Note("statuses: " .. table.concat(all, ","))
+    local tal = {}
+    for _, tn in ipairs({ "LoneWolf", "Memory", "Bigger", "Elementalist", "Leech", "Executioner", "ExtraStatPoints", "ExtraSkillPoints", "Quickstep", "AttackOfOpportunity" }) do
+        local ok, has = pcall(Osi.CharacterHasTalent, h, tn)
+        if ok and has == 1 then tal[#tal + 1] = tn end
+    end
+    t:Note("talents: " .. table.concat(tal, ","))
     local a, b = gift()
     t:Note("bare: " .. a .. " -> " .. b)
     t:Check(b - a == 1, "bare: the gift gives Memory +1 (" .. (b - a) .. ")")
@@ -1404,6 +1427,123 @@ T.Add("probe_memory", function(t)
     t:Note("in gear (Sovereign set 5): " .. a .. " -> " .. b)
     t:Check(b - a == 1, "in gear: the gift gives Memory +1 (" .. (b - a) .. ")")
     unequipAll()
+end)
+
+-- 1.5.5 user list: Korvin walks his beach and stops for the heir; his level is the heir's when the fight starts.
+T.Add("korvin_wander", function(t)
+    local h = t:Host()
+    for _, f in ipairs({ "SM_LanternHint", "SM_KorvinFight", "SM_KorvinMet" }) do Osi.GlobalClearFlag(f) end
+    local old = SM.Vars().Act1
+    if old and old.Korvin and SM.Exists(old.Korvin) then pcall(Osi.SetOnStage, old.Korvin, 0) end
+    SM.Vars().Act1 = {}
+    Osi.TeleportToPosition(h, 196, -17.25, 80, "", 0, 0)  -- 20 m away from his spot
+    t:Wait(2000)
+    local k = SM.SpawnKorvin(h)
+    t:Need(k ~= nil, "Korvin on his beach")
+    local x0, _, z0 = Osi.GetPosition(k)
+    local moved = 0
+    local home0 = SM.Vars().Act1.KorvinHome
+    local hp = { Osi.GetPosition(h) }
+    for _ = 1, 3 do
+        t:Wait(9000)
+        local x, _, z = Osi.GetPosition(k)
+        t:Note(string.format("Korvin at %.1f,%.1f – home %.1f m, heir %.1f m", x, z, math.sqrt((x - home0[1]) ^ 2 + (z - home0[3]) ^ 2), math.sqrt((x - hp[1]) ^ 2 + (z - hp[3]) ^ 2)))
+        if math.sqrt((x - x0) ^ 2 + (z - z0) ^ 2) > 0.8 then moved = moved + 1 end
+        x0, z0 = x, z
+    end
+    t:Check(moved >= 2, "he walks the beach (" .. moved .. " moves in 27 s)")
+    local home = SM.Vars().Act1.KorvinHome
+    local hx, _, hz = Osi.GetPosition(k)
+    t:Check(math.sqrt((hx - home[1]) ^ 2 + (hz - home[3]) ^ 2) <= 7, "he stays near his spot")
+    -- the heir comes close: he stops
+    Osi.TeleportToPosition(h, hx + 2, -17.25, hz + 1, "", 0, 0)
+    t:Wait(9000)
+    local ax, _, az = Osi.GetPosition(k)
+    t:Wait(8000)
+    local bx, _, bz = Osi.GetPosition(k)
+    t:Check(math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2) < 0.5, "he stops when the heir is near")
+    -- level: the heir is higher than when he appeared
+    local lvl = SM.Level(h)
+    t:Level(lvl + 2)
+    Osi.GlobalSetFlag("SM_KorvinFight")
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 1 end, 8000, "the fight starts")
+    t:Check(SM.Level(k) >= SM.Level(h), "Korvin at the heir's level when the fight starts (" .. SM.Level(k) .. " / " .. SM.Level(h) .. ")")
+    -- end it: the lantern bursts and he yields, then is spared
+    SM.BreakLantern(h)
+    Osi.CharacterSetHitpointsPercentage(k, 10)
+    t:Until(function() return SM.Vars().Act1.Yielded end, 8000, "he yields")
+    for _, g in ipairs(SM.Vars().Act1.Helpers or {}) do pcall(Osi.SetOnStage, g, 0) end
+end)
+
+-- 1.5.5: a story shadow can be steered by the player («Смотр войска» → «Управлять самому») and handed back.
+T.Add("manual_control", function(t)
+    local h = t:Host()
+    local e
+    for _, x in ipairs(SM.ArmyList(h)) do if x.Rec.Unique ~= nil then e = x end end
+    t:Need(e ~= nil, "a story shadow in the army (run shard_quest or act1_lantern first)")
+    t:Dismiss() t:Wait(800)
+    e.Rec.Manual = true
+    SM.SummonOne(h, e.Rec) t:Wait(2000)
+    local g
+    for _, x in ipairs(SM.ArmyList(h)) do if x.Rec == e.Rec then g = x.Summon end end
+    t:Need(g ~= nil, "it rises")
+    local ch = Ext.GetCharacter(g)
+    t:Check(ch and ch.IsPlayer == true, "manual: player-controlled")
+    t:Check(SM.IsManual(g), "manual: the AI leaves it alone")
+    e.Rec.Manual = nil
+    SM.DismissOne(h, g) t:Wait(800)
+    SM.SummonOne(h, e.Rec) t:Wait(2000)
+    for _, x in ipairs(SM.ArmyList(h)) do if x.Rec == e.Rec then g = x.Summon end end
+    ch = Ext.GetCharacter(g)
+    t:Check(ch and ch.IsPlayer == false, "handed back: an NPC under the army's AI")
+end)
+
+-- 1.5.5: shadows have no blood – no blood surface where a shadow left the field.
+T.Add("no_blood", function(t)
+    local h = t:Host()
+    t:Dismiss()
+    local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 6, dist = 3, angle = 30 })
+    Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse")
+    pcall(Osi.SetOnStage, c, 0)
+    t:Wait(500)
+    SM.DebugArise(h, c) t:Wait(1500)
+    local g = SM.LiveShadows(h)[#SM.LiveShadows(h)]
+    t:Need(g ~= nil, "a shadow")
+    local x, y, z = Osi.GetPosition(h)
+    Osi.TeleportToPosition(g, x + 4, y, z + 4, "", 0, 0) t:Wait(800)
+    local sx, sy, sz = Osi.GetPosition(g)
+    -- the surface under an object (Osiris GetSurfaceGroundAt takes an object): the hero steps onto the spot after
+    local function blood(obj)
+        local ok, surf = pcall(Osi.GetSurfaceGroundAt, obj)
+        return ok and surf ~= nil and string.find(tostring(surf), "Blood", 1, true) ~= nil, tostring(surf)
+    end
+    local before, s0 = blood(g)
+    SM.DismissOne(h, g)
+    t:Wait(2500)
+    Osi.TeleportToPosition(h, sx, sy, sz, "", 0, 0) t:Wait(1500)
+    local after, s1 = blood(h)
+    t:Note("ground before " .. s0 .. ", after " .. s1)
+    t:Check(not after or before, "no blood where the shadow left the field")
+    t:Shot("no_blood")
+end)
+
+-- A permanent gift stays what its text says at any level (bug 2026-10-18: «Память +1» gave +2 from level 14 – the
+-- potion's attribute boost scaled with the hero's level; gifts now use Act part 13 like vanilla permanent potions).
+T.Add("gift_flat", function(t)
+    local h = t:Host()
+    local function gift(label)
+        Osi.RemoveStatus(h, "SM_SHARD_1") t:Wait(1500)
+        local a = Ext.GetCharacter(h).Stats.Memory
+        Osi.ApplyStatus(h, "SM_SHARD_1", -1.0, 1, h) t:Wait(1500)
+        local b = Ext.GetCharacter(h).Stats.Memory
+        Osi.RemoveStatus(h, "SM_SHARD_1") t:Wait(1000)
+        t:Check(b - a == 1, label .. ": the gift gives Memory +1 (" .. a .. " -> " .. b .. ")")
+    end
+    for _, lvl in ipairs({ 6, 13, 14, 20, 25, 30 }) do
+        t:Level(lvl) t:Wait(1500)
+        gift("level " .. SM.Level(h))
+    end
 end)
 
 -- Demo: Oddo in a fight (run after demo_korvin) – shots at the moment of each of his skills (demo_od_*).
@@ -1539,6 +1679,7 @@ T.Add("kael_guard", function(t)
     t:Wait(1500)
     e = entry()
     t:Check(e ~= nil, "fallen Kael stays in the army")
+    t:Dismiss() t:Wait(800)  -- the field may be full (no free base slots since 1.5.5)
     t:Check(e and SM.SummonOne(h, e.Rec), "he can be called again")
     t:Wait(2000)
     e = entry()

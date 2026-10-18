@@ -4,8 +4,8 @@
 #   sh tools/regress.sh          → summary: each test's END line and every FAIL; exit 1 on a failure
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
 TESTS="listeners_once dismiss_no_xp merchants_no_sovereign untouchable_targets native_skills void_survey skills skill_hints
-weapons first_blade aoo_stay finish_engaged army_menu_options shadow_ranks shard_quest kael_fight kael_guard kael_arms
-act1_lantern kael_release"
+weapons first_blade gift_flat aoo_stay finish_engaged army_menu_options shadow_ranks shard_quest kael_fight kael_guard kael_arms
+act1_lantern korvin_wander manual_control no_blood kael_release"
 taskkill //IM EoCApp.exe //F >/dev/null 2>&1; sleep 3
 OUT="${TEMP:-/tmp}/regress.log"
 BUILD=1 TEST_TIMEOUT=2400 sh tools/intest.sh $TESTS > "$OUT" 2>&1

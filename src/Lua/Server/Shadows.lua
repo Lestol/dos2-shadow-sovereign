@@ -47,7 +47,7 @@ local function Classify(corpse, templateName)
 end
 
 -- The game allows one summon; SM_MONARCH lifts MaxSummons by 9. The army size is limited by ArmyCap
--- (2 + Summoning + gear set bonuses, at most 10).
+-- (Summoning + gear set bonuses, at least 1, at most 10; no free base slots since 1.5.5).
 -- Free utility skills of every Monarch. Not in the class skill set: the character creation panel shows only 3 skills
 -- (more pushed the icons out of place), so they are granted here (load, and when «Пленение тени» is learned).
 local UTILITY = { "Shout_SM_Dismiss", "Shout_SM_Order", "Shout_SM_ArmyMenu" }
@@ -71,7 +71,8 @@ local function ArmyMax(owner)
     if ch ~= nil and ch.Stats ~= nil then
         summoning = ch.Stats.Summoning or 0
     end
-    return math.min(2 + summoning + (SM.SetArmy and SM.SetArmy(owner) or 0), 10)
+    -- No free base slots (user 2026-10-18: «2 for nothing» was too strong early on); one shadow at least.
+    return math.max(1, math.min(summoning + (SM.SetArmy and SM.SetArmy(owner) or 0), 10))
 end
 -- The player may field fewer (a Nexus player with a full party wanted only 2–3 shadows): «Смотр войска» → army size.
 local function ArmyLimit(owner)
@@ -122,6 +123,7 @@ end
 
 -- Hands a summoned shadow to the AI; safe to call repeatedly.
 local function Free(g)
+    if SM.IsManual(g) then return end  -- the player steers this one (story shadows, «Смотр войска»)
     local ch = Ext.GetCharacter(g)
     if ch == nil then return end
     if ch.Totem then
@@ -229,7 +231,7 @@ function SM.DisarmKael(g)
 end
 
 local function Dress(summon, owner, rec)
-    Osi.CharacterMakeNPC(summon)
+    if not rec.Manual then Osi.CharacterMakeNPC(summon) end  -- a summon is the player's until made an NPC
     for _, s in ipairs(rec.Skills or {}) do
         if Osi.CharacterHasSkill(summon, s) == 0 then pcall(Osi.CharacterAddSkill, summon, s, 0) end
     end
@@ -462,8 +464,16 @@ end
 local NO_KILLER = "NULL_00000000-0000-0000-0000-000000000000"
 function SM.Unsummon(g)
     if Osi.IsTagged(g, "SM_KAEL") == 1 then SM.DisarmKael(g) end  -- his arms never become loot
-    Osi.CharacterDie(g, 0, "Physical", NO_KILLER)
+    Osi.CharacterDie(g, 0, "None", NO_KILLER)  -- "Physical" left a pool of blood; a shadow has none
 end
+
+-- No blood from a shadow's wounds either (the hit flag the game reads before making the surface).
+Ext.RegisterListener("BeforeCharacterApplyDamage", function(target, attacker, hit, causeType)
+    pcall(function()
+        local g = target and target.MyGuid
+        if g ~= nil and Osi.IsTagged(g, "SM_SHADOW") == 1 then hit.DontCreateBloodSurface = true end
+    end)
+end)
 
 -- "Return to my shadow": every shadow on the field dissolves; the army keeps them all.
 local function OnDismiss(caster)
@@ -716,6 +726,12 @@ function SM.RecOf(g)
         end
     end
     return nil, nil
+end
+
+-- A story shadow the player chose to steer himself (rec.Manual): no AI, stays player-controlled.
+function SM.IsManual(g)
+    local _, rec = SM.RecOf(g)
+    return rec ~= nil and rec.Manual == true
 end
 
 -- Which Monarch owns this shadow and what type it is (for ShadowAI).

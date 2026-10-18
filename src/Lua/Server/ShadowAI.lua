@@ -421,6 +421,7 @@ end
 Act = function(shadow, moved)
     local key = SM.ShadowRole and SM.ShadowRole(shadow)
     if key == nil then return end
+    if SM.IsManual and SM.IsManual(shadow) then return end  -- the player steers it
     local role, owner = key.Type, key.Owner
     if not moved and Position(shadow, role, owner) then return end
     local skill = SKILL_BY_ROLE[role]

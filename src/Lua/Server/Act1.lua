@@ -9,6 +9,9 @@
 -- SM_OddoJoined, SM_PageHave_<n>, SM_PageDone_<n>.
 local HELPER = "7212fd4c-a5ec-42ef-b637-9b1d72da5656"  -- a magister
 local POLL = "SM_KorvinPoll"
+local WANDER = "SM_KorvinWander"
+local WANDER_RADIUS = 6   -- he walks the beach around his spot ("бродит на берегу")
+local WANDER_STOP = 5     -- the heir closer than this: he stops and looks at him (easy to click)
 local OUTCOME = "SM_KorvinOutcome"
 local PAGES = 7
 local LANTERN_FLARES = 3  -- armour broken three times: the lantern bursts on the third (Poll)
@@ -57,6 +60,8 @@ function SM.SpawnKorvin(owner)
     Osi.CharacterLevelUpTo(k, math.max(1, SM.Level(owner)))
     Osi.CharacterDisableAllCrimes(k)
     v.Korvin, v.KorvinPending = k, nil
+    v.KorvinHome = { x, y, z }
+    Osi.TimerLaunch(WANDER, 4000)
     SM.Log("Korvin at", x, y, z)
     return k
 end
@@ -70,11 +75,35 @@ function SM.OnShadowBound(owner)
     SM.SpawnKorvin(owner)
 end
 
+-- While he waits (no fight yet): a slow walk around his spot, a pause, again; the heir near – he stops and turns.
+local function InDialog(g)
+    local ok, rows = pcall(function() return Osi.DB_DialogNPCs:Get(nil, g, nil) end)
+    return ok and rows ~= nil and #rows > 0
+end
+local function Wander()
+    local v = V()
+    local k, home = v.Korvin, v.KorvinHome
+    if not Alive(k) or home == nil or Osi.GlobalGetFlag("SM_KorvinFight") == 1 then return end  -- the walk is over
+    local owner = SM.Customer()
+    if owner ~= nil and Osi.CharacterIsInCombat(k) == 0 and not InDialog(k) then
+        if Osi.GetDistanceTo(k, owner) < WANDER_STOP then
+            pcall(Osi.CharacterPurgeQueue, k)
+            pcall(Osi.CharacterLookAt, k, owner, 0)
+        else
+            local a, r = math.random() * 2 * math.pi, math.random(2, WANDER_RADIUS)
+            local x, y, z = Osi.FindValidPosition(home[1] + math.cos(a) * r, home[2], home[3] + math.sin(a) * r, 3.0, k)
+            if x then pcall(Osi.CharacterMoveToPosition, k, x, y, z, 0, "") end
+        end
+    end
+    Osi.TimerLaunch(WANDER, math.random(6000, 10000))
+end
+
 -- ---------- the fight ----------
 local function StartFight(owner)
     local v = V()
     local k = v.Korvin
     if not Alive(k) then return end
+    Osi.CharacterLevelUpTo(k, math.max(1, SM.Level(owner)))  -- the hero may come much later than he appeared
     Osi.SetFaction(k, "Evil NPC")
     Osi.CharacterSetImmortal(k, 1)
     Osi.ApplyStatus(k, "SM_LANTERN", -1.0, 1, k)
@@ -301,6 +330,7 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     if owner == nil then return end
     local ok, err = pcall(function()
         if timer == POLL then Poll()
+        elseif timer == WANDER then Wander()
         elseif timer == OUTCOME then Outcome(owner)
         elseif timer == "SM_KorvinBind" then
             local corpse = V().BindCorpse
@@ -339,6 +369,8 @@ Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
         end
     end
     if V().KorvinPending and Osi.GlobalGetFlag("SM_LanternHint") == 1 then pcall(SM.SpawnKorvin, owner) end
+    if V().Korvin and V().KorvinHome == nil and Alive(V().Korvin) then V().KorvinHome = { Osi.GetPosition(V().Korvin) } end
+    Osi.TimerLaunch(WANDER, 3000)  -- the walk does not survive a load
     -- a fight interrupted by a load: keep watching it
     if V().Korvin and Osi.GlobalGetFlag("SM_KorvinFight") == 1 and not V().Yielded then Osi.TimerLaunch(POLL, 1500) end
     SM.LegacyRefreshSoon(owner)

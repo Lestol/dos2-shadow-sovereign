@@ -194,7 +194,7 @@
   "SM_MERCHANT_DisplayName": "Shadow Merchant",
   "SM_MERCHANT_Description": "A shadow that trades for the Sovereign what was taken in the dark.",
   "SM_MONARCH_DisplayName": "Shadow Sovereign",
-  "SM_MONARCH_Description": "Sovereign of the shadow army: up to 10 shadows on the field at once (2 + Summoning level + set bonuses).",
+  "SM_MONARCH_Description": "Sovereign of the shadow army: up to 10 shadows on the field at once (Summoning level + set bonuses, at least one).",
   "SM_SHATTERED_DisplayName": "Shattered Armour",
   "SM_SHATTERED_Description": "The armour has cracked under a blow of darkness.",
   "SM_MARKED_DisplayName": "Sovereign's Mark",
@@ -259,5 +259,9 @@
   "SM_LANTERN_DisplayName": "Lantern of the Watch",
   "SM_LANTERN_Description": "Each turn the lantern draws in one shadow of the army (two at most). Break Korvin's armour – the lantern flares and gives it back. The third time it bursts.",
   "SM_ODDO_LOOK_DisplayName": "Look: \"The Chronicler\"",
-  "SM_ODDO_LOOK_Description": "Ink and old paper."
+  "SM_ODDO_LOOK_Description": "Ink and old paper.",
+  "lua:act_manual_on": "*Control it yourself.*",
+  "lua:act_manual_off": "*Hand it back to the army.*",
+  "lua:manual_on": "%s is under your control",
+  "lua:manual_off": "%s fights on its own again"
 }

@@ -57,6 +57,7 @@ local function Open(owner)
             add(EntryText(e), "back")
             add(SM.T(e.Summon ~= nil and "act_return" or "act_summon"), "toggle")
             add(SM.T(e.Rec.Vanguard and "act_vanguard_off" or "act_vanguard_on"), "vanguard")
+            if e.Rec.Unique ~= nil then add(SM.T(e.Rec.Manual and "act_manual_off" or "act_manual_on"), "manual") end
             -- Sir Kael cannot be banished by mistake: only set free in his own dialog (ShadowQuest.lua).
             if e.Rec.Unique == "KAEL" then add(SM.T("kael_nobanish"), "shadow")
             elseif e.Rec.Unique ~= nil then add(SM.T("unique_nobanish", SM.ShadowTitle(e.Rec)), "shadow")
@@ -89,6 +90,11 @@ local function ShadowAction(owner, act)
         elseif not SM.SummonOne(owner, e.Rec) then
             Osi.CharacterStatusText(owner, SM.T("armyFull"))
         end
+    elseif act == "manual" then
+        -- story shadows only: switch who steers it; on the field it rises again under the new hand
+        e.Rec.Manual = (not e.Rec.Manual) or nil
+        if e.Summon ~= nil and SM.IsAlive(e.Summon) then SM.DismissOne(owner, e.Summon) SM.SummonOne(owner, e.Rec) end
+        Osi.CharacterStatusText(owner, SM.T(e.Rec.Manual and "manual_on" or "manual_off", SM.ShadowTitle(e.Rec)))
     elseif act == "vanguard" then
         e.Rec.Vanguard = (not e.Rec.Vanguard) or nil
     elseif act == "banish" then

@@ -35,7 +35,7 @@ const STATUSES = [
   ['SM_MERCHANT', 'Теневой торговец', 'Тень, что торгует для Повелителя добытым во тьме.', 'Skill_Summoning_ShadowInfusion', 'Purple',
     {}, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX', MaterialType: 'Replacement', Material: SKIN, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
   // Monarch
-  ['SM_MONARCH', 'Повелитель Теней', 'Повелитель теневого войска: на поле до 10 теней одновременно (2 + уровень Призывания + бонусы комплектов).', 'Skill_Summoning_ShadowInfusion', 'Purple',
+  ['SM_MONARCH', 'Повелитель Теней', 'Повелитель теневого войска: на поле до 10 теней одновременно (уровень Призывания + бонусы комплектов, минимум одна).', 'Skill_Summoning_ShadowInfusion', 'Purple',
     { MaxSummons: 9 }, {}],
   // Buffs / debuffs
   ['SM_SHATTERED', 'Расколотая броня', 'Доспехи треснули под ударом тьмы.', 'statIcons_Fortified', 'Red',
@@ -143,6 +143,7 @@ for (const s of require('./gengear.js').SETS) {
     { MaterialType: 'Overlay', Material: MAT(look[0]), MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'No', MaterialApplyNormalMap: 'No' }]);
 }
 
+const GIFT_ACT_PART = 13;
 let status = '';
 let potion = '';
 for (const [id, name, desc, icon, color, boosts, extra] of STATUSES) {
@@ -152,7 +153,10 @@ for (const [id, name, desc, icon, color, boosts, extra] of STATUSES) {
     `data "Icon" "${icon}"\ndata "FormatColor" "${color}"\n` +
     Object.entries(extra).map(([k, v]) => `data "${k}" "${v}"\n`).join('') +
     `data "StatsId" "${statsId}"\ndata "StackId" "Stack_${id}"\n\n`;
-  potion += `new entry "${statsId}"\ntype "Potion"\ndata "Act" "1"\ndata "Act part" "0"\n` +
+  // Permanent attribute gifts (shards, pages): the game scales a potion's attribute boost with the hero's level above
+  // its "Act part" (Act part 0: Memory +1 became +2 from level 14 – checked in game). Vanilla permanent potions use 13.
+  const actPart = /^SM_(SHARD|PAGE)_/.test(id) ? GIFT_ACT_PART : 0;
+  potion += `new entry "${statsId}"\ntype "Potion"\ndata "Act" "1"\ndata "Act part" "${actPart}"\n` +
     Object.entries(boosts).map(([k, v]) => `data "${k}" "${v}"\n`).join('') + '\n';
 }
 fs.writeFileSync(path.join(DATA, 'Status_CONSUME.txt'), status, 'utf8');

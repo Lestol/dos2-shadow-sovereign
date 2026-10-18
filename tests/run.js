@@ -82,7 +82,7 @@ check('every skill has icon, animation and an effect', Object.entries(entries)
 {
   const problems = [];
   for (const [, s] of lua.matchAll(/"((?:Target|Shout|Rush)_SMS?_[A-Za-z]+)"/g)) if (!entries[s]) problems.push(`Lua skill ${s} missing`);
-  const VANILLA_STATUSES = new Set(['INVISIBLE', 'BLIND', 'INVULNERABLE', 'BLEEDING']);  // engine statuses the Lua may apply
+  const VANILLA_STATUSES = new Set(['INVISIBLE', 'BLIND', 'INVULNERABLE', 'BLEEDING', 'SOURCE_MUTED']);  // engine statuses the Lua may apply
   for (const [, s] of lua.matchAll(/ApplyStatus\([^,]+,\s*"([A-Z_0-9]+)"\s*,/g)) if (!entries[s] && !VANILLA_STATUSES.has(s)) problems.push(`Lua status ${s} missing`);
   check('Lua references existing skills/statuses', problems);
 }

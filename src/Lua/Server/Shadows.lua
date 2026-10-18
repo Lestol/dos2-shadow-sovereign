@@ -235,7 +235,11 @@ local function Dress(summon, owner, rec)
     end
     Bind(summon, owner)
     Osi.SetTag(summon, "SM_SHADOW")
-    if rec.Unique == "KAEL" then
+    if rec.Unique == "ODDO" then
+        -- Oddo the Chronicler (Act1.lua): ink-stained, his own skills (SM_ODDO).
+        Osi.ApplyStatus(summon, "SM_ODDO", -1.0, 1, owner)
+        Osi.SetTag(summon, "SM_ODDO")
+    elseif rec.Unique == "KAEL" then
         -- Sir Kael Orven: the only crimson shadow (SM_KAEL: crimson skin and flames, his own skills), called by name.
         Osi.ApplyStatus(summon, "SM_KAEL", -1.0, 1, owner)
         -- Crimson fog over the crimson shell: the cube-map tint alone was hardly visible (checked in game).
@@ -362,6 +366,7 @@ local function OnArise(caster, corpse)
     }
     AddToRoster(caster, rec)
     if rec.Elite and SM.OnEliteBound then pcall(SM.OnEliteBound, caster) end  -- quest: a shard of memory may drop
+    if SM.OnShadowBound then pcall(SM.OnShadowBound, caster) end  -- act 1: the merchant hears a quill (Act1.lua)
     Osi.CharacterStatusText(caster, SM.T("rise"))
 
     if #LiveShadows(caster) < ArmyCap(caster) then
@@ -404,7 +409,7 @@ local function SummonFromRoster(caster, count, x, y, z)
     for _, rec in ipairs(roster) do if not rec.Vanguard then order[#order + 1] = rec end end
     for _, rec in ipairs(order) do
         if placed >= count then break end
-        if not onField[RecKey(rec)] then
+        if not onField[RecKey(rec)] and not rec.Lantern then  -- rec.Lantern: held in Korvin's lantern (Act1.lua)
             local angle = (placed / math.max(count, 1)) * 2 * math.pi
             Summon(caster, rec, x + math.cos(angle) * 2.5, y, z + math.sin(angle) * 2.5, FX_EMERGE)
             placed = placed + 1
@@ -800,6 +805,7 @@ end
 
 function SM.ShadowTitle(rec)
     if rec.Unique == "KAEL" then return SM.KaelName and SM.KaelName() or SM.T("kael") end
+    if rec.Unique == "ODDO" then return SM.T("oddo") end
     local base = TypeName(rec.Type)
     -- Ranks (Ranks.lua): a named shadow is called by its past-life name, a veteran gets the mark.
     if rec.Rank == 2 and SM.RankName then
@@ -813,6 +819,7 @@ end
 
 -- One chosen shadow rises next to its Monarch (false when the army is at its cap).
 function SM.SummonOne(owner, rec)
+    if rec.Lantern then return false end  -- held in Korvin's lantern (Act1.lua)
     if #LiveShadows(owner) >= ArmyCap(owner) then return false end
     local x, y, z = Osi.GetPosition(owner)
     local a = math.random() * 2 * math.pi

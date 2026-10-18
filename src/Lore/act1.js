@@ -161,7 +161,7 @@ const PAGES = [
 
 const JOURNAL = {
   OBJECTIVES: {
-    SM_Obj_FindLantern: ['Найдите магистра с фонарём в Форте Радость.', 'Find the magister with the lantern in Fort Joy.'],
+    SM_Obj_FindLantern: ['Найдите магистра с фонарём: он бродит на берегу у форта.', 'Find the magister with the lantern: he wanders the shore by the fort.'],
     SM_Obj_FreeOddo: ['Отберите у брата Корвина фонарь с тенью летописца.', 'Take the lantern with the chronicler\'s shadow from Brother Korvin.'],
     SM_Obj_FindPages: ['Ищите вырванные страницы Устава: их помнят тени, получившие ранг, и сильные враги.', 'Look for the torn pages of the Code: shadows that gain a rank remember them, and so do strong enemies.'],
     SM_Obj_BringPage: ['Отдайте страницу Оддо.', 'Give the page to Oddo.'],
@@ -169,8 +169,8 @@ const JOURNAL = {
   QUESTS: [
     { id: 'SM_Lantern', title: ['Фонарь дозора', 'The Watch\'s Lantern'], states: [
       { id: 'SM_Lantern_Hint', objective: 'SM_Obj_FindLantern',
-        text: ['Теневой торговец прислушался и сказал: «Слышите? Скрип пера. В форте есть магистр с фонарём. В фонаре – один из наших».',
-               'The shadow merchant listened and said: "Do you hear it? The scratch of a quill. There is a magister in the fort with a lantern. One of ours is inside."'] },
+        text: ['Теневой торговец прислушался и сказал: «Слышите? Скрип пера. У форта, на берегу, бродит магистр с фонарём. В фонаре – один из наших».',
+               'The shadow merchant listened and said: "Do you hear it? The scratch of a quill. A magister with a lantern wanders the shore by the fort. One of ours is inside."'] },
       { id: 'SM_Lantern_Met', objective: 'SM_Obj_FreeOddo',
         text: ['Брат Корвин, последний из Сумеречного дозора, держит в фонаре тень летописца Оддо. Отдавать её он не собирается: «обратного бланка не существует».',
                'Brother Korvin, the last of the Dusk Watch, keeps the shadow of Oddo the Chronicler in his lantern. He has no intention of giving it up: "there is no form for the reverse."'] },
@@ -197,5 +197,14 @@ const JOURNAL = {
     ] },
   ],
 };
+
+// Hand-in lines in Oddo's dialog: one question + his reply per page (shown while the page is found and not given).
+for (const p of PAGES) {
+  ODDO.dialog.nodes['od_q_page_' + p.n] = { s: 1, check: [['SM_PageHave_' + p.n, true], ['SM_PageDone_' + p.n, false]], next: ['od_a_page_' + p.n],
+    t: ['Вот страница: «' + p.title[0] + '».', 'Here is a page: "' + p.title[1] + '".'] };
+  ODDO.dialog.nodes['od_a_page_' + p.n] = { s: 0, set: [['SM_PageGive_' + p.n, true]], next: 'HUB', t: p.reply };
+}
+// the leave line last in the hub
+{ const leave = ODDO.dialog.nodes.od_leave; delete ODDO.dialog.nodes.od_leave; ODDO.dialog.nodes.od_leave = leave; }
 
 module.exports = { BARKS, KORVIN, ODDO, PAGES, JOURNAL };

@@ -17,6 +17,7 @@ const PALETTES = {
   blood: [0.75, 0.08, 0.45], // magenta for debuffs
   dusk: [0.2, 0.04, 0.4],     // (was 0.16 0.05 0.28: read as brown dust on bright ground)
   crimson: [0.85, 0.05, 0.08], // «Алый рыцарь» set aura
+  ink: [0.8, 0.58, 0.25],      // Oddo the Chronicler: sepia ink and old paper
   venom: [0.3, 0.9, 0.08],     // «Король роя» set aura  // near-black violet: smoke textures are brownish, a dark tint turns them into shadow smoke
 };
 
@@ -41,7 +42,8 @@ const EFFECTS = [
   ['SM_FX_ShatteredAura', 'RS3_FX_GP_Status_Marked_01', 'crimson'],  // red shell (dark flames could not be seen)
   ['SM_FX_DevotionAura', 'RS3_FX_GP_Status_DeathResist_01', 'blood'],  // «Вечная преданность» (vampiric hunger: a blob or nothing)  // «Расколотая броня» (Cursed was invisible)
   ['SM_FX_ArmorAura', 'RS3_FX_GP_Status_Marked_01', 'ghost'],  // «Теневая броня»: a pale glowing shell (the Marked overlay takes the tint)
-  ['SM_FX_CommandAura', 'RS3_FX_GP_Status_Marked_01', 'void'],  // «Приказ: В атаку!» (the DeathWish overlay did not show)
+  ['SM_FX_CommandAura', 'RS3_FX_GP_Status_Marked_01', 'void'],
+  ['SM_FX_InkAura', 'RS3_FX_GP_Status_Marked_01', 'ink'],  // Oddo and his «Сноска»: a sepia shell  // «Приказ: В атаку!» (the DeathWish overlay did not show)
   ['SM_FX_Domain', 'RS3_FX_GP_Status_DeathResist_01', 'void'],
   // Full gear set auras (SMSET_<KEY>_FULL): the elite shadows' dark flames in each set's colour, without their body
   // overlay (it painted the whole hero one flat colour).
@@ -350,6 +352,17 @@ const COMPOSITES = [
     ['RS3_FX_GP_Impacts_Void_Dagger_01', 'crimson', 0, ['Sound', 'CameraShake']],
     ['RS3_FX_GP_Impacts_Void_Dagger_01', 'crimson', 0.2, ['Sound']],
     ['RS3_FX_GP_Impacts_Weapon_Shadow_01', 'keep', 0.2],
+  ]],
+  // Oddo the Chronicler (act 1): his skills in sepia ink.
+  ['SM_FX_OddoPrepare', [
+    ['RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Root_01', 'ink', 0],
+  ], { keepPhases: true, loop: true }],
+  ['SM_FX_OddoCast', [
+    ['RS3_FX_Skills_Voodoo_Cast_Aoe_Voodoo_Purple_Root_01', 'ink', 0],
+  ]],
+  ['SM_FX_OddoStrike', [
+    ['RS3_FX_GP_Impacts_Void_Dagger_01', 'ink', 0, ['Sound']],
+    ['RS3_FX_Environment_Spooke_ShadowCloud', 'ink', 0.1],
   ]],
   // «Знамя Иссара» / «Ни шагу назад»: a crimson wave around the knight.
   ['SM_FX_KaelShout', [

@@ -28,10 +28,10 @@ local function PickName(g, rec)
 end
 
 -- One more victory of shadow g; promotes it when a threshold is reached. Returns the new rank or nil.
-function SM.AddKill(g)
+function SM.AddKill(g, extra)
     local owner, rec = SM.RecOf(g)
     if rec == nil or rec.Unique ~= nil then return nil end
-    rec.Kills = (rec.Kills or 0) + 1
+    rec.Kills = (rec.Kills or 0) + (extra or 0) + 1
     local rank = rec.Rank or 0
     if rank < 2 and rec.Kills >= SM.RANK_KILLS[rank + 1] then
         local was = SM.ShadowTitle(rec)  -- «X – теперь ветеран», not «X-ветеран – теперь ветеран»
@@ -47,6 +47,7 @@ function SM.AddKill(g)
             Osi.ShowNotification(owner, SM.T("rank_named_up", SM.RankName(rec)))
         end
         SM.Log("rank up", rank, rec.Kills, SM.ShadowTitle(rec))
+        if SM.OnRankUp then pcall(SM.OnRankUp, owner) end  -- a torn page of the Code may come back (Act1.lua)
         return rank
     end
     return nil
@@ -55,6 +56,13 @@ end
 Ext.RegisterOsirisListener("CharacterKilledBy", 3, "after", function(defender, attackOwner, attacker)
     local g = SM.Guid(attacker)
     if g == nil or Osi.IsTagged(g, "SM_SHADOW") ~= 1 then return end
-    local ok, err = pcall(SM.AddKill, g)
+    -- Page VI of the Code (Act1.lua): a victory over an elite or a boss counts twice.
+    local extra = 0
+    if Osi.GlobalGetFlag("SM_PageDone_6") == 1 then
+        local d = SM.Guid(defender)
+        local okb, boss = pcall(Osi.IsBoss, d)
+        if d and ((okb and boss == 1) or SM.Level(d) >= SM.Level(g) + 2) then extra = 1 end
+    end
+    local ok, err = pcall(SM.AddKill, g, extra)
     if not ok then SM.Log("rank error:", err) end
 end)

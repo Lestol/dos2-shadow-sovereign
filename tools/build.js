@@ -340,6 +340,14 @@ const LUA_TEXT = {
 // Act 1 (act1.js): barks and names for Lua (English via the en block below).
 for (const [k, t] of Object.entries(LORE.ACT1.BARKS)) LUA_TEXT[k] = t[0];
 LUA_TEXT.oddo = LORE.ACT1.ODDO.name[0];
+Object.assign(LUA_TEXT, {
+  lantern_note: 'Теневой торговец прислушивается: «Слышите? Скрип пера. У форта, на берегу, бродит магистр с фонарём. В фонаре – один из наших»',
+  page_found: 'Тень вспомнила обрывок чужой памяти: вырванную страницу Устава',
+  unique_nobanish: '*%s не уйдёт: его история не окончена.*',
+  chron_empty: 'Хроника войска, том первый. Пока пусто. Сноска: войско, которое ничего не совершило, – это просто толпа.',
+  chron_head: 'Хроника войска. *Оддо листает страницы.* Записано:', chron_line: '%s – побед: %d',
+  chron_foot_few: 'Сноска: мало. Но почерк уже узнаваемый.', chron_foot_many: 'Сноска: если так пойдёт дальше, мне понадобится второй том.',
+});
 LUA_TEXT.korvin = LORE.ACT1.KORVIN.name[0];
 // Ranks of shadows (Ranks.lua): fixed texts + the name pools from lore.js (rn_m_<i>, rn_f_<i>, rn_c_<i>, re_m_<i>, re_f_<i>).
 Object.assign(LUA_TEXT, {
@@ -605,7 +613,7 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
     `                <node id="Objective">\n                    <attribute id="Description" value="" handle="${handleFrom('jrn:obj:COMPLETION')}" type="28" />\n                    ${a('ObjectiveID', 22, 'COMPLETION')}\n                    ${a('Priority', 4, 0)}\n                </node>\n`));
   const stateNode = (s, first) => `                        <node id="QuestState">\n` + [
     a('Achievement', 22, ''), a('Act', 4, first ? 1 : 0), `<attribute id="Description" ${tstr('state:' + s.id, s.text[0])} />`, a('DevComment', 22, ''),
-    a('Gain', 4, s.objective === 'COMPLETION' ? 1 : 0), a('Mystery', 22, ''), a('MysteryAction', 1, 0),
+    a('Gain', 4, 0),  // no journal XP: a state gave +7200 at level 6 (checked in game); the rewards are the story's own a('Mystery', 22, ''), a('MysteryAction', 1, 0),
     `<attribute id="MysteryDescription" value="" handle="${handleFrom('jrn:mystery')}" type="28" />`, a('Objective', 22, s.objective),
     a('QuestRewardCount', 4, 0), a('QuestRewardLevel', 4, 0), a('ReputationGain', 4, 0), a('StatTriggerGUID', 22, ''), a('Status', 22, s.id),
   ].map((x) => '                            ' + x + '\n').join('') + `                        </node>\n`;
@@ -754,7 +762,15 @@ en['kael:name'] = 'Sir Kael Orven';
 for (const [k, t] of Object.entries(LORE.ACT1.BARKS)) en['lua:' + k] = t[1];
 Object.assign(en, DLG_EN);
 for (const p of LORE.ACT1.PAGES) if (p.gift) { en['SM_PAGE_' + p.n + '_DisplayName'] = p.gift[1]; en['SM_PAGE_' + p.n + '_Description'] = p.gift[3]; }
-en['lua:oddo'] = LORE.ACT1.ODDO.name[1]; en['lua:korvin'] = LORE.ACT1.KORVIN.name[1];
+en['lua:oddo'] = LORE.ACT1.ODDO.name[1];
+Object.assign(en, {
+  'lua:lantern_note': 'The shadow merchant listens: "Do you hear it? The scratch of a quill. A magister with a lantern wanders the shore by the fort. One of ours is inside"',
+  'lua:page_found': 'A shadow remembered a scrap of someone else\'s memory: a torn page of the Code',
+  'lua:unique_nobanish': '*%s will not leave: his story is not over.*',
+  'lua:chron_empty': 'Chronicle of the army, volume one. Empty so far. Footnote: an army that has done nothing is just a crowd.',
+  'lua:chron_head': 'Chronicle of the army. *Oddo turns the pages.* Recorded:', 'lua:chron_line': '%s – victories: %d',
+  'lua:chron_foot_few': 'Footnote: not much. But the handwriting is already recognisable.', 'lua:chron_foot_many': 'Footnote: if this goes on, I will need a second volume.',
+}); en['lua:korvin'] = LORE.ACT1.KORVIN.name[1];
 en['korvin:name'] = LORE.ACT1.KORVIN.name[1]; en['oddo:name'] = LORE.ACT1.ODDO.name[1];
 {
   const J = LORE.JOURNAL;

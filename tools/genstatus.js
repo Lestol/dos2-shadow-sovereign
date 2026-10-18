@@ -77,6 +77,19 @@ STATUSES.push(
   ['SM_KAEL_MEMORY_2', 'Память Каэла: 2 из 3', 'Каэл вспомнил имя и Иссар. Последний осколок вернёт ему всё остальное.', 'Skill_Warrior_CripplingBlow', 'Red', {}, {}],
   ['SM_KAEL_MEMORY_3', 'Память Каэла: 3 из 3', 'Каэл помнит всё: Раскол, Илну и последний приказ.', 'Skill_Warrior_CripplingBlow', 'Red', {}, {}],
 );
+// Act 1 (src/Lore/act1.js): Oddo the Chronicler – ink-stained shadow with his own skills; his footnote on enemies;
+// brother Korvin's lantern (it holds while his physical armour holds – break the armour, the lantern bursts).
+const INK = MAT('SM_Mat_InkSkin');
+STATUSES.push(
+  ['SM_ODDO', 'Оддо, летописец рати', 'Летописец Безмолвной рати: записывает подвиги войска. Урон +10%, здоровье +15%.', 'Skill_Water_Restoration', 'Purple',
+    { PoisonResistance: 50, DamageBoost: 10, VitalityBoost: 15, ArmorBoost: 30, MagicArmorBoost: 40 },
+    { Skills: 'Target_SMS_OddoFootnote;Target_SMS_OddoRewrite', StatusEffect: 'SM_FX_InkAura:Dummy_BodyFX',
+      MaterialType: 'Replacement', Material: INK, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
+  ['SM_FOOTNOTE', 'Сноска', 'Вписан в хронику мелким шрифтом: меткость −15, урон −10%.', 'Skill_Rogue_CorruptedBlade', 'Red',
+    { AccuracyBoost: -15, DamageBoost: -10 }, { StatusEffect: 'SM_FX_InkAura:Dummy_BodyFX' }],
+  ['SM_LANTERN', 'Фонарь дозора', 'Пока цела физическая броня Корвина, фонарь горит и каждый ход втягивает одну тень войска. Расколите броню – фонарь лопнет.', 'Skill_Warrior_Inspire', 'Red',
+    { ArmorBoost: 60 }, { StatusEffect: 'RS3_FX_GP_Status_Blessed_01:Dummy_BodyFX' }],
+);
 // Ranks of shadows (Ranks.lua): veterans and named shadows.
 STATUSES.push(
   ['SM_RANK_VETERAN', 'Ветеран', 'Тень пережила много боёв: урон +10%, здоровье +10%.', 'statIcons_Fortified', 'Green', { DamageBoost: 10, VitalityBoost: 10 }, {}],

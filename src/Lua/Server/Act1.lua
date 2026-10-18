@@ -1,0 +1,324 @@
+-- Act 1 (docs/UNIQUE_SHADOWS.md; texts src/Lore/act1.js): «Фонарь дозора» and Oddo the Chronicler.
+--   hint    – the first bound shadow: the merchant hears a quill; brother Korvin appears near the act's first merchant spot
+--   talk    – his dialog (SM_Korvin); the «fight» answer sets Global SM_KorvinFight
+--   fight   – Korvin + 2 magisters; while his physical armour holds, the lantern (SM_LANTERN) draws one shadow of the army
+--             into it each turn; armour broken → the lantern bursts: the shadows come back, Oddo is free, the letter page
+--   yield   – at 20% health he gives up (immortal till then); out of combat his dialog SM_KorvinYield: spare/bind/execute
+--   Oddo    – unique shadow (rec.Unique = "ODDO"): skills, chronicle of the army, the torn pages of the Code
+-- Flags (Global, kept in the save): SM_LanternHint, SM_KorvinMet, SM_KorvinFight, SM_KorvinSpared/Bound/Executed,
+-- SM_OddoJoined, SM_PageHave_<n>, SM_PageDone_<n>.
+local HELPER = "7212fd4c-a5ec-42ef-b637-9b1d72da5656"  -- a magister
+local POLL = "SM_KorvinPoll"
+local OUTCOME = "SM_KorvinOutcome"
+local PAGES = 7
+local AFFLICTIONS = { "BLEEDING", "POISONED", "BURNING", "CRIPPLED", "CURSED", "DISEASED", "ACID", "SM_SHATTERED", "WEAK", "SLOWED", "BLIND" }
+
+local function V() local v = SM.Vars() v.Act1 = v.Act1 or {} return v.Act1 end
+local function Alive(g) return g ~= nil and SM.Exists(g) and Osi.CharacterIsDead(g) == 0 end
+local function Bark(g, key) if g ~= nil and SM.Exists(g) then Osi.CharacterStatusText(g, SM.T(key)) end end
+
+function SM.HasAffliction(g)
+    for _, s in ipairs(AFFLICTIONS) do if Osi.HasActiveStatus(g, s) == 1 then return true end end
+    return false
+end
+
+-- ---------- Korvin appears ----------
+-- Fort Joy: the quiet beach with the anchor outside the walls (the hideout and the fort are full of NPCs who would join
+-- the fight – checked in game 2026-10-18). Other maps (the mod added later): near the act's first merchant spot.
+local KORVIN_SPOTS = { FJ_FortJoy_Main = { 178.0, -17.25, 92.0 } }
+
+local function KorvinSpot(owner)
+    local level = Osi.GetRegion(owner)
+    local own = KORVIN_SPOTS[level]
+    if own then
+        local x, y, z = Osi.FindValidPosition(own[1], own[2], own[3], 6.0, owner)
+        return x or own[1], y or own[2], z or own[3]
+    end
+    local spots = SM.MerchantSpots and SM.MerchantSpots[level]
+    if spots == nil or spots[1] == nil then return nil end
+    local p = spots[1]
+    local x, y, z = Osi.FindValidPosition(p[1] + 6, p[2], p[3] + 4, 6.0, owner)
+    return x or p[1], y or p[2], z or p[3]
+end
+
+function SM.SpawnKorvin(owner)
+    local v = V()
+    if Alive(v.Korvin) or Osi.GlobalGetFlag("SM_KorvinFight") == 1 then return v.Korvin end
+    local x, y, z = KorvinSpot(owner)
+    if x == nil then v.KorvinPending = true return nil end  -- no hub on this map: try on the next one
+    local k = SM.Guid(Osi.CharacterCreateAtPosition(x, y, z, SM.KorvinTemplate, 0))
+    if k == nil then return nil end
+    Osi.SetTag(k, "SM_KORVIN")
+    Osi.CharacterLevelUpTo(k, math.max(1, SM.Level(owner)))
+    Osi.CharacterDisableAllCrimes(k)
+    v.Korvin, v.KorvinPending = k, nil
+    SM.Log("Korvin at", x, y, z)
+    return k
+end
+
+-- The first shadow the heir binds: the merchant hears a quill (Shadows.lua OnArise calls this).
+function SM.OnShadowBound(owner)
+    if Osi.GlobalGetFlag("SM_LanternHint") == 1 then return end
+    Osi.GlobalSetFlag("SM_LanternHint")
+    SM.Quest("SM_Lantern", "SM_Lantern_Hint")
+    Osi.ShowNotification(owner, SM.T("lantern_note"))
+    SM.SpawnKorvin(owner)
+end
+
+-- ---------- the fight ----------
+local function StartFight(owner)
+    local v = V()
+    local k = v.Korvin
+    if not Alive(k) then return end
+    Osi.SetFaction(k, "Evil NPC")
+    Osi.CharacterSetImmortal(k, 1)
+    Osi.ApplyStatus(k, "SM_LANTERN", -1.0, 1, k)
+    v.Lantern, v.Yielded, v.Helpers = true, false, {}
+    local x, y, z = Osi.GetPosition(k)
+    for i = 1, 2 do
+        local hx, hy, hz = Osi.FindValidPosition(x + (i == 1 and 2.5 or -2.5), y, z + 1.5, 4.0, k)
+        local h = SM.Guid(Osi.CharacterCreateAtPosition(hx or x, hy or y, hz or z, HELPER, 0))
+        if h then
+            Osi.CharacterLevelUpTo(h, math.max(1, SM.Level(owner) - 1))
+            Osi.SetFaction(h, "Evil NPC")
+            Osi.SetTag(h, "SM_KORVIN_HELPER")
+            v.Helpers[#v.Helpers + 1] = h
+        end
+    end
+    Osi.EnterCombat(k, owner)
+    Bark(k, "korvin_fight")
+    Bark(owner, "lantern_hint")
+    Osi.TimerLaunch(POLL, 700)
+    SM.Log("Korvin fight")
+end
+
+local function JoinOddo(owner)
+    if Osi.GlobalGetFlag("SM_OddoJoined") == 1 then return end
+    Osi.GlobalSetFlag("SM_OddoJoined")
+    local rec = { Template = SM.OddoTemplate, Name = SM.T("oddo"), Level = SM.Level(owner), Type = "NECRO", Elite = true, Unique = "ODDO" }
+    SM.AddToRoster(owner, rec)
+    SM.SummonOne(owner, rec)
+    for _, e in ipairs(SM.ArmyList(owner)) do if e.Rec == rec and e.Summon then Bark(e.Summon, "oddo_free") end end
+    SM.Log("Oddo joins")
+end
+
+local function GivePage(owner, n)
+    if Osi.GlobalGetFlag("SM_PageHave_" .. n) == 1 or Osi.GlobalGetFlag("SM_PageDone_" .. n) == 1 then return false end
+    Osi.ItemTemplateAddTo(SM.PageTemplates[n], owner, 1, 1)
+    Osi.GlobalSetFlag("SM_PageHave_" .. n)
+    SM.Log("page found", n)
+    return true
+end
+SM.GivePage = GivePage
+
+-- Armour broken (or the fight ends some other way): the lantern bursts.
+local function BreakLantern(owner)
+    local v = V()
+    if not v.Lantern then return end
+    v.Lantern = false
+    Osi.RemoveStatus(v.Korvin, "SM_LANTERN")
+    Bark(v.Korvin, "korvin_broken")
+    Osi.PlayEffect(v.Korvin, "SM_FX_Rise", "")
+    for _, rec in ipairs(SM.Vars().Shadows[owner] or {}) do
+        if rec.Lantern then rec.Lantern = nil; SM.SummonOne(owner, rec) end
+    end
+    JoinOddo(owner)
+    GivePage(owner, 7)  -- the letter was in the lantern with him
+    SM.Log("lantern broken")
+end
+SM.BreakLantern = BreakLantern
+
+-- Each of Korvin's turns while the lantern burns: one shadow of the army (never a unique one) is drawn in.
+local function Pull(owner)
+    for _, g in ipairs(SM.LiveShadows(owner)) do
+        local _, rec = SM.RecOf(g)
+        if rec ~= nil and rec.Unique == nil then
+            rec.Lantern = true
+            SM.DismissOne(owner, g)
+            Bark(V().Korvin, "korvin_pull")
+            Bark(owner, "oddo_inside" .. math.random(1, 3))
+            SM.Log("lantern pulls", rec.Name)
+            return true
+        end
+    end
+    return false
+end
+SM.LanternPull = Pull
+
+local function Yield(owner)
+    local v = V()
+    if v.Yielded then return end
+    v.Yielded = true
+    BreakLantern(owner)
+    Osi.SetFaction(v.Korvin, "Neutral NPC")
+    for _, h in ipairs(v.Helpers or {}) do
+        if Alive(h) then Osi.PlayEffect(h, "SM_FX_Emerge", "") pcall(Osi.SetOnStage, h, 0) end
+    end
+    SM.Log("Korvin yields")
+end
+
+Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "after", function(obj)
+    local v = V()
+    if v.Lantern and SM.Guid(obj) == v.Korvin then
+        local owner = SM.Customer()
+        if owner then pcall(Pull, owner) end
+    end
+end)
+
+local function Poll()
+    local v = V()
+    local owner = SM.Customer()
+    local k = v.Korvin
+    if owner == nil or not Alive(k) then return end
+    local ch = Ext.GetCharacter(k)
+    if v.Lantern and ch and ch.Stats and ch.Stats.CurrentArmor <= 0 then BreakLantern(owner) end
+    local pct = ch and ch.Stats and ch.Stats.MaxVitality > 0 and ch.Stats.CurrentVitality * 100 / ch.Stats.MaxVitality or 100
+    if not v.Yielded and pct <= 20 then Yield(owner) end
+    if v.Yielded and Osi.CharacterIsInCombat(owner) == 0 then
+        Osi.Proc_StartDialog(0, "SM_KorvinYield", k, owner)
+        return  -- done polling
+    end
+    Osi.TimerLaunch(POLL, 700)
+end
+
+-- After the yield dialog: act on the answer a moment later (the dialog must close first).
+local function Outcome(owner)
+    local v = V()
+    local k = v.Korvin
+    if not Alive(k) then return end
+    if Osi.GlobalGetFlag("SM_KorvinSpared") == 1 then
+        Osi.PlayEffect(k, "SM_FX_Emerge", "")
+        pcall(Osi.SetOnStage, k, 0)
+        SM.Quest("SM_Lantern", "SM_Lantern_Spared", true)
+    elseif Osi.GlobalGetFlag("SM_KorvinBound") == 1 then
+        Osi.CharacterSetImmortal(k, 0)
+        Osi.CharacterDie(k, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        v.BindCorpse = k
+        Osi.TimerLaunch("SM_KorvinBind", 1200)
+        SM.Quest("SM_Lantern", "SM_Lantern_Bound", true)
+    elseif Osi.GlobalGetFlag("SM_KorvinExecuted") == 1 then
+        Osi.CharacterSetImmortal(k, 0)
+        Osi.CharacterDie(k, 0, "Physical", owner)
+        SM.Quest("SM_Lantern", "SM_Lantern_Executed", true)
+    end
+    -- Oddo speaks first: his dialog opens on its own after the choice.
+    for _, e in ipairs(SM.ArmyList(owner)) do
+        if e.Rec.Unique == "ODDO" and e.Summon then v.OddoTalk = e.Summon Osi.TimerLaunch("SM_OddoFirstTalk", 2500) end
+    end
+end
+
+-- ---------- pages ----------
+-- A shadow rank-up (Ranks.lua) may bring back a page: pages 1–6 in order, at most two per act reached.
+function SM.OnRankUp(owner)
+    if Osi.GlobalGetFlag("SM_OddoJoined") == 0 then return end
+    local act = 1
+    for n = 1, 4 do if Osi.GlobalGetFlag("SM_LoreAct_" .. n) == 1 then act = n end end
+    local found = 0
+    for n = 1, 6 do if Osi.GlobalGetFlag("SM_PageHave_" .. n) == 1 or Osi.GlobalGetFlag("SM_PageDone_" .. n) == 1 then found = found + 1 end end
+    if found >= math.min(6, act * 2) then return end
+    for n = 1, 6 do
+        if GivePage(owner, n) then Osi.ShowNotification(owner, SM.T("page_found")) return end
+    end
+end
+
+local function HandOverPage(owner, n)
+    if Osi.GlobalGetFlag("SM_PageDone_" .. n) == 1 then return end
+    pcall(Osi.ItemTemplateRemoveFrom, SM.PageTemplates[n], owner, 1)
+    Osi.GlobalSetFlag("SM_PageDone_" .. n)
+    if n <= 6 then Osi.ApplyStatus(owner, "SM_PAGE_" .. n, -1.0, 1, owner) end
+    if n == PAGES then SM.Quest("SM_Pages", "SM_Pages_Letter") end
+    local done = 0
+    for i = 1, PAGES do done = done + Osi.GlobalGetFlag("SM_PageDone_" .. i) end
+    if done == PAGES then SM.Quest("SM_Pages", "SM_Pages_Done", true) end
+    SM.LegacyRefreshSoon(owner)
+    SM.Log("page handed over", n)
+end
+SM.HandOverPage = HandOverPage
+
+-- Oddo's chronicle: the line «Что пишешь о моём войске?» is rewritten with the army's veterans and named shadows.
+local function Chronicle(owner)
+    local list = {}
+    for _, rec in ipairs(SM.Vars().Shadows[owner] or {}) do
+        if rec.Unique == nil and (rec.Kills or 0) > 0 then list[#list + 1] = rec end
+    end
+    table.sort(list, function(a, b) return (a.Kills or 0) > (b.Kills or 0) end)
+    local text
+    if #list == 0 then
+        text = SM.T("chron_empty")
+    else
+        local lines = {}
+        for i = 1, math.min(5, #list) do lines[#lines + 1] = SM.T("chron_line", SM.ShadowTitle(list[i]), list[i].Kills or 0) end
+        text = SM.T("chron_head") .. "<br>" .. table.concat(lines, "<br>") .. "<br>" .. SM.T(#list >= 3 and "chron_foot_many" or "chron_foot_few")
+    end
+    if SM.DlgHandles and SM.DlgHandles.od_a_chronicle then pcall(Ext.L10N.CreateTranslatedStringHandle, SM.DlgHandles.od_a_chronicle, text) end
+end
+
+-- ---------- events ----------
+Ext.RegisterOsirisListener("GlobalFlagSet", 1, "after", function(flag)
+    local owner = SM.Customer()
+    if owner == nil then return end
+    local ok, err = pcall(function()
+        if flag == "SM_KorvinMet" then
+            SM.Quest("SM_Lantern", "SM_Lantern_Hint")
+            SM.Quest("SM_Lantern", "SM_Lantern_Met")
+        elseif flag == "SM_KorvinFight" then
+            StartFight(owner)
+        elseif flag == "SM_KorvinSpared" or flag == "SM_KorvinBound" or flag == "SM_KorvinExecuted" then
+            Osi.TimerLaunch(OUTCOME, 1500)
+        elseif flag == "SM_PagesQuest" then
+            SM.Quest("SM_Pages", "SM_Pages_Start")
+        else
+            local n = tonumber(string.match(flag, "^SM_PageGive_(%d)$"))
+            if n then Osi.GlobalClearFlag(flag) HandOverPage(owner, n) end
+        end
+    end)
+    if not ok then SM.Log("act1 error:", err) end
+end)
+
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    local owner = SM.Customer()
+    if owner == nil then return end
+    local ok, err = pcall(function()
+        if timer == POLL then Poll()
+        elseif timer == OUTCOME then Outcome(owner)
+        elseif timer == "SM_KorvinBind" then
+            local corpse = V().BindCorpse
+            V().BindCorpse = nil
+            if corpse then SM.DebugArise(owner, corpse) pcall(Osi.SetOnStage, corpse, 0) end
+        elseif timer == "SM_OddoFirstTalk" then
+            local g = V().OddoTalk
+            V().OddoTalk = nil
+            if g and Alive(g) then Chronicle(owner) Osi.Proc_StartDialog(0, "SM_Oddo", g, owner) end
+        end
+    end)
+    if not ok then SM.Log("act1 error:", err) end
+end)
+
+Ext.RegisterOsirisListener("DialogStarted", 2, "before", function(dialog, inst)
+    if dialog ~= "SM_Oddo" then return end
+    local owner = SM.Customer()
+    if owner then pcall(Chronicle, owner) end
+end)
+
+-- «Переписать начисто»: the heal is in the stats; the afflictions are erased here.
+Ext.RegisterOsirisListener("CharacterUsedSkillOnTarget", 5, "after", function(char, target, skill, _, _)
+    if skill ~= "Target_SMS_OddoRewrite" then return end
+    local g = SM.Guid(target)
+    if g == nil then return end
+    for _, s in ipairs(AFFLICTIONS) do Osi.RemoveStatus(g, s) end
+end)
+
+-- Loads: the page gifts are permanent (put back if lost); a pending Korvin appears on a map with a hub.
+Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
+    local owner = SM.Customer()
+    if owner == nil then return end
+    for n = 1, 6 do
+        if Osi.GlobalGetFlag("SM_PageDone_" .. n) == 1 and Osi.HasActiveStatus(owner, "SM_PAGE_" .. n) == 0 then
+            Osi.ApplyStatus(owner, "SM_PAGE_" .. n, -1.0, 1, owner)
+        end
+    end
+    if V().KorvinPending and Osi.GlobalGetFlag("SM_LanternHint") == 1 then pcall(SM.SpawnKorvin, owner) end
+    -- a fight interrupted by a load: keep watching it
+    if V().Korvin and Osi.GlobalGetFlag("SM_KorvinFight") == 1 and not V().Yielded then Osi.TimerLaunch(POLL, 1500) end
+    SM.LegacyRefreshSoon(owner)
+end)

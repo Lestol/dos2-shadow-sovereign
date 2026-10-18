@@ -423,6 +423,23 @@ Act = function(shadow, moved)
     local role, owner = key.Type, key.Owner
     if not moved and Position(shadow, role, owner) then return end
     local skill = SKILL_BY_ROLE[role]
+    if key.Unique == "ODDO" then
+        -- Oddo (Act1.lua): «Переписать начисто» on a hurt (< 60%) or afflicted ally within 10 m, the most hurt first;
+        -- otherwise «Сноска на полях» on the enemy.
+        if not moved and SkillReady(shadow, "Target_SMS_OddoRewrite") then
+            local best, worst = nil, 101
+            for _, a in ipairs(Around(shadow, 10, false)) do
+                local hp = HpPct(a)
+                if (hp < 60 or SM.HasAffliction(a)) and hp < worst and Osi.CharacterIsAlly(shadow, a) == 1 then best, worst = a, hp end
+            end
+            if best then
+                Osi.CharacterUseSkill(shadow, "Target_SMS_OddoRewrite", best, 0, 0, 0)
+                SM.Log("AI ODDO rewrite")
+                return
+            end
+        end
+        skill = "Target_SMS_OddoFootnote"
+    end
     if key.Unique == "KAEL" then
         -- Sir Kael: «Ни шагу назад» when the Sovereign is hurt and enemies are near; «Знамя Иссара» when the army is
         -- around him and the enemy in sight; otherwise «Алый удар».

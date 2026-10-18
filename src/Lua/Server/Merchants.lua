@@ -13,6 +13,8 @@ local SPOTS = {
     ARX_Main = { act = 4, { 274.2, 7.92, 292.3 } },
 }
 
+SM.MerchantSpots = SPOTS  -- act scenes stand near the first spot (Act1.lua: brother Korvin)
+
 local function Dress(m, monarch)
     Osi.SetTag(m, MERCHANT_TAG)
     Osi.ApplyStatus(m, "SM_MERCHANT", -1.0, 1)

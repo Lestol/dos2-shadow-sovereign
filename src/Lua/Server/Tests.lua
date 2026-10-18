@@ -925,7 +925,7 @@ T.Add("shard_quest", function(t)
     t:Check(Osi.HasActiveStatus(h, "SM_LEGACY") == 1, "Legacy icon on the heir")
     local desc = Ext.GetTranslatedString(SM.Legacy.Desc, "")
     local listed = 0
-    for _, g in ipairs(SM.Legacy.Gifts) do if string.find(desc, Ext.GetTranslatedString(g[2], "?"), 1, true) then listed = listed + 1 end end
+    for i = 1, 4 do local g = SM.Legacy.Gifts[i] if string.find(desc, Ext.GetTranslatedString(g[2], "?"), 1, true) then listed = listed + 1 end end  -- the shards (pages follow)
     t:Check(listed == 4, "Legacy lists all 4 gifts (" .. listed .. ")")
     t:Shot("kael")
 end)
@@ -1091,6 +1091,181 @@ T.Add("shadow_ranks", function(t)
     SM.OpenArmyMenu(h); t:Wait(800)
     t:Shot("ranks_menu")
     pcall(Osi.DialogRequestStop, h)
+end)
+
+-- Act 1 end to end (Act1.lua): hint → Korvin → talk → the lantern fight (pull, armour broken → burst) → yield → bind →
+-- Oddo joins with the letter page → pages handed over → journal and «Наследие». Shots act1_*.
+T.Add("act1_lantern", function(t)
+    local h = t:Host()
+    t:Level(6)
+    t:Dismiss()
+    -- clean slate
+    local flags = { "SM_LanternHint", "SM_KorvinMet", "SM_KorvinFight", "SM_KorvinSpared", "SM_KorvinBound", "SM_KorvinExecuted",
+        "SM_OddoJoined", "SM_OddoMet", "SM_PagesQuest", "SM_QA_SM_Lantern", "SM_QA_SM_Pages" }
+    for _, f in ipairs(flags) do Osi.GlobalClearFlag(f) end
+    for _, st in ipairs({ "Hint", "Met", "Spared", "Bound", "Executed" }) do Osi.GlobalClearFlag("SM_QS_SM_Lantern_" .. st) end
+    for _, st in ipairs({ "Start", "Letter", "Done" }) do Osi.GlobalClearFlag("SM_QS_SM_Pages_" .. st) end
+    for n = 1, 7 do
+        Osi.GlobalClearFlag("SM_PageHave_" .. n); Osi.GlobalClearFlag("SM_PageDone_" .. n)
+        Osi.RemoveStatus(h, "SM_PAGE_" .. n)
+        pcall(Osi.ItemTemplateRemoveFrom, SM.PageTemplates[n], h, 5)
+    end
+    local old = SM.Vars().Act1
+    if old and old.Korvin and SM.Exists(old.Korvin) then pcall(Osi.SetOnStage, old.Korvin, 0) end
+    SM.Vars().Act1 = {}
+    SM.Vars().Shadows[h] = {}
+    for i = 1, 3 do
+        local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 6, dist = 3, angle = i * 100 })
+        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse " .. i)
+        SM.DebugArise(h, c)
+        pcall(Osi.SetOnStage, c, 0)
+        t:Wait(600)
+    end
+    t:Wait(1000)
+    -- the hint came with the first bind; Korvin is on the map (near the hub, or pending on a map without one)
+    t:Check(Osi.GlobalGetFlag("SM_LanternHint") == 1, "hint after the first bound shadow")
+    t:Check(Osi.GlobalGetFlag("SM_QS_SM_Lantern_Hint") == 1, "journal: The Watch's Lantern – hint")
+    local v = SM.Vars().Act1
+    if v.Korvin == nil then SM.Vars().Act1.KorvinPending = nil end
+    local x, y, z = Osi.GetPosition(h)
+    if v.Korvin == nil then
+        -- this test map has no merchant hub: put him next to the hero (same code path otherwise)
+        local k = SM.Guid(Osi.CharacterCreateAtPosition(x + 6, y, z, SM.KorvinTemplate, 0))
+        Osi.SetTag(k, "SM_KORVIN"); Osi.CharacterLevelUpTo(k, 6); v.Korvin = k
+    else
+        Osi.TeleportToPosition(v.Korvin, x + 6, y, z, "", 0, 0)
+    end
+    local k = v.Korvin
+    t:Need(k ~= nil and SM.Exists(k), "brother Korvin is in the world")
+    t:Wait(800)
+    -- his dialog opens on talk
+    local d0 = t:Events("dialog")
+    Osi.Proc_StartDialog(0, "SM_Korvin", k, h)
+    t:Until(function() return t:Events("dialog") > d0 end, 5000, "Korvin's dialog")
+    t:Wait(2000)
+    t:Shot("act1_korvin_talk")
+    pcall(Osi.DialogRequestStopForDialog, "SM_Korvin", h)
+    t:Wait(1000)
+    Osi.GlobalSetFlag("SM_KorvinMet")  -- what the first greeting sets
+    t:Wait(500)
+    t:Check(Osi.GlobalGetFlag("SM_QS_SM_Lantern_Met") == 1, "journal: Korvin met")
+    -- the fight
+    Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
+    t:Until(function() return #SM.LiveShadows(h) >= 3 end, 8000, "army up")
+    Osi.GlobalSetFlag("SM_KorvinFight")
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 1 end, 8000, "fight with Korvin")
+    t:Check(Osi.HasActiveStatus(k, "SM_LANTERN") == 1, "Korvin's lantern burns")
+    t:Check(#(v.Helpers or {}) == 2, "two magisters stand with him")
+    -- his turn draws a shadow in (called directly: the turn order is the game's)
+    t:Check(SM.LanternPull(h), "the lantern draws one shadow in")
+    local held = 0
+    for _, rec in ipairs(SM.Vars().Shadows[h]) do if rec.Lantern then held = held + 1 end end
+    t:Check(held == 1, "one shadow held in the lantern (" .. held .. ")")
+    local heldRec
+    for _, rec in ipairs(SM.Vars().Shadows[h]) do if rec.Lantern then heldRec = rec end end
+    t:Check(not SM.SummonOne(h, heldRec), "a held shadow cannot be called")
+    t:Shot("act1_lantern")
+    -- break his armour: the lantern bursts
+    local okArmor = pcall(function() Ext.GetCharacter(k).Stats.CurrentArmor = 0 end)
+    t:Wait(1500)
+    if Osi.HasActiveStatus(k, "SM_LANTERN") == 1 then t:Note("armour not writable from Lua (" .. tostring(okArmor) .. "): bursting directly") SM.BreakLantern(h) t:Wait(800) end
+    t:Check(Osi.HasActiveStatus(k, "SM_LANTERN") == 0, "armour broken: the lantern burst")
+    t:Check(heldRec.Lantern == nil, "the held shadow is free again")
+    local oddo
+    for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "ODDO" then oddo = e end end
+    t:Check(oddo ~= nil, "Oddo joined the army")
+    if oddo and oddo.Summon then
+        t:Check(Osi.HasActiveStatus(oddo.Summon, "SM_ODDO") == 1, "Oddo in ink (SM_ODDO)")
+        t:Check(Osi.CharacterHasSkill(oddo.Summon, "Target_SMS_OddoFootnote") == 1 and Osi.CharacterHasSkill(oddo.Summon, "Target_SMS_OddoRewrite") == 1, "Oddo's skills")
+    end
+    t:Check(Osi.GlobalGetFlag("SM_PageHave_7") == 1, "the letter page fell out of the lantern")
+    t:Shot("act1_burst")
+    -- he yields at 20%
+    Osi.CharacterSetHitpointsPercentage(k, 15)
+    t:Until(function() return v.Yielded end, 5000, "Korvin yields")
+    local dy = t:Events("dialog")
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 15000, "the fight is over")
+    t:Until(function() return t:Events("dialog") > dy end, 8000, "yield dialog opens")
+    t:Wait(2000)
+    t:Shot("act1_yield")
+    pcall(Osi.DialogRequestStopForDialog, "SM_KorvinYield", h)
+    t:Wait(800)
+    -- the choice: bind his shadow
+    local before = #SM.Vars().Shadows[h]
+    Osi.GlobalSetFlag("SM_KorvinBound")
+    t:Wait(5500)
+    t:Check(#SM.Vars().Shadows[h] == before + 1, "Korvin's shadow joined the army")
+    t:Check(Osi.GlobalGetFlag("SM_QS_SM_Lantern_Bound") == 1, "journal: The Watch's Lantern – bound, closed")
+    -- pages: the letter and one article
+    Osi.GlobalSetFlag("SM_PagesQuest"); t:Wait(300)
+    t:Check(Osi.GlobalGetFlag("SM_QS_SM_Pages_Start") == 1, "journal: The Torn Pages started")
+    SM.GivePage(h, 1)
+    Osi.GlobalSetFlag("SM_PageGive_1"); t:Wait(500)
+    Osi.GlobalSetFlag("SM_PageGive_7"); t:Wait(1500)
+    t:Check(Osi.HasActiveStatus(h, "SM_PAGE_1") == 1, "page I: its gift on the heir")
+    t:Check(Osi.GlobalGetFlag("SM_QS_SM_Pages_Letter") == 1, "journal: the letter from \"A.\"")
+    local desc = Ext.GetTranslatedString(SM.Legacy.Desc, "")
+    t:Check(string.find(desc, Ext.GetTranslatedString(SM.Legacy.Gifts[5][2], "?"), 1, true) ~= nil, "«Наследие» lists page I")
+    -- rank-up brings a page
+    Osi.GlobalSetFlag("SM_LoreAct_1")
+    SM.OnRankUp(h)
+    t:Check(Osi.GlobalGetFlag("SM_PageHave_2") == 1, "a rank-up brought page II")
+end)
+
+-- The act 1 dialogs on screen (shots act1_dlg_*): Korvin (a stand-in next to the hero), his yield, Oddo.
+T.Add("act1_dialog_look", function(t)
+    local h = t:Host()
+    -- act1_lantern ends with Oddo's own talk open: close it first
+    for _, d in ipairs({ "SM_Oddo", "SM_KorvinYield", "SM_Korvin" }) do pcall(Osi.DialogRequestStopForDialog, d, h) end
+    t:Wait(2000)
+    pcall(Osi.CharacterSetFightMode, h, 0, 1)
+    local x, y, z = Osi.GetPosition(h)
+    local k = SM.Guid(Osi.CharacterCreateAtPosition(x + 2, y, z + 1, SM.KorvinTemplate, 0))
+    t:Need(k ~= nil, "a Korvin stand-in")
+    local function look(dialog, npc, shot)
+        local d0 = t:Events("dialog")
+        Osi.Proc_StartDialog(0, dialog, npc, h)
+        t:Until(function() return t:Events("dialog") > d0 end, 5000, dialog .. " opens")
+        t:Wait(1500)
+        t:Shot(shot)
+        t:Wait(5000)
+        pcall(Osi.DialogRequestStopForDialog, dialog, h)
+        t:Wait(1500)
+    end
+    Osi.GlobalClearFlag("SM_KorvinMet")
+    look("SM_Korvin", k, "act1_dlg_korvin")
+    look("SM_KorvinYield", k, "act1_dlg_yield")
+    pcall(Osi.SetOnStage, k, 0)
+    local oddo
+    for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "ODDO" then oddo = e end end
+    t:Need(oddo ~= nil, "Oddo in the army (run act1_lantern first)")
+    if not oddo.Summon then SM.SummonOne(h, oddo.Rec) t:Wait(2000) for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "ODDO" then oddo = e end end end
+    Osi.TeleportToPosition(oddo.Summon, x + 1.8, y, z + 0.6, "", 0, 0)
+    Osi.GlobalClearFlag("SM_OddoMet")
+    t:Wait(800)
+    look("SM_Oddo", oddo.Summon, "act1_dlg_oddo")
+end)
+
+-- Probe (act 1 design): can a lantern item be attacked and broken? Notes its HP before/after two hits.
+T.Add("lantern_probe", function(t)
+    local h = t:Host()
+    local x, y, z = Osi.GetPosition(h)
+    local results = {}
+    for _, tpl in ipairs({ "92ff6570-c3b0-45f3-a201-208121083024", "597762f7-ab32-4338-b98e-d7dac4fd3379" }) do
+        local it = Osi.CreateItemTemplateAtPosition(tpl, x + 2, y, z + 1)
+        t:Wait(500)
+        local item = Ext.GetItem(it)
+        local hp = function() local i = Ext.GetItem(it) return i and i.Stats and i.Stats.CurrentVitality or -1 end
+        t:Note(tpl .. ": hp " .. tostring(hp()) .. " invulnerable " .. tostring(item and item.Invulnerable))
+        local before = hp()
+        t:Attack(it, 2)
+        local destroyed = Osi.ItemIsDestroyed and Osi.ItemIsDestroyed(it) or nil
+        t:Note("after 2 hits: hp " .. tostring(hp()) .. " destroyed " .. tostring(destroyed))
+        results[#results + 1] = (hp() < before) or destroyed == 1
+        pcall(Osi.ItemRemove, it)
+    end
+    t:Check(results[1] or results[2], "a lantern item takes damage from attacks")
 end)
 
 -- His dialog at each stage (shots kael_dlg_1..3): the stage is faked by the shard flags and put back after.

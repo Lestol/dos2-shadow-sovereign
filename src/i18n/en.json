@@ -247,5 +247,15 @@
   "SM_RANK_NAMED_Description": "This shadow remembers its name from its past life: damage +20%, health +20%, initiative +2.",
   "SM_LEGACY_DisplayName": "Legacy of the First Sovereign",
   "SM_LEGACY_Description": "Gifts of the First Sovereign.",
-  "lua:legacy_head": "What you have gathered of Daeron:"
+  "lua:legacy_head": "What you have gathered of Daeron:",
+  "Target_SMS_OddoFootnote_DisplayName": "Marginal Footnote",
+  "Target_SMS_OddoFootnote_Description": "Oddo writes the enemy into the chronicle in small print: [1] and \"Footnote\" for 2 turns (accuracy −15, damage −10%).",
+  "Target_SMS_OddoRewrite_DisplayName": "Fair Copy",
+  "Target_SMS_OddoRewrite_Description": "Oddo rewrites an ally without a single blot: heals them and erases bleeding, poison, burning, crippling and curses.",
+  "SM_ODDO_DisplayName": "Oddo, Chronicler of the Host",
+  "SM_ODDO_Description": "Chronicler of the Silent Host: he writes down the deeds of the army. Damage +10%, health +15%.",
+  "SM_FOOTNOTE_DisplayName": "Footnote",
+  "SM_FOOTNOTE_Description": "Written into the chronicle in small print: accuracy −15, damage −10%.",
+  "SM_LANTERN_DisplayName": "Lantern of the Watch",
+  "SM_LANTERN_Description": "While Korvin's physical armour holds, the lantern burns and draws in one shadow of the army each turn. Break the armour and the lantern bursts."
 }

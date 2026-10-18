@@ -58,7 +58,9 @@ local function Open(owner)
             add(SM.T(e.Summon ~= nil and "act_return" or "act_summon"), "toggle")
             add(SM.T(e.Rec.Vanguard and "act_vanguard_off" or "act_vanguard_on"), "vanguard")
             -- Sir Kael cannot be banished by mistake: only set free in his own dialog (ShadowQuest.lua).
-            if e.Rec.Unique == "KAEL" then add(SM.T("kael_nobanish"), "shadow") else add(SM.T("act_banish"), "banish") end
+            if e.Rec.Unique == "KAEL" then add(SM.T("kael_nobanish"), "shadow")
+            elseif e.Rec.Unique ~= nil then add(SM.T("unique_nobanish", SM.ShadowTitle(e.Rec)), "shadow")
+            else add(SM.T("act_banish"), "banish") end
             add(SM.T("act_back"), "back")
         else
             add(SM.T("banish_yes", SM.ShadowTitle(e.Rec)), "banish_yes")

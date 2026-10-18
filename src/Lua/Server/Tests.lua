@@ -1020,7 +1020,8 @@ T.Add("nx_kael", function(t)
     cur.castShots = nil
 end)
 
--- Ranks: victories (CharacterKilledBy with the shadow as the killer) make a veteran at 5 and a named shadow at 15;
+-- Ranks: victories (CharacterKilledBy with the shadow as the killer) make a veteran and then a named shadow
+-- (SM.RANK_KILLS);
 -- the rank survives a return to the shadow. A human (name + epithet) and a wolf (creature name).
 T.Add("shadow_ranks", function(t)
     local h = t:Host()
@@ -1055,15 +1056,16 @@ T.Add("shadow_ranks", function(t)
     for i, what in ipairs({ "human", "wolf" }) do
         local g, rec = up(i)
         t:Need(g ~= nil, what .. " shadow on the field")
-        kills(i, 4)
-        t:Check((rec.Kills or 0) == 4 and rec.Rank == nil, what .. ": 4 kills, no rank yet (" .. tostring(rec.Kills) .. ")")
+        local K1, K2 = SM.RANK_KILLS[1], SM.RANK_KILLS[2]
+        kills(i, K1 - 1)
+        t:Check((rec.Kills or 0) == K1 - 1 and rec.Rank == nil, what .. ": " .. (K1 - 1) .. " kills, no rank yet (" .. tostring(rec.Kills) .. ")")
         kills(i, 1)
         g, rec = up(i)
-        t:Check(rec.Rank == 1 and Osi.HasActiveStatus(g, "SM_RANK_VETERAN") == 1, what .. ": veteran at 5")
+        t:Check(rec.Rank == 1 and Osi.HasActiveStatus(g, "SM_RANK_VETERAN") == 1, what .. ": veteran at " .. K1)
         t:Check(string.find(SM.ShadowTitle(rec), SM.T("rank_vet", ""), 1, true) ~= nil or rec.Rank == 1, what .. " title: " .. SM.ShadowTitle(rec))
-        kills(i, 10)
+        kills(i, K2 - K1)
         g, rec = up(i)
-        t:Check(rec.Rank == 2 and Osi.HasActiveStatus(g, "SM_RANK_NAMED") == 1 and Osi.HasActiveStatus(g, "SM_RANK_VETERAN") == 0, what .. ": named at 15")
+        t:Check(rec.Rank == 2 and Osi.HasActiveStatus(g, "SM_RANK_NAMED") == 1 and Osi.HasActiveStatus(g, "SM_RANK_VETERAN") == 0, what .. ": named at " .. K2)
         t:Check(rec.PastName ~= nil and (i == 2) == (rec.PastName.k == "c"), what .. ": " .. (i == 2 and "creature name" or "name + epithet") .. " – " .. SM.RankName(rec))
         t:Note(what .. " now: " .. SM.ShadowTitle(rec))
     end

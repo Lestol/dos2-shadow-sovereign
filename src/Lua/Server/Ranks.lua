@@ -3,7 +3,7 @@
 -- a humanoid gets a name by the body's sex + an epithet, a beast or void spawn a creature name (pools: lore.js RANKS,
 -- texts rn_*/re_*). Kept in the army record: rec.Kills, rec.Rank (1/2), rec.PastName = { k = "m"|"f"|"c", n, e }.
 -- Unique shadows (Sir Kael) have their own story and no ranks.
-SM.RANK_KILLS = { 5, 15 }
+SM.RANK_KILLS = { 15, 30 }  -- user decision 2026-10-18 (was 5/15: too easy)
 local RANK_STATUS = { "SM_RANK_VETERAN", "SM_RANK_NAMED" }
 
 function SM.RankName(rec)

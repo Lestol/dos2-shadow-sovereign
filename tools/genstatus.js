@@ -12,7 +12,7 @@ const SMOKE = MAT('SM_Mat_ShadowSmoke');
 // id, name, description, icon, color, potion boosts, extra status fields
 const STATUSES = [
   // Shadows
-  ['SM_SHADOW', 'Тень Повелителя', 'Солдат новой Безмолвной рати. Не помнит, кем был, но помнит, как сражался.', 'Skill_Summoning_ShadowInfusion', 'Purple',
+  ['SM_SHADOW', 'Тень Повелителя', 'Солдат новой Безмолвной рати. Помнит, как сражался, но не силу живого тела: удар тени слабее, чем был при жизни.', 'Skill_Summoning_ShadowInfusion', 'Purple',
     { PoisonResistance: 50, DamageBoost: -15, ArmorBoost: 10, MagicArmorBoost: 10 }, { MaterialType: 'Replacement', Material: SKIN, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
   ['SM_SHADOW_ELITE', 'Элитная тень', 'Тень, пленённая из могучего врага: её воля не до конца растворилась во тьме.', 'Skill_Summoning_ShadowInfusion', 'Purple',
     { PoisonResistance: 50, DamageBoost: 25, VitalityBoost: 25, ArmorBoost: 25, MagicArmorBoost: 25 }, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX', MaterialType: 'Overlay', Material: SMOKE, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],

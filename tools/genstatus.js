@@ -77,6 +77,11 @@ STATUSES.push(
   ['SM_KAEL_MEMORY_2', 'Память Каэла: 2 из 3', 'Каэл вспомнил имя и Иссар. Последний осколок вернёт ему всё остальное.', 'Skill_Warrior_CripplingBlow', 'Red', {}, {}],
   ['SM_KAEL_MEMORY_3', 'Память Каэла: 3 из 3', 'Каэл помнит всё: Раскол, Илну и последний приказ.', 'Skill_Warrior_CripplingBlow', 'Red', {}, {}],
 );
+// Ranks of shadows (Ranks.lua): veterans and named shadows.
+STATUSES.push(
+  ['SM_RANK_VETERAN', 'Ветеран', 'Тень пережила много боёв: урон +10%, здоровье +10%.', 'statIcons_Fortified', 'Green', { DamageBoost: 10, VitalityBoost: 10 }, {}],
+  ['SM_RANK_NAMED', 'Именная тень', 'Тень вспомнила имя из прошлой жизни: урон +20%, здоровье +20%, инициатива +2.', 'Skill_Warrior_Inspire', 'Green', { DamageBoost: 20, VitalityBoost: 20, Initiative: 2 }, {}],
+);
 // Quest «Осколки Даэрона» (src/Lore/lore.js SHARDS): a permanent gift on the Sovereign for each returned shard.
 for (const s of require('../src/Lore/lore.js').SHARDS) {
   STATUSES.push([`SM_SHARD_${s.n}`, s.reward[0], s.reward[2], 'Skill_Summoning_ShadowInfusion', 'Purple', s.reward[4], {}]);

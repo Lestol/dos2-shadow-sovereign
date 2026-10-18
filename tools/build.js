@@ -334,6 +334,18 @@ const LUA_TEXT = {
   type_SPAWN: 'Теневое отродье', type_NECRO: 'Теневой некромант', type_BEAST: 'Теневой зверь', type_HUNTER: 'Теневой охотник',
   type_GUARDIAN: 'Теневой страж', type_WARLOCK: 'Теневой чернокнижник', type_WARRIOR: 'Теневой воин', type_KNIGHT: 'Теневой рыцарь',
 };
+// Ranks of shadows (Ranks.lua): fixed texts + the name pools from lore.js (rn_m_<i>, rn_f_<i>, rn_c_<i>, re_m_<i>, re_f_<i>).
+Object.assign(LUA_TEXT, {
+  rank_vet: '%s-ветеран', rank_named: '%s, %s', rank_vet_up: '%s – теперь ветеран войска',
+  rank_named_up: 'Тень вспомнила имя из прошлой жизни: %s', army_kills: 'побед: %d',
+});
+{
+  const R = LORE.RANKS;
+  R.male.forEach(([ru], i) => { LUA_TEXT['rn_m_' + (i + 1)] = ru; });
+  R.female.forEach(([ru], i) => { LUA_TEXT['rn_f_' + (i + 1)] = ru; });
+  R.creature.forEach(([ru], i) => { LUA_TEXT['rn_c_' + (i + 1)] = ru; });
+  R.epithet.forEach(([m, f], i) => { LUA_TEXT['re_m_' + (i + 1)] = m; LUA_TEXT['re_f_' + (i + 1)] = f; });
+}
 for (const [k, text] of Object.entries(LUA_TEXT)) strings.push({ handle: handleFrom('lua:' + k), text, key: 'lua:' + k });
 
 // Class preset: name and description get their own handles so they are translated too.
@@ -659,6 +671,13 @@ for (const b of LORE_READ) { en['lorename:' + b.id] = b.title[1]; en['lorebook:'
 LORE.GREETINGS.forEach((g) => { en['dlg:greet_' + g.act] = g.en; });
 for (const t of LORE.TALK) { en['dlg:lq_' + t.key] = t.q[1]; en['dlg:la_' + t.key] = t.a[1]; }
 en['kael:name'] = 'Sir Kael Orven';
+{
+  const R = LORE.RANKS;
+  R.male.forEach(([, e], i) => { en['lua:rn_m_' + (i + 1)] = e; });
+  R.female.forEach(([, e], i) => { en['lua:rn_f_' + (i + 1)] = e; });
+  R.creature.forEach(([, e], i) => { en['lua:rn_c_' + (i + 1)] = e; });
+  R.epithet.forEach(([, , e], i) => { en['lua:re_m_' + (i + 1)] = e; en['lua:re_f_' + (i + 1)] = e; });
+}
 en['dlg:k_greet_first'] = LORE.KAEL.GREET_FIRST[1]; en['dlg:k_greet'] = LORE.KAEL.GREET[1]; en['dlg:k_leave'] = LORE.KAEL.LEAVE[1];
 for (const t of [...LORE.KAEL.TALK, ...LORE.KAEL.NAMELESS.TALK]) { en['dlg:k_q_' + t.key] = t.q[1]; en['dlg:k_a_' + t.key] = t.a[1]; }
 {
@@ -726,6 +745,8 @@ write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-
   'SM.Texts = {\n' + Object.entries(LUA_TEXT).map(([k, t]) => `    ${k} = { "${handleFrom('lua:' + k)}", "${t}" },`).join('\n') + '\n}\n' +
   `SM.ArmyMenu = { Dialog = "${ARMY_DIALOG}", Slots = { ${Array.from({ length: ARMY_SLOTS }, (_, i) => '"' + handleFrom('dlg:army_slot_' + (i + 1)) + '"').join(', ')} } }\n` +
   `SM.KaelTemplate = "${KAEL_TEMPLATE}"
+` +
+  `SM.RankNames = { m = ${LORE.RANKS.male.length}, f = ${LORE.RANKS.female.length}, c = ${LORE.RANKS.creature.length}, e = ${LORE.RANKS.epithet.length} }  -- Ranks.lua
 ` +
   `SM.ShardTemplates = { ${LORE.SHARDS.map((x) => '"' + uuidFrom('lore:Shard' + x.n) + '"').join(', ')} }  -- quest items (ShadowQuest.lua)\n` +
   // Class gear with its sales tier (in-game tests roll every item from its tier table).

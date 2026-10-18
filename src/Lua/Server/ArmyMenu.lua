@@ -27,6 +27,7 @@ end
 
 local function EntryText(e)
     local text = SM.ShadowTitle(e.Rec) .. ", " .. SM.T("level_short", e.Rec.Level or 1)
+    if e.Rec.Unique == nil then text = text .. ", " .. SM.T("army_kills", e.Rec.Kills or 0) end
     if e.Rec.Vanguard then text = text .. " " .. SM.T("army_vanguard") end
     if e.Summon ~= nil then text = "<font color=\"#B48CFF\">" .. text .. " " .. SM.T("army_field") .. "</font>" end
     return text

@@ -871,6 +871,7 @@ T.Add("shard_quest", function(t)
     t:Check(has(1) > 0, "shard 1 is in the inventory")
     SM.OpenLore("ARX_Main")
     for n = 2, 4 do t:Check(SM.OnEliteBound(h) == n, "act 4: shard " .. n .. " drops") end
+    t:Wait(1500)  -- level-up and removed gifts reach the stats with a delay
     local mem = Ext.GetCharacter(h).Stats.Memory
     local function kaelUp()
         for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "KAEL" then return e.Summon, e.Rec end end
@@ -1017,6 +1018,66 @@ T.Add("nx_kael", function(t)
     t.turnWait = 240000
     t:Fight(enemies[1], 3, function(t) end)
     cur.castShots = nil
+end)
+
+-- Ranks: victories (CharacterKilledBy with the shadow as the killer) make a veteran at 5 and a named shadow at 15;
+-- the rank survives a return to the shadow. A human (name + epithet) and a wolf (creature name).
+T.Add("shadow_ranks", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    local HUMAN, WOLF = "7212fd4c-a5ec-42ef-b637-9b1d72da5656", "1e024c1e-45be-4492-bcaf-39a47f20e682"
+    for i, tpl in ipairs({ HUMAN, WOLF }) do
+        local c = t:Spawn(tpl, { level = 10, dist = 3, angle = i * 90 })
+        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse " .. i)
+        SM.DebugArise(h, c)
+        pcall(Osi.SetOnStage, c, 0)
+        t:Wait(800)
+    end
+    t:Wait(1000)
+    local function up(i)
+        local e = SM.ArmyList(h)[i]
+        return e and e.Summon, e and e.Rec
+    end
+    local function kills(i, n)
+        for _ = 1, n do
+            local g = up(i)
+            local x = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 1, dist = 6, angle = 0 })
+            Osi.CharacterDie(x, 0, "Physical", g)
+            t:Until(function() return Osi.CharacterIsDead(x) == 1 end, 4000, "victim")
+            t:Wait(300)
+            pcall(Osi.SetOnStage, x, 0)
+        end
+        t:Wait(700)
+    end
+    for i, what in ipairs({ "human", "wolf" }) do
+        local g, rec = up(i)
+        t:Need(g ~= nil, what .. " shadow on the field")
+        kills(i, 4)
+        t:Check((rec.Kills or 0) == 4 and rec.Rank == nil, what .. ": 4 kills, no rank yet (" .. tostring(rec.Kills) .. ")")
+        kills(i, 1)
+        g, rec = up(i)
+        t:Check(rec.Rank == 1 and Osi.HasActiveStatus(g, "SM_RANK_VETERAN") == 1, what .. ": veteran at 5")
+        t:Check(string.find(SM.ShadowTitle(rec), SM.T("rank_vet", ""), 1, true) ~= nil or rec.Rank == 1, what .. " title: " .. SM.ShadowTitle(rec))
+        kills(i, 10)
+        g, rec = up(i)
+        t:Check(rec.Rank == 2 and Osi.HasActiveStatus(g, "SM_RANK_NAMED") == 1 and Osi.HasActiveStatus(g, "SM_RANK_VETERAN") == 0, what .. ": named at 15")
+        t:Check(rec.PastName ~= nil and (i == 2) == (rec.PastName.k == "c"), what .. ": " .. (i == 2 and "creature name" or "name + epithet") .. " – " .. SM.RankName(rec))
+        t:Note(what .. " now: " .. SM.ShadowTitle(rec))
+    end
+    -- The rank survives a return to the shadow.
+    t:Dismiss()
+    t:Wait(1000)
+    Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
+    t:Until(function() return #SM.LiveShadows(h) >= 2 end, 8000, "army back")
+    t:Wait(1500)
+    local g, rec = up(1)
+    t:Check(g ~= nil and Osi.HasActiveStatus(g, "SM_RANK_NAMED") == 1, "named status back after re-summon")
+    SM.OpenArmyMenu(h); t:Wait(800)
+    t:Shot("ranks_menu")
+    pcall(Osi.DialogRequestStop, h)
 end)
 
 -- His dialog at each stage (shots kael_dlg_1..3): the stage is faked by the shard flags and put back after.

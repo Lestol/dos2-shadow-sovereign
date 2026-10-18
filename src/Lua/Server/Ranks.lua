@@ -1,0 +1,60 @@
+-- Ranks of shadows (user decision 2026-10-18, docs/IDEAS.md 1): victories add up – a shadow with RANK_KILLS[1] kills
+-- becomes a veteran (SM_RANK_VETERAN), with RANK_KILLS[2] it remembers a name from its past life (SM_RANK_NAMED):
+-- a humanoid gets a name by the body's sex + an epithet, a beast or void spawn a creature name (pools: lore.js RANKS,
+-- texts rn_*/re_*). Kept in the army record: rec.Kills, rec.Rank (1/2), rec.PastName = { k = "m"|"f"|"c", n, e }.
+-- Unique shadows (Sir Kael) have their own story and no ranks.
+SM.RANK_KILLS = { 5, 15 }
+local RANK_STATUS = { "SM_RANK_VETERAN", "SM_RANK_NAMED" }
+
+function SM.RankName(rec)
+    local p = rec.PastName
+    if p == nil then return SM.RecName(rec) end
+    if p.k == "c" then return SM.T("rn_c_" .. p.n) end
+    return SM.T("rn_" .. p.k .. "_" .. p.n) .. " " .. SM.T("re_" .. p.k .. "_" .. p.e)
+end
+
+-- The rank status on a risen shadow (Dress) or after a rank-up on the field.
+function SM.ApplyRank(g, rec)
+    for i, s in ipairs(RANK_STATUS) do
+        if rec.Rank == i then Osi.ApplyStatus(g, s, -1.0, 1, g) else Osi.RemoveStatus(g, s) end
+    end
+end
+
+local function PickName(g, rec)
+    local N = SM.RankNames or { m = 1, f = 1, c = 1, e = 1 }
+    if rec.Type == "BEAST" or rec.Type == "SPAWN" then return { k = "c", n = math.random(1, N.c) } end
+    local female = Osi.CharacterIsFemale(g) == 1
+    return { k = female and "f" or "m", n = math.random(1, female and N.f or N.m), e = math.random(1, N.e) }
+end
+
+-- One more victory of shadow g; promotes it when a threshold is reached. Returns the new rank or nil.
+function SM.AddKill(g)
+    local owner, rec = SM.RecOf(g)
+    if rec == nil or rec.Unique ~= nil then return nil end
+    rec.Kills = (rec.Kills or 0) + 1
+    local rank = rec.Rank or 0
+    if rank < 2 and rec.Kills >= SM.RANK_KILLS[rank + 1] then
+        local was = SM.ShadowTitle(rec)  -- «X – теперь ветеран», not «X-ветеран – теперь ветеран»
+        rank = rank + 1
+        rec.Rank = rank
+        if rank == 2 then rec.PastName = PickName(g, rec) end
+        SM.ApplyRank(g, rec)
+        pcall(Osi.CharacterSetCustomName, g, SM.ShadowTitle(rec))
+        Osi.PlayEffect(g, "SM_FX_Rise", "")  -- the binding flash: the shadow rises anew
+        if rank == 1 then
+            Osi.ShowNotification(owner, SM.T("rank_vet_up", was))
+        else
+            Osi.ShowNotification(owner, SM.T("rank_named_up", SM.RankName(rec)))
+        end
+        SM.Log("rank up", rank, rec.Kills, SM.ShadowTitle(rec))
+        return rank
+    end
+    return nil
+end
+
+Ext.RegisterOsirisListener("CharacterKilledBy", 3, "after", function(defender, attackOwner, attacker)
+    local g = SM.Guid(attacker)
+    if g == nil or Osi.IsTagged(g, "SM_SHADOW") ~= 1 then return end
+    local ok, err = pcall(SM.AddKill, g)
+    if not ok then SM.Log("rank error:", err) end
+end)

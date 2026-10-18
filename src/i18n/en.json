@@ -235,5 +235,14 @@
   "SM_KAEL_MEMORY_3_DisplayName": "Kael's memory: 3 of 3",
   "SM_KAEL_MEMORY_3_Description": "Kael remembers everything: the Shattering, Ilna and the last order.",
   "Shout_SM_IssarBanner_DisplayName": "Banner of Issar",
-  "Shout_SM_IssarBanner_Description": "You raise the crimson banner of the fallen kingdom, as Sir Kael did: allies and shadows within 8m gain +15% damage and +20% physical armour for 2 turns."
+  "Shout_SM_IssarBanner_Description": "You raise the crimson banner of the fallen kingdom, as Sir Kael did: allies and shadows within 8m gain +15% damage and +20% physical armour for 2 turns.",
+  "lua:rank_vet": "Veteran %s",
+  "lua:rank_named": "%s, %s",
+  "lua:rank_vet_up": "%s is now a veteran of the army",
+  "lua:rank_named_up": "A shadow remembers its name from its past life: %s",
+  "lua:army_kills": "kills: %d",
+  "SM_RANK_VETERAN_DisplayName": "Veteran",
+  "SM_RANK_VETERAN_Description": "This shadow has survived many battles: damage +10%, health +10%.",
+  "SM_RANK_NAMED_DisplayName": "Named shadow",
+  "SM_RANK_NAMED_Description": "This shadow remembers its name from its past life: damage +20%, health +20%, initiative +2."
 }

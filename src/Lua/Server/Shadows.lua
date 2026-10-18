@@ -248,10 +248,8 @@ local function Dress(summon, owner, rec)
         Osi.ApplyStatus(summon, TYPE_STATUS[rec.Type or "KNIGHT"] or "SMT_KNIGHT", -1.0, 1, owner)
     end
     if SM.OrderMode and SM.OrderMode(owner) == "HOLD" then Osi.ApplyStatus(summon, "SM_HOLD", -1.0, 1, owner) end
-    local title = TypeName(rec.Type)
-    if rec.Elite then title = SM.T("elite", title) end
-    if rec.Unique == "KAEL" then title = SM.KaelName and SM.KaelName() or SM.T("kael") end
-    pcall(Osi.CharacterSetCustomName, summon, rec.Unique == "KAEL" and title or (title .. " (" .. SM.RecName(rec) .. ")"))
+    if SM.ApplyRank then SM.ApplyRank(summon, rec) end  -- veteran / named (Ranks.lua)
+    pcall(Osi.CharacterSetCustomName, summon, SM.ShadowTitle(rec))
 end
 
 -- The engine scales a summon by its owner's level and Summoning only when it is created, so every shadow remembers
@@ -694,6 +692,20 @@ Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
     end
 end)
 
+-- The Monarch and the army record of a shadow on the field (nil for anything else).
+function SM.RecOf(g)
+    local vars = SM.Vars()
+    for owner, map in pairs(vars.Active) do
+        local key = map[g]
+        if key ~= nil then
+            for _, rec in ipairs(vars.Shadows[owner] or {}) do
+                if rec.Key == key then return owner, rec end
+            end
+        end
+    end
+    return nil, nil
+end
+
 -- Which Monarch owns this shadow and what type it is (for ShadowAI).
 function SM.ShadowRole(g)
     local vars = SM.Vars()
@@ -788,8 +800,14 @@ end
 
 function SM.ShadowTitle(rec)
     if rec.Unique == "KAEL" then return SM.KaelName and SM.KaelName() or SM.T("kael") end
-    local title = TypeName(rec.Type)
-    if rec.Elite then title = SM.T("elite", title) end
+    local base = TypeName(rec.Type)
+    -- Ranks (Ranks.lua): a named shadow is called by its past-life name, a veteran gets the mark.
+    if rec.Rank == 2 and SM.RankName then
+        local title = SM.T("rank_named", SM.RankName(rec), base)
+        return rec.Elite and SM.T("elite", title) or title
+    end
+    if rec.Rank == 1 then base = SM.T("rank_vet", base) end
+    local title = rec.Elite and SM.T("elite", base) or base
     return title .. " (" .. SM.RecName(rec) .. ")"
 end
 

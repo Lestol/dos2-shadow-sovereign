@@ -216,4 +216,22 @@ const KAEL = {
   LEAVE: ['Ни шагу назад, Каэл.', 'Not one step back, Kael.'],
 };
 
-module.exports = { GREETINGS, TALK, BOOKS, SHARDS, KAEL };
+// Ranks of shadows (Ranks.lua): a shadow with enough victories becomes a veteran, then remembers a name from its
+// past life. Humanoids: a name by the body's sex + an epithet (Russian has both genders); beasts and void spawn: a
+// single creature name. Our own names – no references to other worlds.
+const RANKS = {
+  male: [['Ирвин', 'Irwin'], ['Брам', 'Bram'], ['Тарен', 'Taren'], ['Осгар', 'Osgar'], ['Дорн', 'Dorn'], ['Каспар', 'Caspar'],
+    ['Эдвин', 'Edwin'], ['Рольф', 'Rolf'], ['Мирон', 'Miron'], ['Ансельм', 'Anselm'], ['Гарет', 'Gareth'], ['Ульрик', 'Ulric'],
+    ['Сорен', 'Soren'], ['Тибальт', 'Tibalt'], ['Лукан', 'Lucan'], ['Хальвар', 'Halvar']],
+  female: [['Лейна', 'Leyna'], ['Мира', 'Mira'], ['Агата', 'Agatha'], ['Ирса', 'Irsa'], ['Вельда', 'Velda'], ['Сельма', 'Selma'],
+    ['Ханна', 'Hanna'], ['Дара', 'Dara'], ['Ровена', 'Rowena'], ['Тесса', 'Tessa'], ['Гильда', 'Gilda'], ['Эльса', 'Elsa']],
+  creature: [['Шрам', 'Scar'], ['Клык', 'Fang'], ['Мгла', 'Gloom'], ['Пепел', 'Ash'], ['Коготь', 'Claw'], ['Гром', 'Thunder'],
+    ['Тлен', 'Rot'], ['Вой', 'Howl'], ['Хребет', 'Spine'], ['Полночь', 'Midnight']],
+  // [male, female, English]
+  epithet: [['Неумолимый', 'Неумолимая', 'the Relentless'], ['Стойкий', 'Стойкая', 'the Steadfast'], ['Безмолвный', 'Безмолвная', 'the Silent'],
+    ['Последний', 'Последняя', 'the Last'], ['Пепельный', 'Пепельная', 'the Ashen'], ['Верный', 'Верная', 'the Faithful'],
+    ['Неспящий', 'Неспящая', 'the Sleepless'], ['Хмурый', 'Хмурая', 'the Grim'], ['Быстрый', 'Быстрая', 'the Swift'],
+    ['Железный', 'Железная', 'the Iron']],
+};
+
+module.exports = { GREETINGS, TALK, BOOKS, SHARDS, KAEL, RANKS };

@@ -42,7 +42,12 @@ sh tools/cmd.sh "lua local h=Osi.CharacterGetHostCharacter() return tostring(Osi
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/shot.ps1 shots/x.png [-Scale 0.5]   # только окно игры
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/drive.ps1 focus "click 800 450" "key 0x1B"
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/montage.ps1 -Out shots/m.png -Cols 4 -Width 400 <png...>
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/camrot.ps1 -Dx 600   # повернуть камеру (средняя кнопка, ~90°)
 ```
+Кадры мест (торговцы и др.) – пошагово `sh tools/merchantshots.sh start|go|visit|rot|zoom|hover|shot|map|stop`:
+английский интерфейс, туман войны снят (`Osi.ShroudRender(0)`), карта отдалена колесом. Каждый кадр смотреть:
+загородило – повернуть камеру; торговец должен смотреть в камеру (CharacterLookAt на героя со стороны камеры, потом
+герой в сторону); навести курсор – табличка с именем сверху. Готовые кадры для ответов игрокам – `downloads/nexus/merchants/`.
 Никогда не снимать весь экран (CopyFromScreen захватывал окна пользователя). Esc при закрытом окне открывает меню паузы.
 Камера не приближается колесом, пока открыт диалог.
 

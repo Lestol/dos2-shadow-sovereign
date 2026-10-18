@@ -256,3 +256,14 @@ Shade-Top $g; Vignette $g 170; Shade-Bottom $g 650 245
 Title $g "THE WATCH'S LANTERN" 100 860
 Text $g 'ACT 1 · BROTHER KORVIN OF THE DUSK WATCH · ODDO THE CHRONICLER' 32 0 945 $W $Lilac
 Sigil $g; Save $b $g '11_act1'
+
+# 12. Oddo the Chronicler, the page like Sir Kael's (frames: shots/test_demo_od_1.png – his turn in the Korvin fight,
+# shots/test_act1_dlg_oddo.png – his dialog; the crop stops above the dialog box).
+$b, $g = New-Canvas
+Panels $g @(@('shots/test_demo_od_1.png', @(330, 112, 560, 590)), @('shots/test_act1_dlg_oddo.png', @(500, 150, 560, 420)))
+Shade-Top $g; Vignette $g 170; Shade-Bottom $g 600 245
+Title $g 'ODDO THE CHRONICLER' 100 800
+$k = @('oddo', 'Target_SMS_OddoFootnote', 'Target_SMS_OddoRewrite', 'WPN_SM_OddoQuill')
+for ($i = 0; $i -lt 4; $i++) { Icon $g $k[$i] (712 + $i * 130) 865 96 }
+Text $g 'THE SCRIBE OF THE SILENT HOST · HE WRITES DOWN EVERY NAME' 30 0 990 $W $Gold
+Sigil $g; Save $b $g '12_oddo'

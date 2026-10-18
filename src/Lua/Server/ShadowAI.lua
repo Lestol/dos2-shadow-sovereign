@@ -218,6 +218,18 @@ local function Away(from, threat, step)
 end
 
 local KITERS = { HUNTER = true, NECRO = true }
+
+-- A hunter is an elf's shadow – but not every elf had a bow (the Silent Monks fight bare-handed): without a ranged
+-- weapon it is a melee fighter, or it stood back and only cast its arrow (user report 2026-10-18).
+local RANGED = { Bow = true, Crossbow = true, Wand = true, Rifle = true }
+local function HasRangedWeapon(g)
+    local w = Osi.CharacterGetEquippedItem(g, "Weapon")
+    if w == nil or string.find(w, "NULL_", 1, true) then return false end
+    local it = Ext.GetItem(w)
+    local ok, t = pcall(function() return it.Stats.WeaponType end)
+    return ok and RANGED[t] == true
+end
+SM.AIHasRangedWeapon = HasRangedWeapon
 local GUARDS = { GUARDIAN = true, KNIGHT = true }
 local pending = {}  -- [timer] = shadow: act again after a move
 
@@ -423,8 +435,14 @@ Act = function(shadow, moved)
     if key == nil then return end
     if SM.IsManual and SM.IsManual(shadow) then return end  -- the player steers it
     local role, owner = key.Type, key.Owner
+    local skill = SKILL_BY_ROLE[role]  -- the kind's own skill stays (a monk still casts its arrow)
+    local fistHunter = role == "HUNTER" and not HasRangedWeapon(shadow)
+    if fistHunter then role = "WARRIOR" end
+    -- …and the other way round: a melee kind holding a bow, crossbow or wand (a crossbow magister's shadow) keeps its
+    -- distance like a hunter and shoots; its melee skill only for an enemy already within reach.
+    local shooter = MELEE[role] and HasRangedWeapon(shadow)
+    if shooter then role = "HUNTER" end
     if not moved and Position(shadow, role, owner) then return end
-    local skill = SKILL_BY_ROLE[role]
     if key.Unique == "ODDO" then
         -- Oddo (Act1.lua): «Переписать начисто» on a hurt (< 60%) or afflicted ally within 10 m, the most hurt first;
         -- otherwise «Сноска на полях» on the enemy.
@@ -462,6 +480,19 @@ Act = function(shadow, moved)
     end
     if skill == nil or Osi.CharacterHasSkill(shadow, skill) ~= 1 then return end
     defendAround = (SM.OrderMode and owner and (SM.OrderMode(owner) == "DEFEND" or Broken(owner))) and owner or nil
+    if shooter and key.Unique == nil then
+        local aim = Pick(Around(shadow, 13, true), function(g) return Value(g, owner) end)
+        if aim == nil then return end
+        if SkillReady(shadow, skill) and Dist(shadow, aim) <= (RANGE[skill] or 2.5) then
+            Osi.CharacterUseSkill(shadow, skill, aim, 0, 0, 0)
+        else
+            local timer = "SM_AI_" .. string.sub(shadow, 1, 8)
+            pending[timer] = { shadow = shadow, attack = aim }
+            Osi.TimerLaunch(timer, 300)
+        end
+        SM.Log("AI SHOOT", key.Type, string.sub(shadow, 1, 8), "->", string.sub(aim, 1, 8))
+        return
+    end
     local target = ChooseTarget(shadow, role, skill, owner)
     -- Held in melee (attacks of opportunity): a melee shadow strikes one of those holding it, not someone further off
     -- (walking there would give each of them a free hit), and does not spread out.
@@ -511,6 +542,15 @@ Act = function(shadow, moved)
         end
     end
     -- No forced cooldown reset and no ignored checks: AP, cooldown and range still apply.
+    -- The skill on cooldown – or a bare-handed hunter with the enemy within reach (its arrow is for those far away;
+    -- it shot point-blank every turn and never fought hand to hand): a plain attack (deferred – see FINISH).
+    if (not SkillReady(shadow, skill) and role ~= "NECRO") or (fistHunter and Dist(shadow, target) <= 3) then
+        local timer = "SM_AI_" .. string.sub(shadow, 1, 8)
+        pending[timer] = { shadow = shadow, attack = target }
+        Osi.TimerLaunch(timer, 300)
+        SM.Log("AI PLAIN", role, string.sub(shadow, 1, 8), "->", string.sub(target, 1, 8), "(" .. skill .. " not ready)")
+        return
+    end
     Osi.CharacterUseSkill(shadow, skill, target, 0, 0, 0)
     SM.Log("AI", role, string.sub(shadow, 1, 8), skill, "->", string.sub(target, 1, 8), MELEE[role] and ("crowd " .. Crowd(target, shadow)) or "")
 end

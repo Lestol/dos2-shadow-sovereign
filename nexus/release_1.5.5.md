@@ -28,6 +28,8 @@ Fixes
 - Shadows left blood when returning to the shadow.
 - A shadow held in melee sometimes stood still instead of finishing a weakened enemy.
 - Shadows sometimes targeted characters that were no longer in the world.
+- Shadows of the Silent Monks (and any bow-less "hunter") only cast their arrow and never fought hand to hand – they now strike an enemy next to them. Shadows holding a bow or crossbow (e.g. a crossbow magister) keep their distance and shoot.
+- Brother Korvin no longer joins other fights on his beach before his own.
 - Status tooltips showed some numbers twice.
 ```
 

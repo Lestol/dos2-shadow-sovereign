@@ -57,6 +57,7 @@ function SM.SpawnKorvin(owner)
     local k = SM.Guid(Osi.CharacterCreateAtPosition(x, y, z, SM.KorvinTemplate, 0))
     if k == nil then return nil end
     Osi.SetTag(k, "SM_KORVIN")
+    Osi.SetCanJoinCombat(k, 0)  -- he stays out of other fights on his beach until his own (StartFight)
     Osi.CharacterLevelUpTo(k, math.max(1, SM.Level(owner)))
     Osi.CharacterDisableAllCrimes(k)
     v.Korvin, v.KorvinPending = k, nil
@@ -104,6 +105,7 @@ local function StartFight(owner)
     local k = v.Korvin
     if not Alive(k) then return end
     Osi.CharacterLevelUpTo(k, math.max(1, SM.Level(owner)))  -- the hero may come much later than he appeared
+    Osi.SetCanJoinCombat(k, 1)
     Osi.SetFaction(k, "Evil NPC")
     Osi.CharacterSetImmortal(k, 1)
     Osi.ApplyStatus(k, "SM_LANTERN", -1.0, 1, k)

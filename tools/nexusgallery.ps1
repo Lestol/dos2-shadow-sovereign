@@ -251,7 +251,7 @@ Sigil $g; Save $b $g '10_kael'
 # 11. Act 1 – The Watch's Lantern (1.5.5: tools/nexusshots3.sh with NX_TESTS="act1_lantern demo_korvin demo_oddo",
 # frames kept as shots/nx4_act1_*.png): the fight with Korvin, the lantern's flare, Oddo in battle.
 $b, $g = New-Canvas
-Panels $g @(@('shots/nx4_act1_a.png', @(340, 112, 430, 590)), @('shots/nx4_act1_b.png', @(600, 112, 430, 590)), @('shots/nx4_act1_c.png', @(430, 112, 430, 590)))
+Panels $g @(@('shots/nx4_act1_a.png', @(410, 112, 430, 590)), @('shots/nx4_act1_b.png', @(600, 112, 430, 590)), @('shots/nx4_act1_c.png', @(430, 112, 430, 590)))
 Shade-Top $g; Vignette $g 170; Shade-Bottom $g 650 245
 Title $g "THE WATCH'S LANTERN" 100 860
 Text $g 'ACT 1 · BROTHER KORVIN OF THE DUSK WATCH · ODDO THE CHRONICLER' 32 0 945 $W $Lilac

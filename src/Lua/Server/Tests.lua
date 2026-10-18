@@ -147,6 +147,17 @@ end
 -- Combat against `enemy` for `turns` hero turns; onTurn(t) runs at the start of each hero turn, then the turn is
 -- ended by script. The enemy should be immortal for long tests. Returns the number of hero turns played.
 function Ctx:Fight(enemy, turns, onTurn)
+    -- The first fight after a load sometimes ends at once with no turn played (seen many times): enter it again once.
+    local played = self:FightOnce(enemy, turns, onTurn)
+    if played == 0 and SM.Exists(enemy) and Osi.CharacterIsDead(enemy) == 0 then
+        Out("  .. the fight ended before any turn – entering it again")
+        self:Wait(1000)
+        played = self:FightOnce(enemy, turns, onTurn)
+    end
+    return played
+end
+
+function Ctx:FightOnce(enemy, turns, onTurn)
     local h = self:Host()
     cur.heroTurn = false
     Osi.EnterCombat(enemy, h)
@@ -268,7 +279,10 @@ Ext.RegisterOsirisListener("CharacterStatusApplied", 3, "after", function(char, 
     if cur then cur.ev[#cur.ev + 1] = { "status", SM.Guid(char), status, SM.Guid(causer or "") } end
 end)
 Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "after", function(obj)
-    if cur and SM.Guid(obj) == SM.Guid(Osi.CharacterGetHostCharacter()) then cur.heroTurn = true end
+    if not cur then return end
+    local g = SM.Guid(obj)
+    cur.ev[#cur.ev + 1] = { "turn", g }
+    if g == SM.Guid(Osi.CharacterGetHostCharacter()) then cur.heroTurn = true end
 end)
 Ext.RegisterListener("BeforeCharacterApplyDamage", function(target, attacker, hit, causeType)
     if not cur then return end
@@ -1520,6 +1534,58 @@ T.Add("oddo_quill", function(t)
     local left = 0
     for _, it in ipairs(Ext.GetAllItems and Ext.GetAllItems() or {}) do if Ext.GetItem(it) and Ext.GetItem(it).StatsId == "WPN_SM_OddoQuill" then left = left + 1 end end
     t:Check(left == 0, "the quill left with him (" .. left .. " in the world)")
+end)
+
+-- A hunter without a ranged weapon (the Silent Monks' shadows) fights in melee, not only its arrow (user 2026-10-18).
+T.Add("monk_melee", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    local c = t:Spawn("04866ad8-3d06-444c-8596-6bb609de0e50", { level = 10, dist = 3, angle = 0 })
+    Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "monk corpse")
+    SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0) t:Wait(1500)
+    local g = SM.LiveShadows(h)[1]
+    t:Need(g ~= nil and SM.ShadowRole(g).Type == "HUNTER", "a hunter shadow from a Silent Monk")
+    t:Check(not SM.AIHasRangedWeapon(g), "the monk has no ranged weapon")
+    -- an ordinary enemy (an immortal one teleported in ended the fight at once), strong enough for three turns
+    local e = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 16, dist = 5, angle = 0, faction = "Evil NPC" })  -- next to the monk (3 m, same angle)
+    t:Wait(600)
+    local seen = #cur.ev
+    -- the fight is between the shadow and the enemy (the hero may stay out of it): count the monk's own turns
+    t.turnWait = 120000
+    t:Fight(e, 3, function(t) end)
+    local hits = 0
+    for i = seen + 1, #cur.ev do local ev = cur.ev[i] if ev[1] == "attacked" and ev[2] == e and ev[3] == g then hits = hits + 1 end end
+    t:Check(hits >= 2, "the monk's shadow strikes the enemy next to it (" .. hits .. " hits in 3 turns)")
+    pcall(Osi.SetOnStage, e, 0)
+end)
+
+-- A melee kind holding a crossbow (a magister's shadow) shoots from a distance instead of walking into melee.
+T.Add("shooter_ranged", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 3, angle = 0 })
+    Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "magister corpse")
+    SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0) t:Wait(1500)
+    local g = SM.LiveShadows(h)[1]
+    t:Need(g ~= nil and SM.ShadowRole(g).Type == "WARRIOR", "a warrior shadow")
+    local x, y, z = Osi.GetPosition(g)
+    local cb = Osi.CreateItemTemplateAtPosition("1bf8d23b-4f71-4e2b-ab26-8dc179968f0b", x, y, z)  -- an elven crossbow
+    Osi.ItemToInventory(cb, g, 1, 0, 0) Osi.CharacterEquipItem(g, cb)
+    t:Until(function() return SM.AIHasRangedWeapon(g) end, 4000, "the crossbow is in its hands")
+    local e = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 16, dist = 10, angle = 0, faction = "Evil NPC" })
+    local seen = #cur.ev
+    t.turnWait = 120000
+    t:Fight(e, 2, function(t) end)
+    local hits, minDist = 0, 99
+    for i = seen + 1, #cur.ev do local ev = cur.ev[i] if ev[1] == "attacked" and ev[2] == e and ev[3] == g then hits = hits + 1 end end
+    t:Check(hits >= 1, "it shoots the enemy (" .. hits .. " hits)")
+    t:Check(Osi.GetDistanceTo(g, e) > 3, string.format("it keeps its distance (%.1f m)", Osi.GetDistanceTo(g, e)))
 end)
 
 -- 1.5.5: a story shadow can be steered by the player («Смотр войска» → «Управлять самому») and handed back.

@@ -32,7 +32,9 @@ async function one(key) {
   if (!process.env.FAL_KEY) throw new Error('FAL_KEY not set');
   fs.mkdirSync(OUT, { recursive: true });
   // Items wait for their own 3D models (user, 2026-10-15): everything but items unless keys are given.
-  const keys = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(ALL).filter((k) => ALL[k].kind !== 'item');
+  // Keys are matched without case: a pasted command lost its capital letters once (2026-10-18).
+  const byLower = Object.fromEntries(Object.keys(ALL).map((k) => [k.toLowerCase(), k]));
+  const keys = process.argv.length > 2 ? process.argv.slice(2).map((k) => byLower[k.toLowerCase()] || k) : Object.keys(ALL).filter((k) => ALL[k].kind !== 'item');
   for (const k of keys) if (!ALL[k]) throw new Error('unknown key ' + k);
   const queue = [...keys];
   let made = 0, failed = 0;

@@ -1213,6 +1213,89 @@ T.Add("act1_lantern", function(t)
     t:Check(Osi.GlobalGetFlag("SM_PageHave_2") == 1, "a rank-up brought page II")
 end)
 
+-- Demo for the user: the real Korvin fight on his beach, played out turn by turn (shots demo_kv_*), then he is bound.
+T.Add("demo_korvin", function(t)
+    local h = t:Host()
+    t:Level(6)
+    t:Dismiss()
+    for _, f in ipairs({ "SM_LanternHint", "SM_KorvinMet", "SM_KorvinFight", "SM_KorvinSpared", "SM_KorvinBound", "SM_KorvinExecuted", "SM_OddoJoined", "SM_OddoMet" }) do Osi.GlobalClearFlag(f) end
+    for _, st in ipairs({ "Hint", "Met", "Spared", "Bound", "Executed" }) do Osi.GlobalClearFlag("SM_QS_SM_Lantern_" .. st) end
+    Osi.GlobalClearFlag("SM_QA_SM_Lantern")
+    for n = 1, 7 do Osi.GlobalClearFlag("SM_PageHave_" .. n); Osi.GlobalClearFlag("SM_PageDone_" .. n) end
+    local old = SM.Vars().Act1
+    if old and old.Korvin and SM.Exists(old.Korvin) then pcall(Osi.SetOnStage, old.Korvin, 0) end
+    SM.Vars().Act1 = {}
+    SM.Vars().Shadows[h] = {}
+    Osi.TeleportToPosition(h, 184, -17.25, 86, "", 0, 0)
+    t:Wait(2500)
+    for i, tpl in ipairs({ "7212fd4c-a5ec-42ef-b637-9b1d72da5656", "04866ad8-3d06-444c-8596-6bb609de0e50", "1e024c1e-45be-4492-bcaf-39a47f20e682" }) do
+        local c = t:Spawn(tpl, { level = 6, dist = 3, angle = 180 + i * 40 })
+        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse " .. i)
+        SM.DebugArise(h, c)
+        pcall(Osi.SetOnStage, c, 0)
+        t:Wait(600)
+    end
+    local k = SM.Vars().Act1.Korvin
+    t:Need(k ~= nil, "Korvin appeared on his beach")
+    t:Wait(1500)
+    t:Shot("demo_kv_0_meet")
+    Osi.GlobalSetFlag("SM_KorvinMet")
+    Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
+    t:Wait(3000)
+    Osi.GlobalSetFlag("SM_KorvinFight")
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 1 end, 8000, "the fight starts")
+    local v = SM.Vars().Act1
+    t.turnWait = 300000
+    local turn = 0
+    t:Fight(k, 8, function(t)
+        turn = turn + 1
+        local ch = Ext.GetCharacter(k)
+        t:Note("turn " .. turn .. ": Korvin armour " .. tostring(ch and ch.Stats.CurrentArmor) .. ", hp " .. tostring(ch and ch.Stats.CurrentVitality) .. ", lantern " .. tostring(v.Lantern) .. ", shadows on field " .. #SM.LiveShadows(h))
+        t:Shot("demo_kv_" .. turn)
+        if v.Yielded then return end
+        if Osi.CharacterIsDead(k) == 0 then t:Attack(k, 1) end
+    end)
+    t:Check(v.Lantern == false, "the lantern burst in the fight")
+    t:Check(v.Yielded, "Korvin yielded")
+    t:Until(function() return t:Events("dialog") > 0 end, 15000, "yield dialog")
+    t:Wait(2000)
+    t:Shot("demo_kv_yield")
+    pcall(Osi.DialogRequestStopForDialog, "SM_KorvinYield", h)
+    t:Wait(800)
+    Osi.GlobalSetFlag("SM_KorvinBound")
+    t:Wait(5000)
+    pcall(Osi.DialogRequestStopForDialog, "SM_Oddo", h)
+    t:Wait(1000)
+    t:Shot("demo_kv_after")
+end)
+
+-- Demo: Oddo in a fight (run after demo_korvin) – shots at the moment of each of his skills (demo_od_*).
+T.Add("demo_oddo", function(t)
+    local h = t:Host()
+    local oddo
+    for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "ODDO" then oddo = e end end
+    t:Need(oddo ~= nil, "Oddo in the army (run demo_korvin first)")
+    if not oddo.Summon then SM.SummonOne(h, oddo.Rec) t:Wait(2000) for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "ODDO" then oddo = e end end end
+    if #SM.LiveShadows(h) < 3 then Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1) t:Wait(3000) end
+    local g = oddo.Summon
+    Osi.CharacterSetHitpointsPercentage(h, 45)
+    for _, s in ipairs(SM.LiveShadows(h)) do if s ~= g then Osi.ApplyStatus(s, "BLEEDING", 12.0, 1, s) Osi.CharacterSetHitpointsPercentage(s, 50) break end end
+    local enemies = {}
+    for i = 1, 4 do enemies[i] = t:Spawn(i % 2 == 0 and "04866ad8-3d06-444c-8596-6bb609de0e50" or "7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 7, dist = 8, angle = (i - 2.5) * 18, faction = "Evil NPC" }) end
+    cur.castShots = { prefix = "demo_od_", [g] = true }
+    local casts = {}
+    local seen = #cur.ev
+    t.turnWait = 300000
+    t:Fight(enemies[1], 4, function(t)
+        for i = seen + 1, #cur.ev do local e = cur.ev[i] if e[1] == "cast" and e[2] == g then casts[e[3]] = (casts[e[3]] or 0) + 1 t:Note("Oddo -> " .. e[3]) end end
+        seen = #cur.ev
+    end)
+    cur.castShots = nil
+    t:Check((casts["Target_SMS_OddoFootnote"] or 0) > 0, "Oddo casts «Сноска на полях»")
+    t:Check((casts["Target_SMS_OddoRewrite"] or 0) > 0, "Oddo casts «Переписать начисто» on a hurt ally")
+end)
+
 -- The act 1 dialogs on screen (shots act1_dlg_*): Korvin (a stand-in next to the hero), his yield, Oddo.
 T.Add("act1_dialog_look", function(t)
     local h = t:Host()

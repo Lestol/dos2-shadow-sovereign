@@ -234,4 +234,37 @@ const RANKS = {
     ['Железный', 'Железная', 'the Iron']],
 };
 
-module.exports = { GREETINGS, TALK, BOOKS, SHARDS, KAEL, RANKS };
+// The game's quest journal (build.js → Story/Journal/*.lsx; Lua: SM.Quest(id, state) in Journal.lua). One category for
+// the whole mod. A state: { id, text, objective } – objective is a key of OBJECTIVES or 'COMPLETION' (closes the quest).
+const JOURNAL = {
+  category: ['Повелитель Теней', 'Shadow Sovereign'],
+  OBJECTIVES: {
+    SM_Obj_FindShards: ['Пленяйте элитные тени и ищите в них осколки памяти Даэрона.', "Bind elite shadows and look for shards of Daeron's memory in them."],
+    SM_Obj_BringShard: ['Отнесите осколок памяти теневому торговцу.', 'Bring the shard of memory to a shadow merchant.'],
+    SM_Obj_KaelMemory: ['Ищите осколки дальше: каждый вернёт Алому рыцарю часть памяти. Поговорите с ним.', 'Keep looking for shards: each gives the Crimson Knight back part of his memory. Talk to him.'],
+  },
+  QUESTS: [
+    { id: 'SM_Shards', title: ['Осколки Даэрона', 'Shards of Daeron'], states: [
+      { id: 'SM_Shards_Hint', objective: 'SM_Obj_FindShards',
+        text: ['Теневой торговец рассказал, что тень Даэрона, Первого Повелителя, расколота. Осколки его памяти цепляются за сильную волю и застревают в тенях великих врагов.',
+               'A shadow merchant told me that the shadow of Daeron, the First Sovereign, is shattered. Shards of his memory cling to a strong will and get caught in the shadows of great enemies.'] },
+      { id: 'SM_Shards_Found', objective: 'SM_Obj_BringShard',
+        text: ['Из тени элиты выпал осколок памяти – холодный, как пепел, и тяжелее, чем должен быть. Торговцы-тени знают, что с ним делать.',
+               'A shard of memory fell out of an elite shadow – cold as ash and heavier than it should be. The shadow merchants know what to do with it.'] },
+      { id: 'SM_Shards_Given', objective: 'SM_Obj_FindShards',
+        text: ['Торговец вплёл осколок в мою тень. Я помню теперь то, чего никогда не видел. Остальные осколки ещё где-то там.',
+               'The merchant wove the shard into my shadow. Now I remember things I never saw. The other shards are still out there.'] },
+      { id: 'SM_Shards_Kael', objective: 'SM_Obj_KaelMemory',
+        text: ['Вместе со вторым осколком из тьмы вышел алый рыцарь. Он не помнит своего имени, но узнал мой голос. Торговец велел беречь его: в нём спят осколки Даэрона.',
+               'With the second shard a crimson knight stepped out of the dark. He does not remember his name, but he knew my voice. The merchant told me to keep him safe: shards of Daeron sleep in him.'] },
+      { id: 'SM_Shards_Name', objective: 'SM_Obj_KaelMemory',
+        text: ['Алый рыцарь вспомнил своё имя: сир Каэл Орвен, командир стражи павшего Иссара. Остался последний осколок.',
+               'The crimson knight remembered his name: Sir Kael Orven, captain of the guard of fallen Issar. One shard remains.'] },
+      { id: 'SM_Shards_Done', objective: 'COMPLETION',
+        text: ['Все четыре осколка вернулись. Каэл вспомнил последний приказ Даэрона: ждать и служить тому, кого выберет осколок. Он ждал тысячу лет. Он ждал меня.',
+               "All four shards have returned. Kael remembers Daeron's last order: wait, and serve the one the shard chooses. He waited a thousand years. He waited for me."] },
+    ] },
+  ],
+};
+
+module.exports = { GREETINGS, TALK, BOOKS, SHARDS, KAEL, RANKS, JOURNAL };

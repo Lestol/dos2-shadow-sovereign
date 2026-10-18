@@ -244,5 +244,8 @@
   "SM_RANK_VETERAN_DisplayName": "Veteran",
   "SM_RANK_VETERAN_Description": "This shadow has survived many battles: damage +10%, health +10%.",
   "SM_RANK_NAMED_DisplayName": "Named shadow",
-  "SM_RANK_NAMED_Description": "This shadow remembers its name from its past life: damage +20%, health +20%, initiative +2."
+  "SM_RANK_NAMED_Description": "This shadow remembers its name from its past life: damage +20%, health +20%, initiative +2.",
+  "SM_LEGACY_DisplayName": "Legacy of the First Sovereign",
+  "SM_LEGACY_Description": "Gifts of the First Sovereign.",
+  "lua:legacy_head": "What you have gathered of Daeron:"
 }

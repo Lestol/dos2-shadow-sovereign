@@ -70,3 +70,13 @@ description: Шпаргалка граблей DOS2 + Script Extender v60 + Osir
   «combat started». Перед тестами с боем закрыть окна (кадр `tools/shot.ps1`, кнопка «Закрыть»).
 - Квестовая вещь, которой нет в магазинах: в gengear.js ярус `'Q'` → своя таблица `ST_SM_<имя>` (build.js), выдача
   через `GenerateTreasure` в мешок + `NRD_ItemSetIdentified` (образец – меч Каэла в ShadowQuest.lua).
+- **Журнал квестов из мода работает** (проверено 2026-10-18): файлы `Mods/<мод>/Story/Journal/quest_prototypes.lsx`,
+  `objective_prototypes.lsx`, `questcategory_prototypes.lsx` (образец – официальный мод ArmorSets в Patch8.pak; копия
+  в DOS2-ref/Journal), тексты – lore.js JOURNAL, файлы делает build.js; из Lua `Osi.QuestAdd/QuestUpdate/QuestClose`
+  (обёртка `SM.Quest` в Journal.lua, этап пишется один раз – Global SM_QS_<этап>). Закрытый квест – во вкладке «Архив».
+  Журнал в игре – кнопка «L» на панели (клавиши через drive.ps1 игра не принимает – кликать).
+- **Статус без иконки (`Icon ""`) не виден у портрета, но действует** – так сделаны дары «Наследия» (Legacy.lua); одна
+  видимая иконка SM_LEGACY, описание переписывается `Ext.L10N.CreateTranslatedStringHandle` (после загрузки – заново).
+- `ApplyStatus` срабатывает не сразу: `HasActiveStatus` в том же тике ещё 0 – проверять/собирать через таймер
+  (SM.LegacyRefreshSoon).
+- Порядок тестов: `kael_release` убирает Каэла – если войско пусто, `skills` не откроет «Смотр войска» (FAIL не бага).

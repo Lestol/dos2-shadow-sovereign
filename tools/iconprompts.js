@@ -72,6 +72,7 @@ const STATUSES = {
   shard_2: S('a glowing violet crystal shard with an ancient written oath and a drop of blood inside it'),
   shard_3: S('a glowing violet crystal shard with a jagged crack splitting a crown inside it'),
   shard_4: S('four violet crystal shards fused together into one whole glowing crown-shaped crystal'),
+  legacy: S('a black obsidian crown assembled from many glowing violet crystal shards and torn parchment pages, regal, ancient'),
 };
 // Status entries -> key. Not listed: keep the skill icon key (marked/command/eclipse/... use the skill art).
 const STATUS_KEYS = {
@@ -83,7 +84,7 @@ const STATUS_KEYS = {
   SM_AWAKENED: 'Shout_SM_Awakening', SM_MONARCH_DOMAIN: 'Shout_SM_MonarchDomain', SM_SHADOW_ARMOR: 'Shout_SM_ShadowArmor',
   SM_DEVOTION: 'Shout_SM_Devotion', SM_KAEL: 'kael', SM_KAEL_BANNER: 'Shout_SMS_KaelBanner', SM_KAEL_OATH: 'Shout_SMS_KaelOath',
   SM_KAEL_MEMORY_1: 'kael', SM_KAEL_MEMORY_2: 'kael', SM_KAEL_MEMORY_3: 'kael',
-  SM_SHARD_1: 'shard_1', SM_SHARD_2: 'shard_2', SM_SHARD_3: 'shard_3', SM_SHARD_4: 'shard_4',
+  SM_LEGACY: 'legacy',  // the shard gifts themselves have no icon (Legacy.lua)
 };
 // Set statuses (SMSET_<SET>_*) take the set emblem unless listed above.
 const statusKey = (name) => STATUS_KEYS[name] || (/^SMSET_([A-Z]+)_/.test(name) ? 'set_' + name.match(/^SMSET_([A-Z]+)_/)[1].toLowerCase() : null);

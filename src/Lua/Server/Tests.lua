@@ -857,6 +857,9 @@ T.Add("shard_quest", function(t)
     t:Level(13)
     if Osi.CharacterGetAbility(h, "Summoning") < 6 then Osi.CharacterAddAbility(h, "Summoning", 6 - Osi.CharacterGetAbility(h, "Summoning")) end
     for _, f in ipairs({ "SM_KaelFree", "SM_KaelMet", "SM_KaelMet2", "SM_KaelMet3" }) do Osi.GlobalClearFlag(f) end
+    -- journal guards (Journal.lua): let the states be written again in this run
+    for _, st in ipairs({ "Hint", "Found", "Given", "Kael", "Name", "Done" }) do Osi.GlobalClearFlag("SM_QS_SM_Shards_" .. st) end
+    Osi.GlobalClearFlag("SM_QA_SM_Shards")
     for n = 1, 4 do
         for _, f in ipairs({ "SM_ShardHave_", "SM_ShardDone_", "SM_LoreAct_" }) do Osi.GlobalClearFlag(f .. n) end
         Osi.RemoveStatus(h, "SM_SHARD_" .. n)
@@ -916,6 +919,14 @@ T.Add("shard_quest", function(t)
     local count = 0
     for _, r2 in ipairs(SM.Vars().Shadows[h] or {}) do if r2.Unique == "KAEL" then count = count + 1 end end
     t:Check(count == 1, "only one Kael in the army (" .. count .. ")")
+    for _, st in ipairs({ "Hint", "Found", "Given", "Kael", "Name", "Done" }) do t:Check(Osi.GlobalGetFlag("SM_QS_SM_Shards_" .. st) == 1, "journal state " .. st .. " written") end
+    -- «Наследие»: one visible icon lists all four gifts; the gifts themselves stay on (no icons).
+    t:Wait(1000)
+    t:Check(Osi.HasActiveStatus(h, "SM_LEGACY") == 1, "Legacy icon on the heir")
+    local desc = Ext.GetTranslatedString(SM.Legacy.Desc, "")
+    local listed = 0
+    for _, g in ipairs(SM.Legacy.Gifts) do if string.find(desc, Ext.GetTranslatedString(g[2], "?"), 1, true) then listed = listed + 1 end end
+    t:Check(listed == 4, "Legacy lists all 4 gifts (" .. listed .. ")")
     t:Shot("kael")
 end)
 

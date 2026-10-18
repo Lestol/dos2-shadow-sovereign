@@ -84,8 +84,12 @@ STATUSES.push(
 );
 // Quest «Осколки Даэрона» (src/Lore/lore.js SHARDS): a permanent gift on the Sovereign for each returned shard.
 for (const s of require('../src/Lore/lore.js').SHARDS) {
-  STATUSES.push([`SM_SHARD_${s.n}`, s.reward[0], s.reward[2], 'Skill_Summoning_ShadowInfusion', 'Purple', s.reward[4], {}]);
+  // No icon: the gift works but is not shown at the portrait – the one visible icon is SM_LEGACY (Legacy.lua).
+  STATUSES.push([`SM_SHARD_${s.n}`, s.reward[0], s.reward[2], '', 'Purple', s.reward[4], {}]);
 }
+// «Наследие Первого Повелителя»: the single visible icon for all the heir's permanent gifts; Legacy.lua rewrites its
+// description with the list of what has been gathered.
+STATUSES.push(['SM_LEGACY', 'Наследие Первого Повелителя', 'Дары Первого Повелителя.', 'Skill_Summoning_ShadowInfusion', 'Purple', {}, {}]);
 
 // Set bonuses (tools/gengear.js SETS): SMSET_<KEY>_<n> on the wearer, SMSET_<KEY>_<n>_S on each of his shadows,
 // SMSET_<KEY>_<n>_AURA on enemies near the wearer (SetBonuses.lua refreshes it; AuraEnemies on a scripted status

@@ -337,7 +337,7 @@ const LUA_TEXT = {
 // Ranks of shadows (Ranks.lua): fixed texts + the name pools from lore.js (rn_m_<i>, rn_f_<i>, rn_c_<i>, re_m_<i>, re_f_<i>).
 Object.assign(LUA_TEXT, {
   rank_vet: '%s-ветеран', rank_named: '%s, %s', rank_vet_up: '%s – теперь ветеран войска',
-  rank_named_up: 'Тень вспомнила имя из прошлой жизни: %s', army_kills: 'побед: %d',
+  rank_named_up: 'Тень вспомнила имя из прошлой жизни: %s', army_kills: 'побед: %d', legacy_head: 'Собрано из наследия Даэрона:',
 });
 {
   const R = LORE.RANKS;
@@ -439,7 +439,8 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
               node('trade', 'TagAnswer', 0, 'Выбирайте, мой Повелитель.', [], true, true),
               ...LORE.TALK.map((t) => node('lq_' + t.key, 'TagQuestion', 1, t.q[0], ['la_' + t.key], false, false,
                 t.act > 1 ? { check: [['Global', 'SM_LoreAct_' + t.act, true]] } : {})),
-              ...LORE.TALK.map((t) => node('la_' + t.key, 'TagAnswer', 0, t.a[0], hub)),
+              // The 'shards' answer opens the quest in the journal (Global SM_QuestHint_Shards → ShadowQuest.lua).
+              ...LORE.TALK.map((t) => node('la_' + t.key, 'TagAnswer', 0, t.a[0], hub, false, false, t.key === 'shards' ? { set: [['Global', 'SM_QuestHint_Shards', true]] } : {})),
               // Quest: a found shard (Global SM_ShardHave_<n>, ShadowQuest.lua) is handed over; the answer sets SM_ShardGive_<n>.
               ...LORE.SHARDS.map((x) => node('lq_shard_' + x.n, 'TagQuestion', 1, 'Вот осколок памяти: «' + x.title[0].replace(/^[^:]+: /, '') + '».', ['la_shard_' + x.n], false, false,
                 { check: [['Global', 'SM_ShardHave_' + x.n, true], ['Global', 'SM_ShardDone_' + x.n, false]] })),
@@ -533,6 +534,32 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
     },
   };
   write(`${MODS}/Story/Dialogs/${KAEL_DIALOG}.lsj`, JSON.stringify(kael, null, '\t'));
+}
+
+// The game's quest journal (like the official ArmorSets mod: Story/Journal/*.lsx in the mod). Texts: lore.js JOURNAL.
+// Lua adds and advances quests with Osi.QuestAdd / Osi.QuestUpdate (Journal.lua, SM.Quest).
+{
+  const J = LORE.JOURNAL;
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  const tstr = (key, text) => { const handle = handleFrom('jrn:' + key); strings.push({ handle, text, key: 'jrn:' + key }); return `value="${esc(text)}" handle="${handle}" type="28"`; };
+  const lsx = (region, body) => `<?xml version="1.0" encoding="UTF-8" ?>\n<save>\n    <header version="2" />\n    <version major="3" minor="6" revision="7" build="0" />\n    <region id="${region}">\n        <node id="root">\n            <children>\n${body}            </children>\n        </node>\n    </region>\n</save>\n`;
+  const a = (id, type, value) => `<attribute id="${id}" value="${value}" type="${type}" />`;
+  const CAT = 'SM_ShadowSovereign';
+  write(`${MODS}/Story/Journal/questcategory_prototypes.lsx`, lsx('QuestCategories',
+    `                <node id="QuestCategory">\n                    ${a('CategoryID', 22, CAT)}\n                    <attribute id="Description" ${tstr('category', J.category[0])} />\n                    ${a('SortingPriority', 4, 0)}\n                </node>\n`));
+  write(`${MODS}/Story/Journal/objective_prototypes.lsx`, lsx('Objectives', Object.entries(J.OBJECTIVES).map(([id, t]) =>
+    `                <node id="Objective">\n                    <attribute id="Description" ${tstr('obj:' + id, t[0])} />\n                    ${a('ObjectiveID', 22, id)}\n                    ${a('Priority', 4, 5)}\n                </node>\n`).join('') +
+    `                <node id="Objective">\n                    <attribute id="Description" value="" handle="${handleFrom('jrn:obj:COMPLETION')}" type="28" />\n                    ${a('ObjectiveID', 22, 'COMPLETION')}\n                    ${a('Priority', 4, 0)}\n                </node>\n`));
+  const stateNode = (s, first) => `                        <node id="QuestState">\n` + [
+    a('Achievement', 22, ''), a('Act', 4, first ? 1 : 0), `<attribute id="Description" ${tstr('state:' + s.id, s.text[0])} />`, a('DevComment', 22, ''),
+    a('Gain', 4, s.objective === 'COMPLETION' ? 1 : 0), a('Mystery', 22, ''), a('MysteryAction', 1, 0),
+    `<attribute id="MysteryDescription" value="" handle="${handleFrom('jrn:mystery')}" type="28" />`, a('Objective', 22, s.objective),
+    a('QuestRewardCount', 4, 0), a('QuestRewardLevel', 4, 0), a('ReputationGain', 4, 0), a('StatTriggerGUID', 22, ''), a('Status', 22, s.id),
+  ].map((x) => '                            ' + x + '\n').join('') + `                        </node>\n`;
+  write(`${MODS}/Story/Journal/quest_prototypes.lsx`, lsx('Quests', J.QUESTS.map((q) =>
+    `                <node id="Quest">\n                    ${a('CategoryID', 22, CAT)}\n                    ${a('MainQuest', 19, 0)}\n                    ${a('QuestBroadcastLevel', 1, 2)}\n                    ${a('QuestID', 22, q.id)}\n` +
+    `                    <attribute id="QuestTitle" ${tstr('title:' + q.id, q.title[0])} />\n                    ${a('Shareable', 19, 1)}\n                    ${a('SortingPriority', 4, 10)}\n` +
+    `                    <children>\n${q.states.map((s, i) => stateNode(s, i === 0)).join('')}                    </children>\n                </node>\n`).join('')));
 }
 
 const rtLsx =`<?xml version="1.0" encoding="utf-8"?>
@@ -672,6 +699,12 @@ LORE.GREETINGS.forEach((g) => { en['dlg:greet_' + g.act] = g.en; });
 for (const t of LORE.TALK) { en['dlg:lq_' + t.key] = t.q[1]; en['dlg:la_' + t.key] = t.a[1]; }
 en['kael:name'] = 'Sir Kael Orven';
 {
+  const J = LORE.JOURNAL;
+  en['jrn:category'] = J.category[1];
+  for (const [id, t] of Object.entries(J.OBJECTIVES)) en['jrn:obj:' + id] = t[1];
+  for (const q of J.QUESTS) { en['jrn:title:' + q.id] = q.title[1]; for (const s of q.states) en['jrn:state:' + s.id] = s.text[1]; }
+}
+{
   const R = LORE.RANKS;
   R.male.forEach(([, e], i) => { en['lua:rn_m_' + (i + 1)] = e; });
   R.female.forEach(([, e], i) => { en['lua:rn_f_' + (i + 1)] = e; });
@@ -745,6 +778,9 @@ write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-
   'SM.Texts = {\n' + Object.entries(LUA_TEXT).map(([k, t]) => `    ${k} = { "${handleFrom('lua:' + k)}", "${t}" },`).join('\n') + '\n}\n' +
   `SM.ArmyMenu = { Dialog = "${ARMY_DIALOG}", Slots = { ${Array.from({ length: ARMY_SLOTS }, (_, i) => '"' + handleFrom('dlg:army_slot_' + (i + 1)) + '"').join(', ')} } }\n` +
   `SM.KaelTemplate = "${KAEL_TEMPLATE}"
+` +
+  // «Наследие» (Legacy.lua): its description handle and the gifts it lists (status, name and description handles).
+  `SM.Legacy = { Desc = "${handleFrom('stat:SM_LEGACY_Description')}", Gifts = { ${LORE.SHARDS.map((x) => `{ "SM_SHARD_${x.n}", "${handleFrom('stat:SM_SHARD_' + x.n + '_DisplayName')}", "${handleFrom('stat:SM_SHARD_' + x.n + '_Description')}" }`).join(', ')} } }
 ` +
   `SM.RankNames = { m = ${LORE.RANKS.male.length}, f = ${LORE.RANKS.female.length}, c = ${LORE.RANKS.creature.length}, e = ${LORE.RANKS.epithet.length} }  -- Ranks.lua
 ` +

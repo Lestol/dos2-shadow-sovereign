@@ -19,6 +19,8 @@ function SM.OnEliteBound(owner)
             Osi.ItemTemplateAddTo(SM.ShardTemplates[n], owner, 1, 1)
             Osi.GlobalSetFlag("SM_ShardHave_" .. n)
             Osi.ShowNotification(owner, SM.T("shardFound"))
+            SM.Quest("SM_Shards", "SM_Shards_Hint")
+            SM.Quest("SM_Shards", "SM_Shards_Found")
             SM.Log("shard found", n)
             return n
         end
@@ -64,6 +66,20 @@ local function JoinKael(owner)
     SM.Log("Kael joins, stage", SM.KaelStage())
 end
 
+-- The journal follows the quest (Journal.lua): the latest state the flags have reached; also brings old saves up to date.
+function SM.ShardJournal()
+    local found = false
+    for n = 1, SHARDS do if Osi.GlobalGetFlag("SM_ShardHave_" .. n) == 1 then found = true end end
+    if not found then return end
+    SM.Quest("SM_Shards", "SM_Shards_Hint")
+    SM.Quest("SM_Shards", "SM_Shards_Found")
+    local stage = SM.KaelStage()
+    if Osi.GlobalGetFlag("SM_ShardDone_1") == 1 or stage > 0 then SM.Quest("SM_Shards", "SM_Shards_Given") end
+    if stage >= 1 then SM.Quest("SM_Shards", "SM_Shards_Kael") end
+    if stage >= 2 then SM.Quest("SM_Shards", "SM_Shards_Name") end
+    if stage >= 3 then SM.Quest("SM_Shards", "SM_Shards_Done", true) end
+end
+
 function SM.KaelJoinCheck(owner)
     if SM.KaelStage() >= 1 then pcall(JoinKael, owner) end
 end
@@ -82,6 +98,8 @@ function SM.HandOverShard(owner, n)
             if e.Summon ~= nil then SM.KaelRefresh(e.Summon) end
         end
     end
+    SM.ShardJournal()
+    SM.LegacyRefreshSoon(owner)
     SM.Log("shard handed over", n)
 end
 
@@ -114,6 +132,11 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
 end)
 
 Ext.RegisterOsirisListener("GlobalFlagSet", 1, "after", function(flag)
+    if flag == "SM_QuestHint_Shards" then  -- the merchant told about the shards (dialog answer)
+        Osi.GlobalClearFlag(flag)
+        SM.Quest("SM_Shards", "SM_Shards_Hint")
+        return
+    end
     if flag == "SM_KaelRelease" then
         Osi.GlobalClearFlag(flag)
         Osi.TimerLaunch(RELEASE_TIMER, 1500)
@@ -139,6 +162,8 @@ Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
     end
     -- Saves from before 1.5.5 (Kael came with shard 4): shard 2 already handed over brings him now.
     SM.KaelJoinCheck(owner)
+    pcall(SM.ShardJournal)
+    SM.LegacyRefreshSoon(owner)  -- the rewritten description does not survive a load
 end)
 
 -- Sir Kael falls in battle: his arms vanish with him (no loot from a shadow).

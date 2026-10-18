@@ -236,6 +236,11 @@ type "Potion"
 data "Act" "1"
 data "Act part" "0"
 
+new entry "Stats_SM_LEGACY"
+type "Potion"
+data "Act" "1"
+data "Act part" "0"
+
 new entry "Stats_SMSET_DUSK_2"
 type "Potion"
 data "Act" "1"

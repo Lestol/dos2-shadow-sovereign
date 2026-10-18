@@ -29,5 +29,14 @@
   "legacy": 2,
   "oddo": 2,
   "footnote": 2,
-  "lantern": 1
+  "lantern": 1,
+  "WPN_SM_KaelSword": 2,
+  "WPN_SM_OddoQuill": 1,
+  "lore_page": 1,
+  "lore_letter": 1,
+  "lore_shard": 2,
+  "Target_SMS_OddoFootnote": 1,
+  "Target_SMS_OddoRewrite": 1,
+  "rank_veteran": 1,
+  "rank_named": 2
 }

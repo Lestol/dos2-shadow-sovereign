@@ -98,6 +98,12 @@ function itemIcon(px) {
       if (!isBg[j] && dist[j] < T) { isBg[j] = 1; stack.push(j); }
     }
   }
+  // Green/teal left inside the object's outline (a darker green "shadow" under it, cut off from the edges) – our objects
+  // have no green, so any clearly green pixel is background too (green blobs on the 1.5.5 quill, sword, pages).
+  for (let i = 0; i < SRC * SRC; i++) {  // always: the border median may read dark (vignette), not green
+    const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+    if (g > r + 18 && g > b - 8) isBg[i] = 1;
+  }
   let minX = SRC, minY = SRC, maxX = -1, maxY = -1;
   for (let i = 0; i < SRC * SRC; i++) {
     const x = i % SRC, y = (i / SRC) | 0;

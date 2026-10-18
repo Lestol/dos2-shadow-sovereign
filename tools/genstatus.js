@@ -12,7 +12,7 @@ const SMOKE = MAT('SM_Mat_ShadowSmoke');
 // id, name, description, icon, color, potion boosts, extra status fields
 const STATUSES = [
   // Shadows
-  ['SM_SHADOW', 'Тень Повелителя', 'Солдат теневого войска. Сражается сам за своего Повелителя.', 'Skill_Summoning_ShadowInfusion', 'Purple',
+  ['SM_SHADOW', 'Тень Повелителя', 'Солдат новой Безмолвной рати. Не помнит, кем был, но помнит, как сражался.', 'Skill_Summoning_ShadowInfusion', 'Purple',
     { PoisonResistance: 50, DamageBoost: -15, ArmorBoost: 10, MagicArmorBoost: 10 }, { MaterialType: 'Replacement', Material: SKIN, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
   ['SM_SHADOW_ELITE', 'Элитная тень', 'Тень, пленённая из могучего врага: её воля не до конца растворилась во тьме.', 'Skill_Summoning_ShadowInfusion', 'Purple',
     { PoisonResistance: 50, DamageBoost: 25, VitalityBoost: 25, ArmorBoost: 25, MagicArmorBoost: 25 }, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX', MaterialType: 'Overlay', Material: SMOKE, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
@@ -38,7 +38,7 @@ const STATUSES = [
   ['SM_MONARCH', 'Повелитель Теней', 'Повелитель теневого войска: на поле до 10 теней одновременно (уровень Призывания + бонусы комплектов, минимум одна).', 'Skill_Summoning_ShadowInfusion', 'Purple',
     { MaxSummons: 9 }, {}],
   // Buffs / debuffs
-  ['SM_SHATTERED', 'Расколотая броня', 'Доспехи треснули под ударом тьмы.', 'statIcons_Fortified', 'Red',
+  ['SM_SHATTERED', 'Расколотая броня', 'Доспехи треснули под ударом тьмы – так же, как Семеро раскололи тень Первого Повелителя.', 'statIcons_Fortified', 'Red',
     { ArmorBoost: -20, PhysicalResistance: -20 }, { StatusEffect: 'SM_FX_ShatteredAura:Dummy_BodyFX' }],
   ['SM_MARKED', 'Метка Повелителя', 'Жертва, которую выбрало войско.', 'Skill_Rogue_GagOrder', 'Red',
     { PhysicalResistance: -20, DodgeBoost: -10 }, { StatusEffect: 'RS3_FX_GP_Status_Marked_01:Dummy_BodyFX' }],
@@ -50,15 +50,15 @@ const STATUSES = [
     {}, {}],
   ['SM_HOLD', 'Держать позицию', 'Приказ Повелителя: не сходить с места.', 'Skill_Ranger_TacticalRetreat', 'Green',
     { Movement: -10000 }, {}],
-  ['SM_ECLIPSE', 'Затмение', 'Тьма укрывает своих.', 'Skill_Air_Skillcrafting_SmokeCover', 'Green',
+  ['SM_ECLIPSE', 'Затмение', 'Тьма укрывает своих. Семеро принесли свет, от которого тени не отбрасывают теней. Это – ответ.', 'Skill_Air_Skillcrafting_SmokeCover', 'Green',
     { DamageBoost: 20, DodgeBoost: 15 }, { StatusEffect: 'SM_FX_SetSovereign:Dummy_BodyFX' }],  // flames only: the full shadow overlay hid the hero's gear
   ['SM_AWAKENED', 'Пробуждение', 'Войско пробуждено: тени бьют без устали.', 'Skill_Summoning_Supercharge', 'Green',
     { DamageBoost: 50, APRecovery: 2 }, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX' }],
-  ['SM_MONARCH_DOMAIN', 'Царство теней', 'Вокруг Повелителя сгущается его царство: тени и союзники бьют сильнее.', 'Skill_Summoning_PowerInfusion', 'Green',
+  ['SM_MONARCH_DOMAIN', 'Царство теней', 'Вокруг Повелителя сгущается его царство – такой же была тьма, в которой шла Безмолвная рать: тени и союзники бьют сильнее.', 'Skill_Summoning_PowerInfusion', 'Green',
     { DamageBoost: 20 }, { StatusEffect: 'RS3_FX_GP_Status_DeathResist_01:Dummy_BodyFX' }],
   ['SM_SHADOW_ARMOR', 'Теневая броня', 'Тьма ложится на тело плотной бронёй.', 'Skill_Warrior_DeflectiveBarrier', 'Green',
     { ArmorBoost: 30, PhysicalResistance: 15 }, { StatusEffect: 'SM_FX_ArmorAura:Dummy_BodyFX' }],
-  ['SM_DEVOTION', 'Вечная преданность', 'Каждый удар возвращает частицу жизни.', 'Skill_Summoning_SoulMate', 'Green',
+  ['SM_DEVOTION', 'Вечная преданность', 'Каждый удар возвращает частицу жизни – тени отдают её тому, за кем идут.', 'Skill_Summoning_SoulMate', 'Green',
     { LifeSteal: 25 }, { StatusEffect: 'SM_FX_DevotionAura:Dummy_BodyFX' }],
 ];
 // Sir Kael Orven (quest reward): the only crimson shadow, with his own skills; his banner and oath in crimson too.
@@ -89,13 +89,13 @@ STATUSES.push(
     { MaterialType: 'Overlay', Material: MAT('SM_Mat_SetInk'), MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'No', MaterialApplyNormalMap: 'No' }],
   ['SM_FOOTNOTE', 'Сноска', 'Вписан в хронику мелким шрифтом.', 'Skill_Rogue_CorruptedBlade', 'Red',
     { AccuracyBoost: -15, DamageBoost: -10 }, { StatusEffect: 'SM_FX_InkAura:Dummy_BodyFX' }],
-  ['SM_LANTERN', 'Фонарь дозора', 'Фонарь каждый ход втягивает одну тень войска (не больше двух сразу). Расколите броню Корвина – фонарь вспыхнет и вернёт её. На третий раз он лопнет.', 'Skill_Warrior_Inspire', 'Red',
+  ['SM_LANTERN', 'Фонарь дозора', 'Фонарь Сумеречного дозора: в такие орден Семерых сажал пойманные тени. Он каждый ход втягивает одну тень войска (не больше двух сразу). Расколите броню Корвина – фонарь вспыхнет и вернёт её. На третий раз он лопнет.', 'Skill_Warrior_Inspire', 'Red',
     { ArmorBoost: 60, VitalityBoost: 100 }, { StatusEffect: 'RS3_FX_GP_Status_Blessed_01:Dummy_BodyFX;SM_FX_LanternHand:Dummy_L_HandFX' }],
 );
 // Ranks of shadows (Ranks.lua): veterans and named shadows.
 STATUSES.push(
-  ['SM_RANK_VETERAN', 'Ветеран', 'Тень пережила много боёв.', 'statIcons_Fortified', 'Green', { DamageBoost: 10, VitalityBoost: 10 }, {}],
-  ['SM_RANK_NAMED', 'Именная тень', 'Тень вспомнила имя из прошлой жизни.', 'Skill_Warrior_Inspire', 'Green', { DamageBoost: 20, VitalityBoost: 20, Initiative: 2 }, {}],
+  ['SM_RANK_VETERAN', 'Ветеран', 'Тень пережила много боёв. Оддо уже завёл на неё отдельную страницу.', 'statIcons_Fortified', 'Green', { DamageBoost: 10, VitalityBoost: 10 }, {}],
+  ['SM_RANK_NAMED', 'Именная тень', 'Тень вспомнила имя из прошлой жизни. Пока имя записано, тень не исчезнет.', 'Skill_Warrior_Inspire', 'Green', { DamageBoost: 20, VitalityBoost: 20, Initiative: 2 }, {}],
 );
 // Quest «Осколки Даэрона» (src/Lore/lore.js SHARDS): a permanent gift on the Sovereign for each returned shard.
 for (const s of require('../src/Lore/lore.js').SHARDS) {
@@ -108,7 +108,7 @@ for (const p of require('../src/Lore/lore.js').ACT1.PAGES) {
 }
 // «Наследие Первого Повелителя»: the single visible icon for all the heir's permanent gifts; Legacy.lua rewrites its
 // description with the list of what has been gathered.
-STATUSES.push(['SM_LEGACY', 'Наследие Первого Повелителя', 'Дары Первого Повелителя.', 'Skill_Summoning_ShadowInfusion', 'Purple', {}, {}]);
+STATUSES.push(['SM_LEGACY', 'Наследие Первого Повелителя', 'Дары Первого Повелителя, собранные по осколкам.', 'Skill_Summoning_ShadowInfusion', 'Purple', {}, {}]);
 
 // Set bonuses (tools/gengear.js SETS): SMSET_<KEY>_<n> on the wearer, SMSET_<KEY>_<n>_S on each of his shadows,
 // SMSET_<KEY>_<n>_AURA on enemies near the wearer (SetBonuses.lua refreshes it; AuraEnemies on a scripted status

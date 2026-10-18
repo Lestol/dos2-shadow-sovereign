@@ -1,11 +1,11 @@
 #!/bin/sh
 # Full in-game regression: every real test (no demos, Nexus shots or probes) in an order where they do not spoil each
-# other (kael_release removes Kael – after the other Kael tests; act1_lantern empties the army – after kael_release; skills/aoo_stay set up their own army). Fresh game, build first.
+# other (gift_flat levels the hero to 30 – last; kael_release removes Kael – after the other Kael tests; act1_lantern empties the army – after kael_release; skills/aoo_stay set up their own army). Fresh game, build first.
 #   sh tools/regress.sh          → summary: each test's END line and every FAIL; exit 1 on a failure
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
 TESTS="listeners_once dismiss_no_xp merchants_no_sovereign untouchable_targets native_skills void_survey skills skill_hints
-weapons first_blade gift_flat aoo_stay finish_engaged monk_melee shooter_ranged army_menu_options shadow_ranks shard_quest kael_fight kael_guard kael_arms kael_release
-act1_lantern oddo_quill korvin_wander manual_control no_blood"
+weapons first_blade aoo_stay finish_engaged monk_melee shooter_ranged army_menu_options shadow_ranks shard_quest kael_fight kael_guard kael_arms kael_release
+act1_lantern oddo_quill korvin_wander manual_control no_blood gift_flat"
 taskkill //IM EoCApp.exe //F >/dev/null 2>&1; sleep 3
 OUT="${TEMP:-/tmp}/regress.log"
 BUILD=1 TEST_TIMEOUT=2400 sh tools/intest.sh $TESTS > "$OUT" 2>&1

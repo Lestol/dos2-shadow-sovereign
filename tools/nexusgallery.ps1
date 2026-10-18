@@ -247,3 +247,12 @@ $k = @('kael', 'Target_SMS_KaelStrike', 'Shout_SMS_KaelBanner', 'Shout_SMS_KaelO
 for ($i = 0; $i -lt 4; $i++) { Icon $g $k[$i] (712 + $i * 130) 865 96 }
 Text $g 'THE CRIMSON KNIGHT · THE ONLY SHADOW WHO REMEMBERS HIS NAME' 30 0 990 $W $Gold
 Sigil $g; Save $b $g '10_kael'
+
+# 11. Act 1 – The Watch's Lantern (1.5.5: tools/nexusshots3.sh with NX_TESTS="act1_lantern demo_korvin demo_oddo",
+# frames kept as shots/nx4_act1_*.png): the fight with Korvin, the lantern's flare, Oddo in battle.
+$b, $g = New-Canvas
+Panels $g @(@('shots/nx4_act1_a.png', @(340, 112, 430, 590)), @('shots/nx4_act1_b.png', @(600, 112, 430, 590)), @('shots/nx4_act1_c.png', @(430, 112, 430, 590)))
+Shade-Top $g; Vignette $g 170; Shade-Bottom $g 650 245
+Title $g "THE WATCH'S LANTERN" 100 860
+Text $g 'ACT 1 · BROTHER KORVIN OF THE DUSK WATCH · ODDO THE CHRONICLER' 32 0 945 $W $Lilac
+Sigil $g; Save $b $g '11_act1'

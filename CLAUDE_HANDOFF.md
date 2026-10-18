@@ -1,6 +1,6 @@
 # CLAUDE_HANDOFF.md – где мы остановились
 
-_Обновлено: 2026-10-18 (1.5.4 на Nexus; галерея 09_void и 10_kael загружены, подписи и порядок даны)_
+_Обновлено: 2026-10-18 (выпущена 1.5.5 на GitHub; тексты Nexus – nexus/release_1.5.5.md; загружает пользователь)_
 
 Держать ≤ 60 строк. Порядок работы – навыки `.claude/skills/dos2-*` (handoff, map, test, bugfix, release, gotchas, assets).
 

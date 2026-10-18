@@ -11,6 +11,8 @@ const ITEM_STYLE = ', single object centered with a small margin, whole object v
 
 const S = (p) => ({ kind: 'skill', prompt: 'game ability icon: ' + p + SKILL_STYLE });
 // Sir Kael Orven: the same style in his crimson instead of violet.
+// Oddo the Chronicler: sepia ink and old paper.
+const O = (p) => ({ kind: 'skill', prompt: 'game ability icon: ' + p + SKILL_STYLE.replace('vivid saturated purple and pale lilac glow', 'warm sepia ink brown and old parchment amber glow') });
 const K = (p) => ({ kind: 'skill', prompt: 'game ability icon: ' + p + SKILL_STYLE.replace('vivid saturated purple and pale lilac glow', 'vivid saturated deep crimson red and pale gold glow') });
 const SKILLS = {
   Target_SM_Arise: S('a bright glowing violet soul flame rising out of an open black clawed palm'),
@@ -75,6 +77,8 @@ const STATUSES = {
   oddo: S('a hooded scribe shadow with a quill behind its ear and glowing sepia ink stains, holding an open book, warm amber glow'),
   footnote: S('a tiny ink footnote asterisk burning on an old parchment page, sepia ink dripping, warm amber glow'),
   lantern: S('an old brass watchman lantern blazing with harsh white-gold holy light, a small dark figure trapped inside the glass'),
+  rank_veteran: S('a battered black shadow soldier helmet with three violet notches carved into it, veteran'),
+  rank_named: S('a black shadow warrior silhouette with a glowing violet name rune burning above its head, proud'),
   legacy: S('a black obsidian crown assembled from many glowing violet crystal shards and torn parchment pages, regal, ancient'),
 };
 // Status entries -> key. Not listed: keep the skill icon key (marked/command/eclipse/... use the skill art).
@@ -87,7 +91,7 @@ const STATUS_KEYS = {
   SM_AWAKENED: 'Shout_SM_Awakening', SM_MONARCH_DOMAIN: 'Shout_SM_MonarchDomain', SM_SHADOW_ARMOR: 'Shout_SM_ShadowArmor',
   SM_DEVOTION: 'Shout_SM_Devotion', SM_KAEL: 'kael', SM_KAEL_BANNER: 'Shout_SMS_KaelBanner', SM_KAEL_OATH: 'Shout_SMS_KaelOath',
   SM_KAEL_MEMORY_1: 'kael', SM_KAEL_MEMORY_2: 'kael', SM_KAEL_MEMORY_3: 'kael',
-  SM_LEGACY: 'legacy', SM_ODDO: 'oddo', SM_FOOTNOTE: 'footnote', SM_LANTERN: 'lantern',  // the shard gifts themselves have no icon (Legacy.lua)
+  SM_LEGACY: 'legacy', SM_ODDO: 'oddo', SM_ODDO_LOOK: 'oddo', SM_RANK_VETERAN: 'rank_veteran', SM_RANK_NAMED: 'rank_named', SM_FOOTNOTE: 'footnote', SM_LANTERN: 'lantern',  // the shard gifts themselves have no icon (Legacy.lua)
 };
 // Set statuses (SMSET_<SET>_*) take the set emblem unless listed above.
 const statusKey = (name) => STATUS_KEYS[name] || (/^SMSET_([A-Z]+)_/.test(name) ? 'set_' + name.match(/^SMSET_([A-Z]+)_/)[1].toLowerCase() : null);
@@ -160,6 +164,12 @@ const ITEMS = {
   ARM_SM_MonarchRing: I('a royal signet ring with a crowned violet gem', 'sovereign'),
   ARM_SM_FirstEye: I('an amulet shaped like an open eye with a violet glowing iris', 'sovereign'),
   ARM_SM_RulerBelt: I('a royal belt with a crown buckle', 'sovereign'),
+  // Quest rewards and quest items (1.5.5)
+  WPN_SM_OddoQuill: I('a thin steel stiletto shaped like a writing quill with an ink-stained feather grip and an ink drop on its tip', 'dusk'),
+  WPN_SM_KaelSword: I('a worn knight bastard sword with a crimson wrapped grip and a small tower crest on the crossguard', 'crimson'),
+  lore_page: I('a single torn page of old parchment with neat handwritten lines and a wax seal of a tower under a crescent moon', 'dusk'),
+  lore_letter: I('a folded old letter with a torn bottom edge and a broken plain wax seal, written in a neat cold hand', 'dusk'),
+  lore_shard: I('a small jagged shard of dark glowing violet crystal with a faint memory image swirling inside', 'sovereign'),
 };
 
 // Skills of the shadows themselves (SMS_*).
@@ -171,6 +181,8 @@ const SHADOW_SKILLS = {
   Target_SMS_Corrode: S('a black hand casting a sickly green and violet corrosive curse that melts metal'),
   Target_SMS_Mend: S('pale lilac glowing threads stitching together a cracked black heart'),
   Target_SMS_Devour: S('a gaping black void maw full of teeth swallowing violet soul wisps'),
+  Target_SMS_OddoFootnote: O('a quill pen stabbing down and leaving a dripping ink asterisk mark on a dark enemy silhouette'),
+  Target_SMS_OddoRewrite: O('a quill pen rewriting a torn page whole again, glowing ink lines mending the tears'),
   Target_SMS_KaelStrike: K('a blackened steel knight bastard sword cleaving down with a blazing crimson edge, red sparks'),
   Shout_SMS_KaelBanner: K('a tattered crimson war banner with a golden tower emblem planted on a spear, flapping'),
   Shout_SMS_KaelOath: K('a black steel knight gauntlet gripping a sword hilt planted point down, crimson glowing oath runes around'),

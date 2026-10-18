@@ -63,6 +63,14 @@ Ext.RegisterOsirisListener("CharacterKilledBy", 3, "after", function(defender, a
         local okb, boss = pcall(Osi.IsBoss, d)
         if d and ((okb and boss == 1) or SM.Level(d) >= SM.Level(g) + 2) then extra = 1 end
     end
+    -- Oddo on the field (user 2026-10-18): the Chronicler writes the deeds down – every 4th victory counts double.
+    local owner, rec = SM.RecOf(g)
+    if rec ~= nil and rec.Unique == nil and ((rec.Kills or 0) + 1) % 4 == 0 then
+        for _, s in ipairs(SM.LiveShadows(owner)) do
+            local _, r = SM.RecOf(s)
+            if r ~= nil and r.Unique == "ODDO" then extra = extra + 1 break end
+        end
+    end
     local ok, err = pcall(SM.AddKill, g, extra)
     if not ok then SM.Log("rank error:", err) end
 end)

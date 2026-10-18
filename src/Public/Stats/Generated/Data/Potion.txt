@@ -3,6 +3,7 @@ type "Potion"
 data "Act" "1"
 data "Act part" "0"
 data "PoisonResistance" "50"
+data "DamageBoost" "-15"
 data "ArmorBoost" "10"
 data "MagicArmorBoost" "10"
 

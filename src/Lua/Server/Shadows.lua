@@ -223,6 +223,22 @@ local function ArmKael(summon, owner)
         end
     end
 end
+-- Oddo's quill (rolled from its table at the Sovereign's level), removed with him like Kael's arms.
+local function ArmOddo(summon, owner)
+    -- the body's staff was just taken off, but in this tick the game still counts it equipped: check the tag, not the slot
+    local w = Osi.CharacterGetEquippedItem(summon, "Weapon")
+    if w ~= nil and not string.find(w, "NULL_", 1, true) and Osi.IsTagged(w, "SM_KAEL_GEAR") == 1 then return end
+    local x, y, z = Osi.GetPosition(summon)
+    local bag = Osi.CreateItemTemplateAtPosition("244deb74-a42b-44b3-94b1-a7fe3620b98e", x, y - 5, z)
+    Osi.GenerateTreasure(bag, "ST_SM_OddoQuill", SM.Level(owner), owner)
+    for _, it in ipairs(Ext.GetItem(bag):GetInventoryItems()) do
+        Osi.NRD_ItemSetIdentified(it, 1)
+        Osi.SetTag(it, "SM_KAEL_GEAR")  -- the tag of a shadow's own gear (removed when it leaves)
+        Osi.ItemToInventory(it, summon, 1, 0, 0)
+        Osi.CharacterEquipItem(summon, it)
+    end
+    Osi.ItemRemove(bag)
+end
 function SM.DisarmKael(g)
     for _, slot in ipairs({ "Weapon", "Shield" }) do
         local it = Osi.CharacterGetEquippedItem(g, slot)
@@ -242,9 +258,10 @@ local function Dress(summon, owner, rec)
         Osi.ApplyStatus(summon, "SM_ODDO", -1.0, 1, owner)
         Osi.ApplyStatus(summon, "SM_ODDO_LOOK", -1.0, 1, owner)
         Osi.SetTag(summon, "SM_ODDO")
-        -- the scribe's body came with a staff and its skill: he fights with his own (ink) skills only
+        -- the scribe's body came with a staff and its skill: off with it, his own quill instead
         local w = Osi.CharacterGetEquippedItem(summon, "Weapon")
-        if w ~= nil and not string.find(w, "NULL_", 1, true) then pcall(Osi.ItemRemove, w) end
+        if w ~= nil and not string.find(w, "NULL_", 1, true) and Osi.IsTagged(w, "SM_KAEL_GEAR") == 0 then pcall(Osi.ItemRemove, w) end
+        ArmOddo(summon, owner)
     elseif rec.Unique == "KAEL" then
         -- Sir Kael Orven: the only crimson shadow (SM_KAEL: crimson skin and flames, his own skills), called by name.
         Osi.ApplyStatus(summon, "SM_KAEL", -1.0, 1, owner)
@@ -463,7 +480,7 @@ end
 -- (Nexus bug, 1.5.0: ~850 XP per dismissed shadow).
 local NO_KILLER = "NULL_00000000-0000-0000-0000-000000000000"
 function SM.Unsummon(g)
-    if Osi.IsTagged(g, "SM_KAEL") == 1 then SM.DisarmKael(g) end  -- his arms never become loot
+    SM.DisarmKael(g)  -- a shadow's own gear (Kael's arms, Oddo's quill) never becomes loot
     Osi.CharacterDie(g, 0, "None", NO_KILLER)  -- "Physical" left a pool of blood; a shadow has none
 end
 

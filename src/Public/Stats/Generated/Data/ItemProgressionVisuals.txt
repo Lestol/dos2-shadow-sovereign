@@ -334,6 +334,12 @@ add levelgroup 0,0,"All"
 add rootgroup "092b9b0d-9b22-4176-a890-07c6f6b9e3f8",""
 add namegroup "ARM_SM_RulerBelt","","Item_ARM_Metal_Belt_A"
 
+new itemgroup "WPN_SM_OddoQuill"
+
+add levelgroup 0,0,"All"
+add rootgroup "70f43374-543f-4c08-bc73-f739e223c10d",""
+add namegroup "WPN_SM_OddoQuill","","Item_WPN_Human_Normal_Mercygiver_A"
+
 new itemgroup "WPN_SM_KaelSword"
 
 add levelgroup 0,0,"All"

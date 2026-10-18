@@ -72,7 +72,7 @@ const BOOK_LIST = [
   // Утилита
   ['Shout_SM_CallMerchant', 'Зов теневого торговца', 'Summoning 2', 2],
 ];
-const BOOK_VALUE = { 1: 150, 2: 600, 3: 1500, 4: 3000 };
+const BOOK_VALUE = { 1: 120, 2: 350, 3: 750, 4: 2500 };  // like vanilla skillbooks of the same tier (2026-10-18; was 150/600/1500/3000)
 const BOOKS = BOOK_LIST.map(([skill, name, req, act]) => ({ skill, name, school: 'Summoning', req, act, value: BOOK_VALUE[act] }));
 
 // Class gear per act comes from tools/gengear.js (writes the stats files too).
@@ -183,6 +183,7 @@ require('./matforge.js')(STAGE, MOD.folder);
 // 1c. Shadow-styled icons (tools/iconforge.js): every vanilla icon our skills, statuses, item visuals and books use
 //     is restyled into our own atlas SM_Icons; the references are swapped to SMI_<vanilla name>.
 const BOOK_ICONS = {};  // skill -> SMA_book_<skill> (cover painted by tools/iconcut.js)
+const LORE_ICONS = {};  // quest items: lore_page / lore_letter / lore_shard -> SMA_<key> when painted
 const ICON_MAP = (() => {
   const dir = path.join(STAGE, PUB, 'Stats', 'Generated', 'Data');
   const statFiles = fs.readdirSync(dir).filter((f) => /^(Skill|Status)_/.test(f));
@@ -200,6 +201,7 @@ const ICON_MAP = (() => {
   };
   const { statusKey, skillKey } = require('./iconprompts.js');
   for (const b of BOOKS) BOOK_ICONS[b.skill] = ownIcon('book_' + b.skill);
+  for (const k of ['lore_page', 'lore_letter', 'lore_shard']) LORE_ICONS[k] = ownIcon(k);  // quest items (LORE_READ)
   for (const f of statFiles) {
     const p = path.join(dir, f);
     const t = fs.readFileSync(p, 'utf8').split(/(?=^new entry )/m).map((b) => {
@@ -239,8 +241,9 @@ for (const b of BOOKS) {
 // Lore books (src/Lore/lore.js, canon in docs/LORE.md): readable books sold by the shadow merchants.
 const LORE = require(path.join(ROOT, 'src', 'Lore', 'lore.js'));
 // Everything readable: the lore books (sold) and the quest's memory shards (dropped by elite shadows, ShadowQuest.lua).
-const LORE_READ = [...LORE.BOOKS, ...LORE.SHARDS.map((x) => ({ id: 'Shard' + x.n, title: x.title, text: x.text, icon: 'Item_LOOT_Source_Orb_White', value: 0 })),
-  ...LORE.ACT1.PAGES.map((p) => ({ id: 'Page' + p.n, title: p.title, text: p.text, icon: p.n === 7 ? 'Item_BOOK_Letter_A' : 'Item_BOOK_Parchment_ABC', value: 0 }))];
+// Painted icons of the quest items when there are any (src/Icons/lore_*.png), else vanilla.
+const LORE_READ = [...LORE.BOOKS, ...LORE.SHARDS.map((x) => ({ id: 'Shard' + x.n, title: x.title, text: x.text, icon: LORE_ICONS.lore_shard || 'Item_LOOT_Source_Orb_White', value: 0 })),
+  ...LORE.ACT1.PAGES.map((p) => ({ id: 'Page' + p.n, title: p.title, text: p.text, icon: p.n === 7 ? (LORE_ICONS.lore_letter || 'Item_BOOK_Letter_A') : (LORE_ICONS.lore_page || 'Item_BOOK_Parchment_ABC'), value: 0 }))];
 const loreStat = (b) => 'LORE_SM_' + b.id;
 for (const b of LORE_READ) {
   objectTxt += `new entry "${loreStat(b)}"\ntype "Object"\nusing "Gen_Book"\ndata "RootTemplate" "${uuidFrom('lore:' + b.id)}"\n` +

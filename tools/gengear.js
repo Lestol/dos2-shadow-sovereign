@@ -14,6 +14,11 @@ const TIER_LEVEL = { 1: 1, 2: 4, 3: 9, 4: 13 };
 // The base entries ask for Intelligence/Strength/Finesse (scaled by level); the Monarch builds Memory and Constitution.
 const REQUIREMENTS = 'Constitution 0';
 
+// Shop price: the game multiplies the base Value by level and rarity (ours roll Divine). The old values (120–2800)
+// came out 10–40x vanilla at the trader (bench_prices 2026-10-18: a tier-4 sword 61 448 gold, vanilla Divine 270–1650).
+// The listed values keep their order; the base is their square root (tier 1 ~ vanilla, tier 4 ~ a vanilla Divine).
+const gearValue = (v) => Math.max(10, Math.round(Math.sqrt(v)));  // /15 still left tier 4 at 3-5x vanilla
+
 const STAFF_A = ['14ecb80a-152b-40e1-8603-49239a035b6d', 'Item_WPN_Humans_Staff_2H_A'];
 const STAFF_B = ['1a1ce704-9398-4670-83d0-866a604b8401', 'Item_WPN_Elves_Staff_2H_B'];
 const STAFF_C = ['30f84930-88f0-48dd-8ab7-1bb6fe0b7437', 'Item_WPN_Elves_Staff_2H_A'];
@@ -196,7 +201,11 @@ const ITEMS = [
   ['ARM_SM_RulerBelt', 'Armor', '_Belts', 1, 4, 1800, ...PLATE_BELT, 'Пояс Повелителя теней',
     'Знак власти над бесконечным войском.',
     { Leadership: 2, MemoryBoost: 1 }],
-  // ===== Quest (tier 'Q': never sold; ShadowQuest.lua gives it when Sir Kael is set free, table ST_SM_KaelSword) =====
+  // ===== Quest (tier 'Q': never sold, MinLevel 1 – a reward at any level; MinLevel 13 made the table give nothing below
+  // 13, found 2026-10-18; ST_SM_<name> tables) =====
+  ['WPN_SM_OddoQuill', 'Weapon', '_Daggers', 1, 'Q', 400, '70f43374-543f-4c08-bc73-f739e223c10d', 'Item_WPN_Human_Normal_Mercygiver_A', 'Перо летописца',
+    'Тонкий стальной стилет, заточенный как перо. Оддо уверяет, что пишет им. Оддо врёт: он им колет.',
+    { 'Damage Type': 'Physical', CriticalChance: 10 }],
   ['WPN_SM_KaelSword', 'Weapon', '_Swords', 1, 'Q', 2500, '374cf6c2-3606-49a9-875b-be0adf103807', 'Item_WPN_Human_Normal_BastardSword_A', 'Меч сира Каэла',
     'Меч командира стражи Иссара. Он стоял у ворот павшего королевства тысячу лет и теперь стоит рядом с вами. Даёт навык «Знамя Иссара».',
     { 'Damage Type': 'Physical', Summoning: 1, Leadership: 1, ConstitutionBoost: 2, DamageBoost: 15, CriticalChance: 5, Skills: 'Shout_SM_IssarBanner', RuneSlots: 1 }],
@@ -295,6 +304,7 @@ const EN_ITEMS = {
   ARM_SM_ShadowStep: ['Shadowstep', 'Steps in these boots leave no tracks – only shadows.'],
   WPN_SM_DragonStaff: ['Staff of Draconic Fury', 'Carved from the bone of an ancient dragon. Grants the skill “Shadow Burst”.'],
   WPN_SM_DragonFang: ['Fang of the Ancient Dragon', 'The fang of a dragon before whom whole armies fell.'],
+  WPN_SM_OddoQuill: ['The Chronicler\'s Quill', 'A thin steel stiletto sharpened like a quill. Oddo insists he writes with it. Oddo lies: he stabs with it.'],
   WPN_SM_KaelSword: ['Sword of Sir Kael', "The sword of the captain of Issar's guard. It stood at the gate of the fallen kingdom for a thousand years, and now it stands beside you. Grants the skill “Banner of Issar”."],
   WPN_SM_FirstBlade: ['Blade of the First Sovereign', "The sword of Daeron, the first Shadow Sovereign. It knows the hand of its heir: a strike with the blade has a 25% chance to crack the enemy's armour (−20% physical armour and resistance for 2 turns). Grants the skill “Sovereign's Execution”."],
   WPN_SM_AbyssRift: ['Rift of the Abyss', 'A jagged blade from the deepest dark. Its blow cracks any armour. Grants the skill “Armour Break”.'],
@@ -334,7 +344,7 @@ const OWN_MODEL = Object.fromEntries(Object.values(require('./weaponforge.js').M
 for (const [id, type, base, act, tier, value, vanillaRoot, icon, name, desc, boosts] of ITEMS) {
   const rootgroup = OWN_MODEL[id] || vanillaRoot;
   const lines = [`new entry "${id}"`, `type "${type}"`, `using "${base}"`, `data "ItemGroup" "${id}"`, `data "Act part" "1"`,
-    `data "MinLevel" "${TIER_LEVEL[tier] || TIER_LEVEL[4]}"`, `data "Value" "${value}"`, `data "Requirements" "${REQUIREMENTS}"`]
+    `data "MinLevel" "${TIER_LEVEL[tier] || 1}"`, `data "Value" "${gearValue(value)}"`, `data "Requirements" "${REQUIREMENTS}"`]
     .concat(Object.entries(boosts).map(([k, v]) => `data "${k}" "${v}"`));
   const block = lines.join('\n') + '\n\n';
   if (type === 'Weapon') weapon += block; else if (type === 'Shield') shield += block; else armor += block;

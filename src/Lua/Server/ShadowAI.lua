@@ -564,3 +564,28 @@ Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "after", function(obj)
     local ok, err = pcall(Act, g)
     if not ok then SM.Log("AI error:", err) end
 end)
+
+-- The army draws the enemy (user decision 2026-10-18, balance «Б»): the game's AI sent every blow at the Sovereign
+-- and the shadows fought untouched (benchmark: 0 hits on shadows in a whole fight). At the start of an enemy's turn
+-- a shadow standing near him provokes him for that turn (vanilla TAUNTED) – not always, so the Sovereign is not safe.
+local DRAW_CHANCE = 45   -- % (60 kept every blow off the Sovereign in the benchmark)
+local DRAW_RADIUS = 6    -- m: a shadow this close to the enemy can draw him
+Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "before", function(obj)
+    local ok, err = pcall(function()
+        local e = SM.Guid(obj)
+        if e == nil or Osi.IsTagged(e, "SM_SHADOW") == 1 or Osi.CharacterIsInCombat(e) == 0 then return end
+        if Osi.HasActiveStatus(e, "TAUNTED") == 1 or math.random(1, 100) > DRAW_CHANCE then return end
+        local best, bestD = nil, DRAW_RADIUS + 0.01
+        for _, g in ipairs(Around(e, DRAW_RADIUS, true)) do
+            if Osi.IsTagged(g, "SM_SHADOW") == 1 and SM.Hurtable(g) and not SM.IsManual(g) then
+                local d = Dist(e, g)
+                if d < bestD then best, bestD = g, d end
+            end
+        end
+        if best then
+            Osi.ApplyStatus(e, "TAUNTED", 6.0, 1, best)
+            SM.Log("AI DRAW", string.sub(best, 1, 8), "draws", string.sub(e, 1, 8))
+        end
+    end)
+    if not ok then SM.Log("AI error:", err) end
+end)

@@ -13,7 +13,7 @@ const SMOKE = MAT('SM_Mat_ShadowSmoke');
 const STATUSES = [
   // Shadows
   ['SM_SHADOW', 'Тень Повелителя', 'Солдат теневого войска. Сражается сам за своего Повелителя.', 'Skill_Summoning_ShadowInfusion', 'Purple',
-    { PoisonResistance: 50, ArmorBoost: 10, MagicArmorBoost: 10 }, { MaterialType: 'Replacement', Material: SKIN, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
+    { PoisonResistance: 50, DamageBoost: -15, ArmorBoost: 10, MagicArmorBoost: 10 }, { MaterialType: 'Replacement', Material: SKIN, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
   ['SM_SHADOW_ELITE', 'Элитная тень', 'Тень, пленённая из могучего врага: её воля не до конца растворилась во тьме.', 'Skill_Summoning_ShadowInfusion', 'Purple',
     { PoisonResistance: 50, DamageBoost: 25, VitalityBoost: 25, ArmorBoost: 25, MagicArmorBoost: 25 }, { StatusEffect: 'RS3_FX_Char_ElementalDevil_Shadow_A_01:Dummy_BodyFX', MaterialType: 'Overlay', Material: SMOKE, MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'Yes', MaterialApplyNormalMap: 'No' }],
   ['SMT_WARRIOR', 'Теневой воин', 'Тень человека. Раскалывает броню ударами оружия.', 'Skill_Warrior_CripplingBlow', 'Purple',

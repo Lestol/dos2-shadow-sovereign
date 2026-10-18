@@ -279,6 +279,8 @@ Ext.RegisterListener("BeforeCharacterApplyDamage", function(target, attacker, hi
         if hit.HitWithWeapon and g ~= nil and SM.Guid(g) == SM.Guid(Osi.CharacterGetHostCharacter()) then
             cur.strikes = cur.strikes + 1
         end
+        local tg = target and target.MyGuid
+        if tg ~= nil then cur.ev[#cur.ev + 1] = { "attacked", SM.Guid(tg), g and SM.Guid(g) or nil } end
     end)
 end)
 
@@ -1475,6 +1477,51 @@ T.Add("korvin_wander", function(t)
     for _, g in ipairs(SM.Vars().Act1.Helpers or {}) do pcall(Osi.SetOnStage, g, 0) end
 end)
 
+-- 1.5.5: Oddo holds his quill (gone with him, never loot); with him on the field every 4th victory counts double.
+T.Add("oddo_quill", function(t)
+    local h = t:Host()
+    local function oddo() for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "ODDO" then return e end end end
+    local e = oddo()
+    t:Need(e ~= nil, "Oddo in the army (run act1_lantern first)")
+    t:Dismiss() t:Wait(800)
+    SM.SummonOne(h, e.Rec) t:Wait(2500)
+    e = oddo()
+    t:Need(e.Summon ~= nil, "Oddo on the field")
+    local function quill()
+        local w = Osi.CharacterGetEquippedItem(e.Summon, "Weapon")
+        return w ~= nil and not string.find(w, "NULL_", 1, true) and Ext.GetItem(w) ~= nil and Ext.GetItem(w).StatsId == "WPN_SM_OddoQuill"
+    end
+    if not t:Soon(quill, 5000) then
+        local w = Osi.CharacterGetEquippedItem(e.Summon, "Weapon")
+        local inv = {}
+        for _, it in ipairs(Ext.GetCharacter(e.Summon):GetInventoryItems()) do inv[#inv + 1] = Ext.GetItem(it).StatsId end
+        t:Note("Oddo " .. string.sub(e.Summon, 1, 8) .. " weapon " .. tostring(w and Ext.GetItem(w) and Ext.GetItem(w).StatsId) .. ", inventory " .. table.concat(inv, ","))
+    end
+    t:Check(quill(), "Oddo holds the Chronicler's Quill")
+    t:Check(Osi.CharacterHasSkill(e.Summon, "Projectile_StaffOfMagus") == 0, "no borrowed staff skill")
+    -- ranks: a plain shadow beside him, kills 1..4 – the 4th counts double
+    local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 6, dist = 3, angle = 200 })
+    Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse")
+    SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0) t:Wait(1500)
+    local g, rec
+    for _, x in ipairs(SM.ArmyList(h)) do if x.Rec.Unique == nil and x.Summon then g, rec = x.Summon, x.Rec end end
+    t:Need(g ~= nil, "a plain shadow beside Oddo")
+    rec.Kills = 0
+    for i = 1, 4 do
+        local v = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 1, dist = 6, angle = 0 })
+        Osi.CharacterDie(v, 0, "Physical", g)
+        t:Until(function() return Osi.CharacterIsDead(v) == 1 end, 4000, "victim " .. i)
+        t:Wait(300) pcall(Osi.SetOnStage, v, 0)
+    end
+    t:Check(rec.Kills == 5, "4 victories with Oddo on the field count as 5 (" .. tostring(rec.Kills) .. ")")
+    -- he leaves: the quill is gone
+    SM.DismissOne(h, e.Summon) t:Wait(1500)
+    local left = 0
+    for _, it in ipairs(Ext.GetAllItems and Ext.GetAllItems() or {}) do if Ext.GetItem(it) and Ext.GetItem(it).StatsId == "WPN_SM_OddoQuill" then left = left + 1 end end
+    t:Check(left == 0, "the quill left with him (" .. left .. " in the world)")
+end)
+
 -- 1.5.5: a story shadow can be steered by the player («Смотр войска» → «Управлять самому») and handed back.
 T.Add("manual_control", function(t)
     local h = t:Host()
@@ -1543,6 +1590,92 @@ T.Add("gift_flat", function(t)
     for _, lvl in ipairs({ 6, 13, 14, 20, 25, 30 }) do
         t:Level(lvl) t:Wait(1500)
         gift("level " .. SM.Level(h))
+    end
+end)
+
+-- Balance benchmark (not in regress): the hero at level 10 with Summoning 3 and three shadows (warrior, hunter,
+-- guardian) against four magisters of his level. The hero only ends turns – the army fights alone. Notes rounds, the
+-- shadows lost and the damage the army took, three times for an average.
+T.Add("bench_balance", function(t)
+    local h = t:Host()
+    t:Level(10)
+    if Osi.CharacterGetAbility(h, "Summoning") < 3 then Osi.CharacterAddAbility(h, "Summoning", 3 - Osi.CharacterGetAbility(h, "Summoning")) end
+    -- brother Korvin (act 1) appears on this beach with the first bound shadow and drew the enemies' blows: not here
+    Osi.GlobalSetFlag("SM_LanternHint")
+    local a1 = SM.Vars().Act1
+    if a1 and a1.Korvin and SM.Exists(a1.Korvin) then pcall(Osi.SetOnStage, a1.Korvin, 0) end
+    for run = 1, 3 do
+        t:Dismiss() t:Wait(800)
+        SM.Vars().Shadows[h] = {}
+        for i, tpl in ipairs({ "7212fd4c-a5ec-42ef-b637-9b1d72da5656", "04866ad8-3d06-444c-8596-6bb609de0e50", "1e024c1e-45be-4492-bcaf-39a47f20e682" }) do
+            local c = t:Spawn(tpl, { level = 10, dist = 3, angle = i * 100 })
+            Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+            t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse")
+            SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0) t:Wait(600)
+        end
+        t:Wait(1000)
+        local mine = SM.LiveShadows(h)
+        local enemies = {}
+        for i = 1, 4 do enemies[i] = t:Spawn(i % 2 == 0 and "04866ad8-3d06-444c-8596-6bb609de0e50" or "7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 4, angle = (i - 2.5) * 25, faction = "Evil NPC" }) end
+        t.turnWait = 240000
+        local function left() local n = 0 for _, e in ipairs(enemies) do if Osi.CharacterIsDead(e) == 0 then n = n + 1 end end return n end
+        local rounds, tries = 0, 0
+        while left() > 0 and rounds < 12 and tries < 6 do  -- the hero stands aside: re-enter if the fight drops him
+            local first
+            for _, e in ipairs(enemies) do if Osi.CharacterIsDead(e) == 0 then first = e break end end
+            rounds = rounds + t:Fight(first, 12 - rounds, function(t) end)
+            tries = tries + 1
+        end
+        local alive, lost = 0, 0
+        for _, e in ipairs(enemies) do if Osi.CharacterIsDead(e) == 0 then alive = alive + 1 end end
+        for _, g in ipairs(mine) do if not SM.IsAlive(g) then lost = lost + 1 end end
+        local hp = {}
+        for _, g in ipairs(mine) do
+            local c = Ext.GetCharacter(g)
+            hp[#hp + 1] = SM.IsAlive(g) and c and string.format("lvl %d %d%%", c.Stats.Level, math.floor(c.Stats.CurrentVitality * 100 / math.max(1, c.Stats.MaxVitality))) or "dead"
+        end
+        local mineSet = {}
+        for _, g in ipairs(mine) do mineSet[g] = true end
+        local hits = 0
+        for _, ev in ipairs(cur.ev) do if ev[1] == "attacked" and mineSet[ev[2]] then hits = hits + 1 end end
+        local enemySet = {}
+        for _, e in ipairs(enemies) do enemySet[e] = true end
+        local byEnemy, onHero, onOther = 0, 0, 0
+        for _, ev in ipairs(cur.ev) do
+            if ev[1] == "attacked" and ev[3] and enemySet[ev[3]] then
+                byEnemy = byEnemy + 1
+                if ev[2] == h then onHero = onHero + 1 elseif not mineSet[ev[2]] then onOther = onOther + 1 end
+            end
+        end
+        t:Note(string.format("enemy hits: %d (on the hero %d, on others %d); enemy turns: %d", byEnemy, onHero, onOther, cur.enemyTurns or 0))
+        local el = enemies[1] and Ext.GetCharacter(enemies[1])
+        t:Note(string.format("run %d: %d rounds, enemies left %d (lvl %s), shadows lost %d of %d, shadows hp %s, hits on shadows %d", run, rounds, alive, el and el.Stats.Level or "?", lost, #mine, table.concat(hp, " / "), hits))
+        for _, e in ipairs(enemies) do if Osi.CharacterIsDead(e) == 0 then pcall(Osi.SetOnStage, e, 0) end end
+        t:Wait(2000)
+    end
+end)
+
+-- Prices (not in regress): the gold value of one class item per tier, rolled at the tier's level, next to vanilla
+-- items of the same level and rarity (a sword and a chest piece rolled Legendary from the vanilla treasure tables).
+T.Add("bench_prices", function(t)
+    local h = t:Host()
+    local function value(it) local ok, v = pcall(Osi.ItemGetGoldValue, it) return ok and v or -1 end
+    local function rarity(it) local i = Ext.GetItem(it) return i and i.Stats and i.Stats.ItemTypeReal or "?" end
+    for _, p in ipairs({ { 4, "WPN_SM_DuskBlade" }, { 4, "ARM_SM_DuskCoat" }, { 9, "WPN_SM_CrimsonSword" }, { 9, "ARM_SM_CrimsonCuirass" },
+                         { 13, "WPN_SM_SwarmSting" }, { 13, "ARM_SM_SwarmCarapace" }, { 16, "WPN_SM_FirstBlade" }, { 16, "ARM_SM_MonarchCloak" } }) do
+        t:Level(p[1])
+        local it = t:Gear(p[2])
+        if it then t:Note(string.format("level %d %s: %d gold (%s)", SM.Level(h), p[2], value(it), rarity(it))) pcall(Osi.ItemRemove, it) end
+    end
+    -- vanilla: Legendary weapons/armour from the game's own tables at the same levels
+    local x, y, z = Osi.GetPosition(h)
+    for _, lvl in ipairs({ 9, 13, 16 }) do
+        local bag = Osi.CreateItemTemplateAtPosition("244deb74-a42b-44b3-94b1-a7fe3620b98e", x, y - 5, z)
+        for _ = 1, 6 do Osi.GenerateTreasure(bag, "ST_WeaponLegendary", lvl, h) Osi.GenerateTreasure(bag, "ST_ArmorLegendary", lvl, h) end
+        for _, it in ipairs(Ext.GetItem(bag):GetInventoryItems()) do
+            t:Note(string.format("vanilla level %d %s: %d gold (%s)", lvl, Ext.GetItem(it).StatsId, value(it), rarity(it)))
+        end
+        Osi.ItemRemove(bag)
     end
 end)
 

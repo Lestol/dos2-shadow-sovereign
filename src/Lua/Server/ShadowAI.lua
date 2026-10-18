@@ -46,7 +46,7 @@ local defendAround = nil  -- set during a DEFEND turn: enemies must stand within
 local function Around(shadow, radius, wantEnemy)
     local out = {}
     for _, g in pairs(Ext.GetAllCharacters()) do
-        if g ~= shadow and Osi.CharacterIsDead(g) == 0 and Dist(shadow, g) <= radius then
+        if g ~= shadow and Osi.CharacterIsDead(g) == 0 and Dist(shadow, g) <= radius and SM.OnStage(g) then
             local enemy = Osi.CharacterIsEnemy(shadow, g) == 1
             -- Enemies the shadows cannot hurt (invulnerable, orbs/objects) are not targets.
             if enemy == wantEnemy and not (enemy and defendAround and Dist(defendAround, g) > 8) and not (enemy and not SM.Hurtable(g)) then

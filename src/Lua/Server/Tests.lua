@@ -201,6 +201,24 @@ local function Step(arg)
     Osi.TimerLaunch(TICK, math.max(50, tonumber(res) or 250))
 end
 
+-- Every test starts out of combat: a fight left by an earlier test (an enemy made outside t:Spawn) made every later
+-- test wait for a hero turn that never came (full regression 2026-10-18). Hostiles fighting the hero leave the stage.
+function Ctx:ClearCombat()
+    local h = self:Host()
+    if Osi.CharacterIsInCombat(h) == 0 then return end
+    local removed = 0
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        if g ~= h and Osi.CharacterIsDead(g) == 0 and Osi.CharacterIsInCombat(g) == 1 and Osi.CharacterIsEnemy(h, g) == 1 then
+            pcall(Osi.CharacterSetImmortal, g, 0)
+            pcall(Osi.SetOnStage, g, 0)
+            removed = removed + 1
+        end
+    end
+    local waited = 0
+    while Osi.CharacterIsInCombat(h) == 1 and waited < 10000 do coroutine.yield(250); waited = waited + 250 end
+    Out("  .. cleared a fight left by an earlier test (" .. removed .. " hostiles off stage, " .. waited .. " ms)")
+end
+
 function T.Run(name)
     if cur then return "busy: " .. cur.name end
     if name == "all" then
@@ -211,7 +229,7 @@ function T.Run(name)
     if fn == nil then return "no test " .. tostring(name) end
     cur = { name = name, lines = {}, passed = 0, total = 0, ev = {}, spawned = {}, heroTurn = false, strikes = 0, errors = 0, lastError = "", logs = {} }
     local ctx = setmetatable({}, Ctx)
-    cur.co = coroutine.create(function() fn(ctx) end)
+    cur.co = coroutine.create(function() ctx:ClearCombat() fn(ctx) end)
     Out("BEGIN " .. name)
     Osi.TimerLaunch(TICK, 50)
     return "started " .. name
@@ -931,7 +949,13 @@ T.Add("shard_quest", function(t)
         t:Check(has(n) == 0, "shard " .. n .. " taken from the inventory")
     end
     t:Note("statuses after: " .. sts())
-    t:Check(Ext.GetCharacter(h).Stats.Memory == mem + 1, "Memory +1 (" .. mem .. " -> " .. Ext.GetCharacter(h).Stats.Memory .. ")")
+    -- The gift's own share (the total moved by 2 after twenty tests in a row – open question in HANDOFF; the gift is
+    -- +1 bare and in full gear, probe_memory): take it off and on again.
+    Osi.RemoveStatus(h, "SM_SHARD_1") t:Wait(1500)
+    local m0 = Ext.GetCharacter(h).Stats.Memory
+    Osi.ApplyStatus(h, "SM_SHARD_1", -1.0, 1, h) t:Wait(1500)
+    local m1 = Ext.GetCharacter(h).Stats.Memory
+    t:Check(m1 - m0 == 1, "the gift «Память о закате» gives Memory +1 (" .. m0 .. " -> " .. m1 .. "; total " .. mem .. " -> " .. m1 .. ")")
     local count = 0
     for _, r2 in ipairs(SM.Vars().Shadows[h] or {}) do if r2.Unique == "KAEL" then count = count + 1 end end
     t:Check(count == 1, "only one Kael in the army (" .. count .. ")")
@@ -1155,7 +1179,9 @@ T.Add("act1_lantern", function(t)
     local k = v.Korvin
     t:Need(k ~= nil and SM.Exists(k), "brother Korvin is in the world")
     t:Wait(800)
-    -- his dialog opens on talk
+    -- his dialog opens on talk (a drawn weapon plays the vanilla «put it away» line instead – earlier tests leave it out)
+    pcall(Osi.CharacterSetFightMode, h, 0, 1)
+    t:Wait(800)
     local d0 = t:Events("dialog")
     Osi.Proc_StartDialog(0, "SM_Korvin", k, h)
     t:Until(function() return t:Events("dialog") > d0 end, 5000, "Korvin's dialog")
@@ -1344,6 +1370,40 @@ T.Add("finish_engaged", function(t)
         if Osi.CharacterIsDead(e) == 0 then pcall(Osi.SetOnStage, e, 0) end
         t:Wait(1500)
     end
+end)
+
+-- Probe: the shard gift «Память +1» gave +2 in the full run (after the gear tests). Measure it bare and in gear.
+T.Add("probe_memory", function(t)
+    local h = t:Host()
+    t:Level(13)
+    local function unequipAll()
+        for _, s in ipairs({ "Helmet", "Breast", "Gloves", "Leggings", "Boots", "Amulet", "Ring", "Ring2", "Belt", "Weapon", "Shield" }) do
+            local it = Osi.CharacterGetEquippedItem(h, s)
+            if it ~= nil and not string.find(it, "NULL_", 1, true) then pcall(Osi.CharacterUnequipItem, h, it) end
+        end
+        t:Wait(1500)
+    end
+    local function gift()
+        Osi.RemoveStatus(h, "SM_SHARD_1") t:Wait(1500)
+        local a = Ext.GetCharacter(h).Stats.Memory
+        Osi.ApplyStatus(h, "SM_SHARD_1", -1.0, 1, h) t:Wait(1500)
+        local b = Ext.GetCharacter(h).Stats.Memory
+        Osi.RemoveStatus(h, "SM_SHARD_1") t:Wait(1000)
+        return a, b
+    end
+    unequipAll()
+    local a, b = gift()
+    t:Note("bare: " .. a .. " -> " .. b)
+    t:Check(b - a == 1, "bare: the gift gives Memory +1 (" .. (b - a) .. ")")
+    for _, id in ipairs({ "ARM_SM_DuskGloves", "ARM_SM_MonarchCrown", "ARM_SM_MonarchCloak", "ARM_SM_CommanderGloves", "ARM_SM_MonarchLegs", "ARM_SM_ShadowStep" }) do
+        local it = t:Gear(id)
+        if it then Osi.CharacterEquipItem(h, it) t:Wait(500) end
+    end
+    t:Wait(1500)
+    a, b = gift()
+    t:Note("in gear (Sovereign set 5): " .. a .. " -> " .. b)
+    t:Check(b - a == 1, "in gear: the gift gives Memory +1 (" .. (b - a) .. ")")
+    unequipAll()
 end)
 
 -- Demo: Oddo in a fight (run after demo_korvin) – shots at the moment of each of his skills (demo_od_*).

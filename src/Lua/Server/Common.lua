@@ -11,7 +11,9 @@ function SM.Log(...)
     local line = "[ShadowSovereign] " .. table.concat(parts, " ")
     Ext.Print(line)
     logLines[#logLines + 1] = line
-    if #logLines > 300 then
+    -- The whole file is rewritten on every line: players keep it short; a dev run (tests) keeps 3000 so a full
+    -- regression fits (300 lost the start of a cascade).
+    if #logLines > (SM.DevMode and 3000 or 300) then
         table.remove(logLines, 1)
     end
     -- Saved to Documents\Larian Studios\Divinity Original Sin 2 Definitive Edition\Osiris Data\
@@ -78,10 +80,18 @@ end
 -- Can shadows hurt it at all? Invulnerable things, totems and objects posing as characters (orbs, crystals: physical
 -- resistance 100+, no armour to crack) are not targets – hitting them wastes the turn and "Shattered Armour" fails on
 -- them with an engine error.
+-- Characters taken off the stage (story NPCs, removed ones) still exist and keep a position: a shadow ordered to
+-- attack one stood idle the whole turn (2026-10-18). Unknown → treat as on stage.
+function SM.OnStage(g)
+    local ok, on = pcall(Osi.ObjectIsOnStage, g)
+    return not ok or on ~= 0
+end
+
 function SM.Hurtable(g)
     local ch = Ext.GetCharacter(g)
     if ch == nil or ch.Stats == nil then return false end
     if Osi.HasActiveStatus(g, "INVULNERABLE") == 1 then return false end
+    if not SM.OnStage(g) then return false end
     local totem = false
     pcall(function() totem = ch.Totem == true end)
     if totem then return false end

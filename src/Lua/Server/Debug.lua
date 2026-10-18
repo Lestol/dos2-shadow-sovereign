@@ -281,6 +281,7 @@ end)
 
 Ext.RegisterOsirisListener("GameStarted", 2, "after", function(level, editor)
     enabled = Load("ShadowSovereign_dev.txt") ~= nil
+    SM.DevMode = enabled  -- a long log only for development (Common.lua SM.Log)
     if enabled then
         SM.Log("dev bridge on, level", level)
         Osi.TimerLaunch(TIMER, 1000)

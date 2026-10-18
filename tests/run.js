@@ -58,6 +58,26 @@ check('every skill has icon, animation and an effect', Object.entries(entries)
     return p;
   }));
 
+// 2b. Every skill the HERO can get has a painted icon (src/Icons/<key>.png): class skills (not enemy-only) and skills
+// granted by our items – quest rewards and relics too (user note 2026-10-18: Kael's sword gives a skill, so does the
+// Eye of the Watch...). Shadow-only skills (IsEnemySkill) are exempt: the player never sees them on a hotbar.
+{
+  const { skillKey } = require('../tools/iconprompts.js');
+  const ICONS = path.join(__dirname, '..', 'src', 'Icons');
+  const fromItems = new Set();
+  for (const f of ['Weapon.txt', 'Armor.txt', 'Shield.txt']) {
+    const p = path.join(DATA, f);
+    if (fs.existsSync(p)) for (const [, list] of fs.readFileSync(p, 'utf8').matchAll(/data "Skills" "([^"]+)"/g)) list.split(';').forEach((s) => fromItems.add(s.trim()));
+  }
+  const heroSkills = Object.entries(entries)
+    .filter(([n, e]) => e.type === 'SkillData' && /_SMS?_/.test(n) && !e.using && (e.fields.IsEnemySkill !== 'Yes' || fromItems.has(n)))
+    .map(([n]) => n);
+  for (const s of fromItems) if (/_SMS?_/.test(s) && !heroSkills.includes(s)) heroSkills.push(s);
+  check('every skill the hero can get has a painted icon', heroSkills
+    .filter((n) => !fs.existsSync(path.join(ICONS, skillKey(n) + '.png')))
+    .map((n) => `${n}: no src/Icons/${skillKey(n)}.png (iconprompts.js + icongen, or SKILL_ICON_ALIAS)`));
+}
+
 // 3. Names/statuses used by Lua exist (bug: renamed stats id left a stale status in old saves).
 {
   const problems = [];

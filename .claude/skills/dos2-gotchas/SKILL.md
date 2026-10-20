@@ -106,3 +106,10 @@ description: Шпаргалка граблей DOS2 + Script Extender v60 + Osir
 - **«Леди Месть» возит свою команду между картами**: персонаж, созданный на палубе в RC_Main, переезжает с кораблём в
   CoS_Main (там два теневых торговца). Точки на корабле – учитывать, что существо уедет (проверено 2026-10-19).
 - `CharacterTeleportPartiesToTrigger` у лагеря Экстера (ФР #1) запускает его диалог «уходи» – выбрать «2» (уйти), иначе бой.
+- **Кровь при смерти тени – при ЛЮБОМ типе смерти** ("Physical", "None", "Lifetime", даже после SetOnStage 0). Убирать
+  призыв без смерти: `Osi.RemoveTemporaryCharacter(g)` – 0 крови (SM.Unsummon). Мерить кровь – AI-сетка:
+  `Ext.GetAiGrid():GetCellInfo(x, z).AiFlags` содержит "Blood" (`Ext.GetCellInfo` в SE v60 НЕТ; GetSurfaceGroundAt
+  по одной точке под героем промахивался – тест no_blood «проходил», а кровь была).
+- `Osi.OpenMessageBox(char, "любой текст")` показывает окно с кнопкой «Принять» и сырым текстом (не только ключом) –
+  для сюжетных сообщений (SM.Notify(..., "story")). ShowNotification гаснет за ~3 с.
+- Строй в начале боя: все тени шли в ОДНУ точку (Away от героя) – куча. Слоты шеренгой (ShadowAI ObjectEnteredCombat).

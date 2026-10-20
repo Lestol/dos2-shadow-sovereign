@@ -13,6 +13,7 @@ local WANDER = "SM_KorvinWander"
 local WANDER_RADIUS = 6   -- he walks the beach around his spot ("бродит на берегу")
 local WANDER_STOP = 5     -- the heir closer than this: he stops and looks at him (easy to click)
 local OUTCOME = "SM_KorvinOutcome"
+local KORVIN_GESTURES = { "use_inspect", "use_loot", "skill_cast_aoe_divine_01_cast" }  -- reads, searches the sand, lantern up
 local PAGES = 7
 local LANTERN_FLARES = 3  -- armour broken three times: the lantern bursts on the third (Poll)
 local LANTERN_HOLDS = 2  -- never the whole army: the player must keep someone to break the armour with
@@ -72,7 +73,7 @@ function SM.OnShadowBound(owner)
     if Osi.GlobalGetFlag("SM_LanternHint") == 1 then return end
     Osi.GlobalSetFlag("SM_LanternHint")
     SM.Quest("SM_Lantern", "SM_Lantern_Hint")
-    Osi.ShowNotification(owner, SM.T("lantern_note"))
+    SM.Notify(owner, SM.T("lantern_note"), "story")
     SM.SpawnKorvin(owner)
 end
 
@@ -90,10 +91,16 @@ local function Wander()
         if Osi.GetDistanceTo(k, owner) < WANDER_STOP then
             pcall(Osi.CharacterPurgeQueue, k)
             pcall(Osi.CharacterLookAt, k, owner, 0)
+        elseif v.KorvinWalked then
+            -- A pause between walks is a moment of his duty, not standing still (user note 2026-10-18): he checks his
+            -- book of forms, looks over the sand, raises the lantern to the dark.
+            v.KorvinWalked = false
+            pcall(Osi.PlayAnimation, k, KORVIN_GESTURES[math.random(#KORVIN_GESTURES)], "")
+            v.Gestures = (v.Gestures or 0) + 1
         else
             local a, r = math.random() * 2 * math.pi, math.random(2, WANDER_RADIUS)
             local x, y, z = Osi.FindValidPosition(home[1] + math.cos(a) * r, home[2], home[3] + math.sin(a) * r, 3.0, k)
-            if x then pcall(Osi.CharacterMoveToPosition, k, x, y, z, 0, "") end
+            if x then pcall(Osi.CharacterMoveToPosition, k, x, y, z, 0, "") v.KorvinWalked = true end
         end
     end
     Osi.TimerLaunch(WANDER, math.random(6000, 10000))
@@ -118,6 +125,8 @@ local function StartFight(owner)
             Osi.CharacterLevelUpTo(h, math.max(1, SM.Level(owner) - 1))
             Osi.SetFaction(h, "Evil NPC")
             Osi.SetTag(h, "SM_KORVIN_HELPER")
+            -- loot (act1.js LOOT): a magister may carry the Order's report to Korvin
+            if SM.Loot and math.random(100) <= SM.Loot.ReportChance then pcall(Osi.ItemTemplateAddTo, SM.Loot.OrderReport, h, 1, 0) end
             v.Helpers[#v.Helpers + 1] = h
         end
     end
@@ -238,7 +247,13 @@ local function Outcome(owner)
     local v = V()
     local k = v.Korvin
     if not Alive(k) then return end
+    -- His keepsake for each ending (act1.js LOOT; gengear.js ARM_SM_WatchLantern, WPN_SM_KorvinStaff).
+    local function Keepsake(what)
+        if what == "book" then pcall(Osi.ItemTemplateAddTo, SM.Loot.KorvinBook, owner, 1, 1)
+        else pcall(SM.GiveGoods, owner, what, SM.Level(owner)) end
+    end
     if Osi.GlobalGetFlag("SM_KorvinSpared") == 1 then
+        Keepsake("ST_SM_WatchLantern")  -- he leaves the lantern to the one who opened it
         Osi.PlayEffect(k, "SM_FX_Emerge", "")
         pcall(Osi.SetOnStage, k, 0)
         SM.Quest("SM_Lantern", "SM_Lantern_Spared", true)
@@ -246,10 +261,12 @@ local function Outcome(owner)
         Osi.CharacterSetImmortal(k, 0)
         Osi.CharacterDie(k, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
         v.BindCorpse = k
+        Keepsake("book")  -- his book of forms falls from the robe
         Osi.TimerLaunch("SM_KorvinBind", 1200)
         SM.Quest("SM_Lantern", "SM_Lantern_Bound", true)
     elseif Osi.GlobalGetFlag("SM_KorvinExecuted") == 1 then
         Osi.CharacterSetImmortal(k, 0)
+        Keepsake("ST_SM_KorvinStaff")
         Osi.CharacterDie(k, 0, "Physical", owner)
         SM.Quest("SM_Lantern", "SM_Lantern_Executed", true)
     end
@@ -269,7 +286,7 @@ function SM.OnRankUp(owner)
     for n = 1, 6 do if Osi.GlobalGetFlag("SM_PageHave_" .. n) == 1 or Osi.GlobalGetFlag("SM_PageDone_" .. n) == 1 then found = found + 1 end end
     if found >= math.min(6, act * 2) then return end
     for n = 1, 6 do
-        if GivePage(owner, n) then Osi.ShowNotification(owner, SM.T("page_found")) return end
+        if GivePage(owner, n) then SM.Notify(owner, SM.T("page_found")) return end
     end
 end
 

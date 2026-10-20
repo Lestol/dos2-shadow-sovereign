@@ -14,7 +14,7 @@ const MATERIALS = [
   // Sir Kael Orven (Replacement): the shadow shell with a crimson cube map – the only shadow in crimson.
   ['SM_Mat_CrimsonSkin', '2579fca6-ef03-45c5-ba41-1d978f234fdb', { CubeMap: '0.95 0.04 0.07', SecondaryCubeMapBrightness: 3 }],
   // Oddo the Chronicler (Replacement): the shadow shell with a sepia-ink cube map.
-  ['SM_Mat_InkSkin', '2579fca6-ef03-45c5-ba41-1d978f234fdb', { CubeMap: '0.75 0.52 0.22', SecondaryCubeMapBrightness: 3 }],
+  ['SM_Mat_InkSkin', '2579fca6-ef03-45c5-ba41-1d978f234fdb', { CubeMap: '0.32 0.19 0.07', SecondaryCubeMapBrightness: 2 }],  // dark brown ink (was amber 0.75 0.52 0.22: read as gold, user 2026-10-18)
   // Every shadow (Replacement): the Void_01 shell with a violet cube map -> black silhouette with violet sheen.
   ['SM_Mat_ShadowSkin', '2579fca6-ef03-45c5-ba41-1d978f234fdb', { CubeMap: '0.35 0.08 0.9', SecondaryCubeMapBrightness: 3 }],
   // Elite shadows (Overlay on top of the skin): drifting violet smoke (vanilla "Deathfog" fog skin, recoloured).
@@ -25,7 +25,7 @@ const MATERIALS = [
   ['SM_Mat_SetDusk', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.003 0 0.008', Color02: '0.08 0.015 0.22', ColorBorder: '0.35 0.08 0.8' }],
   ['SM_Mat_SetCrimson', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.006 0 0.001', Color02: '0.18 0.005 0.025', ColorBorder: '0.9 0.06 0.1' }],
   // Oddo the Chronicler (Overlay): sepia ink haze with an amber rim.
-  ['SM_Mat_SetInk', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.01 0.006 0.002', Color02: '0.22 0.13 0.04', ColorBorder: '1.0 0.65 0.2' }],
+  ['SM_Mat_SetInk', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.004 0.002 0.001', Color02: '0.08 0.045 0.015', ColorBorder: '0.55 0.32 0.1' }],
   ['SM_Mat_SetSwarm', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0.001 0.003 0', Color02: '0.02 0.09 0.01', ColorBorder: '0.3 0.75 0.05' }],
   ['SM_Mat_SetSovereign', 'cf65b4c2-fd56-4772-a8a5-7c62fe666d10', { Color01: '0 0 0', Color02: '0.015 0 0.04', ColorBorder: '0.7 0.25 1' }],
 ];

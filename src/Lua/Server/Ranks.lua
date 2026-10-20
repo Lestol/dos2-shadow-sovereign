@@ -3,7 +3,7 @@
 -- a humanoid gets a name by the body's sex + an epithet, a beast or void spawn a creature name (pools: lore.js RANKS,
 -- texts rn_*/re_*). Kept in the army record: rec.Kills, rec.Rank (1/2), rec.PastName = { k = "m"|"f"|"c", n, e }.
 -- Unique shadows (Sir Kael) have their own story and no ranks.
-SM.RANK_KILLS = { 15, 30 }  -- user decision 2026-10-18 (was 5/15: too easy)
+SM.RANK_KILLS = { 30, 60 }  -- user decision 2026-10-20 (was 15/30 since 2026-10-18, 5/15 before: too easy)
 local RANK_STATUS = { "SM_RANK_VETERAN", "SM_RANK_NAMED" }
 
 function SM.RankName(rec)
@@ -39,12 +39,13 @@ function SM.AddKill(g, extra)
         rec.Rank = rank
         if rank == 2 then rec.PastName = PickName(g, rec) end
         SM.ApplyRank(g, rec)
+        SM.SortRoster(SM.Vars().Shadows[owner] or {})  -- a higher rank: called earlier, kept longer
         pcall(Osi.CharacterSetCustomName, g, SM.ShadowTitle(rec))
         Osi.PlayEffect(g, "SM_FX_Rise", "")  -- the binding flash: the shadow rises anew
         if rank == 1 then
-            Osi.ShowNotification(owner, SM.T("rank_vet_up", was))
+            SM.Notify(owner, SM.T("rank_vet_up", was))
         else
-            Osi.ShowNotification(owner, SM.T("rank_named_up", SM.RankName(rec)))
+            SM.Notify(owner, SM.T("rank_named_up", SM.RankName(rec)))
         end
         SM.Log("rank up", rank, rec.Kills, SM.ShadowTitle(rec))
         if SM.OnRankUp then pcall(SM.OnRankUp, owner) end  -- a torn page of the Code may come back (Act1.lua)

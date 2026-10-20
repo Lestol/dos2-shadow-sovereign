@@ -54,11 +54,17 @@ local function OnRestock(trader)
         end
     end
     GiveGoods(trader, "ST_SM_Shop_T" .. tier, level)
+    -- Relics of the host (Relics.lua): sets, set weapons and accessories wait until the heir has earned them.
+    local hidden = 0
+    for _, it in ipairs(InventoryStats(trader)) do
+        if SM.RelicLocked and SM.RelicLocked(it.Stats) then Osi.ItemRemove(it.Guid) hidden = hidden + 1 end
+    end
+    if SM.Quest then SM.Quest("SM_Relics", "SM_Relics_Hint") end
     -- Lore books by the furthest act reached, like the merchant's talk (Merchants.lua OpenLore).
     local act = 0
     for n = 1, 4 do if Osi.GlobalGetFlag("SM_LoreAct_" .. n) == 1 then act = n end end
     if act > 0 then GiveGoods(trader, "ST_SM_Lore_A" .. act, level) end
-    SM.Log("restock", SM.DisplayName(trader), ch.CurrentLevel, "tier", tier)
+    SM.Log("restock", SM.DisplayName(trader), ch.CurrentLevel, "tier", tier, "relics kept back", hidden)
 end
 
 SM.Restock = OnRestock

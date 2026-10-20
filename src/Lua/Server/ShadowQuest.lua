@@ -18,7 +18,7 @@ function SM.OnEliteBound(owner)
         if Osi.GlobalGetFlag("SM_ShardHave_" .. n) == 0 then
             Osi.ItemTemplateAddTo(SM.ShardTemplates[n], owner, 1, 1)
             Osi.GlobalSetFlag("SM_ShardHave_" .. n)
-            Osi.ShowNotification(owner, SM.T("shardFound"))
+            SM.Notify(owner, SM.T("shardFound"))
             SM.Quest("SM_Shards", "SM_Shards_Hint")
             SM.Quest("SM_Shards", "SM_Shards_Found")
             SM.Log("shard found", n)
@@ -60,7 +60,7 @@ local function JoinKael(owner)
     local rec = { Template = SM.KaelTemplate, Name = SM.T("kael"), Level = SM.Level(owner), Type = "KNIGHT", Elite = true, Unique = "KAEL" }
     SM.AddToRoster(owner, rec)
     SM.SummonOne(owner, rec)
-    Osi.ShowNotification(owner, SM.T("kael_joins"))
+    SM.Notify(owner, SM.T("kael_joins"), "story")
     local e = KaelEntry(owner)
     if e ~= nil and e.Summon ~= nil then Osi.CharacterStatusText(e.Summon, SM.T("kael_hello")) end
     SM.Log("Kael joins, stage", SM.KaelStage())
@@ -94,7 +94,7 @@ function SM.HandOverShard(owner, n)
         if e == nil then
             JoinKael(owner)
         else
-            if n == 3 or n == 4 then Osi.ShowNotification(owner, SM.T(SM.KaelStage() >= 3 and "kael_stage3" or "kael_stage2")) end
+            if n == 3 or n == 4 then SM.Notify(owner, SM.T(SM.KaelStage() >= 3 and "kael_stage3" or "kael_stage2"), "story") end
             if e.Summon ~= nil then SM.KaelRefresh(e.Summon) end
         end
     end
@@ -120,7 +120,7 @@ function SM.ReleaseKael(owner)
     Osi.ItemRemove(bag)
     SM.Banish(owner, e.Rec)
     Osi.GlobalSetFlag("SM_KaelFree")
-    Osi.ShowNotification(owner, SM.T("kael_free"))
+    SM.Notify(owner, SM.T("kael_free"), "story")
     SM.Log("Kael set free")
 end
 Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)

@@ -325,16 +325,22 @@ local function Summon(owner, rec, x, y, z, fx)
     return summon
 end
 
+-- A shadow's strength for the call order and for who leaves a full army: the enemy's level, +5 for an elite, +3 for a
+-- veteran and +6 for a named one (user decision 2026-10-20: seasoned shadows were lost behind fresh ones).
+local RANK_POWER = { 3, 6 }
+function SM.ShadowPower(rec)
+    return (rec.Level or 0) + (rec.Elite and 5 or 0) + (RANK_POWER[rec.Rank or 0] or 0)
+end
+function SM.SortRoster(roster)
+    table.sort(roster, function(a, b) return SM.ShadowPower(a) > SM.ShadowPower(b) end)
+end
+
 local function AddToRoster(owner, rec)
     local vars = SM.Vars()
     local roster = vars.Shadows[owner] or {}
     RecKey(rec)
     roster[#roster + 1] = rec
-    table.sort(roster, function(a, b)
-        local sa = (a.Level or 0) + (a.Elite and 5 or 0)
-        local sb = (b.Level or 0) + (b.Elite and 5 or 0)
-        return sa > sb
-    end)
+    SM.SortRoster(roster)
     while #roster > MAX_ROSTER do
         table.remove(roster)  -- the weakest leaves the army
     end
@@ -392,6 +398,10 @@ local function OnArise(caster, corpse)
     }
     AddToRoster(caster, rec)
     if rec.Elite and SM.OnEliteBound then pcall(SM.OnEliteBound, caster) end  -- quest: a shard of memory may drop
+    -- an echo of its past life: a trinket the shadow still held (act1.js LOOT)
+    if rec.Elite and SM.Loot and math.random(100) <= SM.Loot.EchoChance then
+        pcall(Osi.ItemTemplateAddTo, SM.Loot.Echoes[math.random(#SM.Loot.Echoes)], caster, 1, 1)
+    end
     if SM.OnShadowBound then pcall(SM.OnShadowBound, caster) end  -- act 1: the merchant hears a quill (Act1.lua)
     Osi.CharacterStatusText(caster, SM.T("rise"))
 
@@ -399,7 +409,7 @@ local function OnArise(caster, corpse)
         local x, y, z = Osi.GetPosition(corpse)
         Summon(caster, rec, x, y, z, FX_RISE)
     else
-        Osi.ShowNotification(caster, SM.T("joins", TypeName(rec.Type)))
+        SM.Notify(caster, SM.T("joins", TypeName(rec.Type)))
     end
 end
 
@@ -481,7 +491,10 @@ end
 local NO_KILLER = "NULL_00000000-0000-0000-0000-000000000000"
 function SM.Unsummon(g)
     SM.DisarmKael(g)  -- a shadow's own gear (Kael's arms, Oddo's quill) never becomes loot
-    Osi.CharacterDie(g, 0, "None", NO_KILLER)  -- "Physical" left a pool of blood; a shadow has none
+    -- Removed, not killed: any death leaves a pool of blood – "Physical", "None", "Lifetime", even off stage (measured
+    -- on the AI grid 2026-10-20, user report). A summon is a temporary character: it goes away clean.
+    if pcall(Osi.RemoveTemporaryCharacter, g) and not (SM.Exists(g) and Osi.ObjectIsOnStage(g) == 1) then return end
+    Osi.CharacterDie(g, 0, "None", NO_KILLER)
 end
 
 -- No blood from a shadow's wounds either (the hit flag the game reads before making the surface).

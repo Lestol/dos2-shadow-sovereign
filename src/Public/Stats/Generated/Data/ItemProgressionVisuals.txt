@@ -340,6 +340,18 @@ add levelgroup 0,0,"All"
 add rootgroup "70f43374-543f-4c08-bc73-f739e223c10d",""
 add namegroup "WPN_SM_OddoQuill","","Item_WPN_Human_Normal_Mercygiver_A"
 
+new itemgroup "ARM_SM_WatchLantern"
+
+add levelgroup 0,0,"All"
+add rootgroup "37f38ca0-5322-4492-963c-8ce0a44716ea",""
+add namegroup "ARM_SM_WatchLantern","","Item_LOOT_Silver_Amulet_A"
+
+new itemgroup "WPN_SM_KorvinStaff"
+
+add levelgroup 0,0,"All"
+add rootgroup "14ecb80a-152b-40e1-8603-49239a035b6d",""
+add namegroup "WPN_SM_KorvinStaff","","Item_WPN_Humans_Staff_2H_A"
+
 new itemgroup "WPN_SM_KaelSword"
 
 add levelgroup 0,0,"All"

@@ -77,6 +77,16 @@ function SM.T(key, ...)
     return text
 end
 
+-- Messages that must be read (user report 2026-10-20: the game's notification fades before it can be read).
+--   SM.Notify(char, text)          – the notification, shown three times in a row (queued: ~9 s instead of ~3)
+--   SM.Notify(char, text, "story") – a story turn: a message box that stays until the player closes it
+SM.NotifyRepeat = 3
+function SM.Notify(char, text, kind)
+    if char == nil or text == nil then return end
+    if kind == "story" and pcall(Osi.OpenMessageBox, char, text) then return end
+    for _ = 1, SM.NotifyRepeat do Osi.ShowNotification(char, text) end
+end
+
 -- Can shadows hurt it at all? Invulnerable things, totems and objects posing as characters (orbs, crystals: physical
 -- resistance 100+, no armour to crack) are not targets – hitting them wastes the turn and "Shattered Armour" fails on
 -- them with an engine error.

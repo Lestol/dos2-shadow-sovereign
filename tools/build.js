@@ -243,7 +243,10 @@ const LORE = require(path.join(ROOT, 'src', 'Lore', 'lore.js'));
 // Everything readable: the lore books (sold) and the quest's memory shards (dropped by elite shadows, ShadowQuest.lua).
 // Painted icons of the quest items when there are any (src/Icons/lore_*.png), else vanilla.
 const LORE_READ = [...LORE.BOOKS, ...LORE.SHARDS.map((x) => ({ id: 'Shard' + x.n, title: x.title, text: x.text, icon: LORE_ICONS.lore_shard || 'Item_LOOT_Source_Orb_White', value: 0 })),
-  ...LORE.ACT1.PAGES.map((p) => ({ id: 'Page' + p.n, title: p.title, text: p.text, icon: p.n === 7 ? (LORE_ICONS.lore_letter || 'Item_BOOK_Letter_A') : (LORE_ICONS.lore_page || 'Item_BOOK_Parchment_ABC'), value: 0 }))];
+  ...LORE.ACT1.PAGES.map((p) => ({ id: 'Page' + p.n, title: p.title, text: p.text, icon: p.n === 7 ? (LORE_ICONS.lore_letter || 'Item_BOOK_Letter_A') : (LORE_ICONS.lore_page || 'Item_BOOK_Parchment_ABC'), value: 0 })),
+  // act 1 loot (act1.js LOOT): Korvin's book, the Order's report, echoes of a past life
+  ...[LORE.ACT1.LOOT.korvinBook, LORE.ACT1.LOOT.orderReport].map((b) => ({ id: b.id, title: b.title, text: b.text, icon: b.icon, value: 40 })),
+  ...LORE.ACT1.LOOT.echoes.map((e, i) => ({ id: 'Echo' + (i + 1), title: LORE.ACT1.LOOT.echoTitle, text: e, icon: 'Item_LOOT_Gems_Diamond_B_Black', value: 25 }))];
 const loreStat = (b) => 'LORE_SM_' + b.id;
 for (const b of LORE_READ) {
   objectTxt += `new entry "${loreStat(b)}"\ntype "Object"\nusing "Gen_Book"\ndata "RootTemplate" "${uuidFrom('lore:' + b.id)}"\n` +
@@ -354,6 +357,10 @@ Object.assign(LUA_TEXT, {
   chron_foot_few: 'Сноска: мало. Но почерк уже узнаваемый.', chron_foot_many: 'Сноска: если так пойдёт дальше, мне понадобится второй том.',
 });
 LUA_TEXT.korvin = LORE.ACT1.KORVIN.name[0];
+// Relics of the host (relics.js → Relics.lua): rel_intro, rel_done, rel_<KEY>_hint<n>, rel_<KEY>_open<n>.
+LUA_TEXT.rel_intro = LORE.RELICS.TALK.intro[0];
+LUA_TEXT.rel_done = LORE.RELICS.TALK.done[0];
+for (const s of LORE.RELICS.SETS) for (const k of ['hint1', 'hint2', 'open1', 'open2']) LUA_TEXT['rel_' + s.key + '_' + k] = s[k][0];
 // Ranks of shadows (Ranks.lua): fixed texts + the name pools from lore.js (rn_m_<i>, rn_f_<i>, rn_c_<i>, re_m_<i>, re_f_<i>).
 Object.assign(LUA_TEXT, {
   rank_vet: '%s-ветеран', rank_named: '%s, %s', rank_vet_up: '%s – теперь ветеран войска',
@@ -460,7 +467,7 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
     editorData: [{}],
     setflags: [flagGroups((startTrade ? [['Character', 'StartTrade', true]] : []).concat(flags.set || []))],
   });
-  const hub = ['ask', ...LORE.SHARDS.map((x) => 'lq_shard_' + x.n), ...LORE.TALK.map((t) => 'lq_' + t.key), 'leave'];
+  const hub = ['ask', 'lq_relics', ...LORE.SHARDS.map((x) => 'lq_shard_' + x.n), ...LORE.TALK.map((t) => 'lq_' + t.key), 'leave'];
   const dialog = {
     save: {
       header: { time: 0, version: '2.0.8.2' },
@@ -484,6 +491,9 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
               ...LORE.SHARDS.map((x) => node('lq_shard_' + x.n, 'TagQuestion', 1, 'Вот осколок памяти: «' + x.title[0].replace(/^[^:]+: /, '') + '».', ['la_shard_' + x.n], false, false,
                 { check: [['Global', 'SM_ShardHave_' + x.n, true], ['Global', 'SM_ShardDone_' + x.n, false]] })),
               ...LORE.SHARDS.map((x) => node('la_shard_' + x.n, 'TagAnswer', 0, x.reply[0] + (x.kael ? ' ' + x.kael[0] : ''), hub, false, false, { set: [['Global', 'SM_ShardGive_' + x.n, true]] })),
+              // Relics of the host (Relics.lua): the answer is rewritten by Lua with what the next closed set waits for.
+              node('lq_relics', 'TagQuestion', 1, LORE.RELICS.TALK.q[0], ['la_relics']),
+              node('la_relics', 'TagAnswer', 0, LORE.RELICS.TALK.intro[0], hub, false, false, { set: [['Global', 'SM_QuestHint_Relics', true]] }),
               node('leave', 'TagQuestion', 1, '*Уйти.*', [], true),
             ],
           }],
@@ -492,6 +502,7 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
       },
     },
   };
+  DLG_DYNAMIC.la_relics = handleFrom('dlg:la_relics');
   write(`${MODS}/Story/Dialogs/${MERCHANT_DIALOG}.lsj`, JSON.stringify(dialog, null, '\t'));
 
   // «Смотр войска»: one-speaker dialog of the Monarch with his army. ARMY_SLOTS lines, one per shadow of the army;
@@ -763,6 +774,9 @@ en.loredesc = 'Read it to learn more.';
 for (const b of LORE_READ) { en['lorename:' + b.id] = b.title[1]; en['lorebook:' + b.id] = b.text[1]; }
 LORE.GREETINGS.forEach((g) => { en['dlg:greet_' + g.act] = g.en; });
 for (const t of LORE.TALK) { en['dlg:lq_' + t.key] = t.q[1]; en['dlg:la_' + t.key] = t.a[1]; }
+en['dlg:lq_relics'] = LORE.RELICS.TALK.q[1]; en['dlg:la_relics'] = LORE.RELICS.TALK.intro[1];
+en['lua:rel_intro'] = LORE.RELICS.TALK.intro[1]; en['lua:rel_done'] = LORE.RELICS.TALK.done[1];
+for (const s of LORE.RELICS.SETS) for (const k of ['hint1', 'hint2', 'open1', 'open2']) en['lua:rel_' + s.key + '_' + k] = s[k][1];
 en['kael:name'] = 'Sir Kael Orven';
 for (const [k, t] of Object.entries(LORE.ACT1.BARKS)) en['lua:' + k] = t[1];
 Object.assign(en, DLG_EN);
@@ -865,6 +879,7 @@ write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-
 ` +
   `SM.RankNames = { m = ${LORE.RANKS.male.length}, f = ${LORE.RANKS.female.length}, c = ${LORE.RANKS.creature.length}, e = ${LORE.RANKS.epithet.length} }  -- Ranks.lua
 ` +
+  `SM.Loot = { KorvinBook = "${uuidFrom('lore:KorvinBook')}", OrderReport = "${uuidFrom('lore:OrderReport')}", Echoes = { ${LORE.ACT1.LOOT.echoes.map((e, i) => '"' + uuidFrom('lore:Echo' + (i + 1)) + '"').join(', ')} }, EchoChance = ${LORE.ACT1.LOOT.echoChance}, ReportChance = ${LORE.ACT1.LOOT.reportChance} }  -- Act1.lua, Shadows.lua\n` +
   `SM.ShardTemplates = { ${LORE.SHARDS.map((x) => '"' + uuidFrom('lore:Shard' + x.n) + '"').join(', ')} }  -- quest items (ShadowQuest.lua)\n` +
   // Class gear with its sales tier (in-game tests roll every item from its tier table).
   'SM.Gear = {\n' + [1, 2, 3, 4].flatMap((t) => GEAR[t].map((id) => `    { Id = "${id}", Tier = ${t} },`)).join('\n') + '\n}\n' +

@@ -210,4 +210,31 @@ for (const p of PAGES) {
 // the leave line last in the hub
 { const leave = ODDO.dialog.nodes.od_leave; delete ODDO.dialog.nodes.od_leave; ODDO.dialog.nodes.od_leave = leave; }
 
-module.exports = { BARKS, KORVIN, ODDO, PAGES, JOURNAL };
+
+// Loot of act 1 (user decision 2026-10-20, item 10): one keepsake of Brother Korvin per ending, a report of the Order on
+// his magisters, and «echoes of a past life» – a rare trinket from an elite shadow at its binding. Readable items
+// (build.js LORE_READ); Korvin's gear – tools/gengear.js (WPN_SM_KorvinStaff, ARM_SM_WatchLantern).
+const LOOT = {
+  korvinBook: { id: 'KorvinBook', icon: 'Item_BOOK_Book_D', title: ['Книга форм брата Корвина', 'Brother Korvin\'s Book of Forms'],
+    text: [
+      'КНИГА ФОРМ. ОТДЕЛ УЧЁТА СУМЕРЕЧНОГО ДОЗОРА. Брат Корвин, хранитель.<br><br>Форма семь-бэ. Изъятие тени. Изъято – 1. Возвращено – 0. Причина: «некому возвращать».<br><br>Форма двенадцать. Отчёт хранителя за год. Фонарь цел. Тень в фонаре разговаривает. Тень просит перо. Перо не выдано: не положено.<br><br>Форма двенадцать, на следующий год. Тень в фонаре разговаривает. Перо не выдано. Тень рассказала, как правильно пишется «хранитель». Исправлено.<br><br><i>Дальше почерк меняется – тот же, но старше.</i><br><br>Форма тридцать. Запрос капитану Сол о смене хранителя. Ответа нет. Запрос повторён. Ответа нет. Запрос повторён.<br><br>Форма без номера. Я больше не знаю, кому писать. Пишу тебе, Оддо, раз ты всё равно читаешь через стекло. Если однажды фонарь откроет тот, кто пришёл за тобой, – значит, капитан ошиблась, а я был прав, что не сжёг тебя. Пусть так. Хоть одна форма закроется.',
+      'BOOK OF FORMS. RECORDS OFFICE OF THE DUSK WATCH. Brother Korvin, keeper.<br><br>Form seven-B. Seizure of a shadow. Seized – 1. Returned – 0. Reason: "nobody to return it to".<br><br>Form twelve. Keeper\'s report for the year. Lantern intact. The shadow in the lantern talks. The shadow asks for a quill. Quill not issued: not permitted.<br><br>Form twelve, the following year. The shadow in the lantern talks. Quill not issued. The shadow explained how "keeper" is spelled. Corrected.<br><br><i>Further on the hand changes – the same hand, but older.</i><br><br>Form thirty. Request to Captain Sol for a new keeper. No answer. Request repeated. No answer. Request repeated.<br><br>Form without a number. I no longer know whom to write to. I write to you, Oddo, since you read through the glass anyway. If one day the lantern is opened by one who came for you, then the captain was wrong and I was right not to burn you. So be it. At least one form will be closed.'] },
+  orderReport: { id: 'OrderReport', icon: 'Item_BOOK_Letter_A', title: ['Донесение Божественного ордена', 'A Report of the Divine Order'],
+    text: [
+      '<i>Печать сорвана. Почерк торопливый.</i><br><br>Брату Корвину, лично.<br><br>Вам велено сдать фонарь в Арксе до конца сезона. Вы не ответили на четыре письма. Магистры, которых я посылаю, – не конвой, а напоминание.<br><br>Ещё. С Безымянного острова пришла весть: там видели женщину в доспехе дозора. Свет вокруг неё не гаснет даже ночью. Она спрашивает о вас. Если это та, о ком я думаю, – молитесь, чтобы она нашла вас раньше, чем тот, кого вы стережёте, найдёт её.<br><br><i>Подписи нет. Только оттиск: глаз, закрытый наполовину.</i>',
+      '<i>The seal is broken. The hand is hurried.</i><br><br>To Brother Korvin, in person.<br><br>You were ordered to surrender the lantern in Arx before the season\'s end. You have not answered four letters. The magisters I send are not an escort but a reminder.<br><br>One more thing. Word came from the Nameless Isle: a woman in the armour of the Watch was seen there. The light around her does not go out even at night. She asks about you. If she is who I think she is, pray she finds you before the one you guard finds her.<br><br><i>No signature. Only an imprint: an eye, half closed.</i>'] },
+  // An echo: a thing the shadow held in its last moment. Title the same, the text one of these.
+  echoTitle: ['Эхо прошлой жизни', 'Echo of a Past Life'],
+  echoes: [
+    ['Пуговица от солдатского мундира. На обороте процарапано: «Вернусь к жатве». Жатва была давно.', 'A button from a soldier\'s coat. Scratched on the back: "Back by harvest." The harvest was long ago.'],
+    ['Детская деревянная лошадка, обожжённая с одного бока. Тень держала её, как держат оружие.', 'A child\'s wooden horse, burnt on one side. The shadow held it the way one holds a weapon.'],
+    ['Половина игральной кости. Вторую, наверное, унёс тот, с кем шла игра.', 'Half of a die. The other half was probably taken by whoever was playing.'],
+    ['Кольцо из скрученной проволоки. Слишком мало для пальца того, кто его носил.', 'A ring of twisted wire. Too small for the finger of whoever wore it.'],
+    ['Свёрнутая записка: «Если читаешь это – значит, я не успел. Корми собаку». Почерк неровный, писали на ходу.', 'A folded note: "If you are reading this, I did not make it. Feed the dog." The hand is uneven, written on the move.'],
+    ['Медный жетон наёмника с выбитым номером. Номер стёрт пальцем почти до блеска – его часто трогали.', 'A mercenary\'s copper tag with a stamped number. The number is rubbed almost to a shine – it was touched often.'],
+  ],
+  echoChance: 10,      // % at the binding of an elite shadow
+  reportChance: 35,    // % on each of Korvin\'s magisters
+};
+
+module.exports = { BARKS, KORVIN, ODDO, PAGES, JOURNAL, LOOT };

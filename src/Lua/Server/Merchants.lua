@@ -41,6 +41,17 @@ function SM.SpawnMerchant(act, x, y, z, near, temporary)
     return m
 end
 
+-- One of our merchants already standing by the spot (on this map).
+local function NearSpot(p, except)
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        if SM.Guid(g) ~= except and SM.Guid(g) ~= SM.Vars().CalledMerchant and Osi.IsTagged(g, MERCHANT_TAG) == 1 and Osi.ObjectIsOnStage(g) == 1 and Osi.CharacterIsDead(g) == 0 then
+            local x, _, z = Osi.GetPosition(g)
+            if x ~= nil and (x - p[1]) ^ 2 + (z - p[3]) ^ 2 < 36 then return SM.Guid(g) end
+        end
+    end
+    return nil
+end
+
 local function PlaceMerchants(level)
     local spots = SPOTS[level]
     if spots == nil then return end
@@ -51,7 +62,15 @@ local function PlaceMerchants(level)
     local placed = vars.Merchants[level] or {}
     for i, p in ipairs(spots) do
         local m = placed[i]
-        if SM.Exists(m) then
+        -- The Lady Vengeance carries her crew: the act 2 merchant comes along to the Nameless Isle. One merchant there:
+        -- the one already by the spot; a second one placed by 1.5.5 and earlier leaves the stage.
+        local here = NearSpot(p, m)
+        if here ~= nil then
+            if SM.Exists(m) then pcall(Osi.SetOnStage, m, 0) end
+            placed[i] = here
+            Dress(here, monarch)
+            SM.Log("merchant act", spots.act, level, "#" .. i, "already here (came with the ship):", here)
+        elseif SM.Exists(m) then
             Dress(m, monarch)
         else
             placed[i] = SM.SpawnMerchant(spots.act, p[1], p[2], p[3], monarch)

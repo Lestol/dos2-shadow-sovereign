@@ -17,7 +17,7 @@ const PALETTES = {
   blood: [0.75, 0.08, 0.45], // magenta for debuffs
   dusk: [0.2, 0.04, 0.4],     // (was 0.16 0.05 0.28: read as brown dust on bright ground)
   crimson: [0.85, 0.05, 0.08], // «Алый рыцарь» set aura
-  ink: [1.0, 0.62, 0.18],      // Oddo the Chronicler: sepia ink and old paper (0.8/0.58/0.25 was not seen)
+  ink: [0.7, 0.4, 0.12],       // Oddo: dark brown ink (1.0/0.62/0.18 read as gold 2026-10-18; 0.8/0.58/0.25 was not seen)
   holy: [1.0, 0.92, 0.6],      // the Dusk Watch lantern: harsh white-gold
   venom: [0.3, 0.9, 0.08],     // «Король роя» set aura  // near-black violet: smoke textures are brownish, a dark tint turns them into shadow smoke
 };

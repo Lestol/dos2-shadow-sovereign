@@ -302,9 +302,25 @@ Ext.RegisterOsirisListener("ObjectEnteredCombat", 2, "after", function(obj, comb
         if key == nil or not SM.IsAlive(key.Owner) or SM.OrderMode(key.Owner) == "HOLD" then return end
         local enemy = Nearest(key.Owner, Around(key.Owner, 20, true))
         if enemy == nil then return end
-        local x, y, z
-        if FRONT[key.Type] then x, y, z = Away(key.Owner, enemy, -2) else x, y, z = Away(key.Owner, enemy, 2) end
-        local vx, vy, vz = Osi.FindValidPosition(x, y, z, 2.5, g)
+        -- A rank across the line to the enemy, not one spot for all (user report 2026-10-20: every fight began with the
+        -- army in one heap): the n-th shadow of its row stands 1.5 m aside from the previous one, alternating sides.
+        local front = FRONT[key.Type] == true
+        local slot = 0
+        for _, o in ipairs(SM.LiveShadows(key.Owner)) do
+            if o == g then break end
+            local k = SM.ShadowRole(o)
+            if k ~= nil and (FRONT[k.Type] == true) == front then slot = slot + 1 end
+        end
+        local side = (slot % 2 == 0 and 1 or -1) * math.ceil(slot / 2) * 1.5
+        local ox, oy, oz = Osi.GetPosition(key.Owner)
+        local ex, _, ez = Osi.GetPosition(enemy)
+        local dx, dz = ex - ox, ez - oz
+        local len = math.sqrt(dx * dx + dz * dz)
+        if len < 0.1 then dx, dz, len = 1, 0, 1 end
+        dx, dz = dx / len, dz / len
+        local depth = front and 2.5 or -2.5
+        local x, y, z = ox + dx * depth - dz * side, oy, oz + dz * depth + dx * side
+        local vx, vy, vz = Osi.FindValidPosition(x, y, z, 1.2, g)
         if vx ~= nil then
             Osi.CharacterMoveToPosition(g, vx, vy, vz, 1, "")
             SM.Log("AI FORM", key.Type, string.sub(g, 1, 8), FRONT[key.Type] and "front" or "back")

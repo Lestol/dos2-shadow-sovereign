@@ -1165,7 +1165,7 @@ T.Add("act1_lantern", function(t)
     t:Dismiss()
     -- clean slate
     local flags = { "SM_LanternHint", "SM_KorvinMet", "SM_KorvinFight", "SM_KorvinSpared", "SM_KorvinBound", "SM_KorvinExecuted",
-        "SM_OddoJoined", "SM_OddoMet", "SM_PagesQuest", "SM_QA_SM_Lantern", "SM_QA_SM_Pages" }
+        "SM_OddoJoined", "SM_OddoMet", "SM_PagesQuest", "SM_QA_SM_Lantern", "SM_QA_SM_Pages", "SM_Relic_DUSK_1", "SM_Relic_DUSK_2" }
     for _, f in ipairs(flags) do Osi.GlobalClearFlag(f) end
     for _, st in ipairs({ "Hint", "Met", "Spared", "Bound", "Executed" }) do Osi.GlobalClearFlag("SM_QS_SM_Lantern_" .. st) end
     for _, st in ipairs({ "Start", "Letter", "Done" }) do Osi.GlobalClearFlag("SM_QS_SM_Pages_" .. st) end
@@ -1265,8 +1265,11 @@ T.Add("act1_lantern", function(t)
     t:Wait(800)
     -- the choice: bind his shadow
     local before = #SM.Vars().Shadows[h]
+    local books = Osi.ItemTemplateIsInPartyInventory(h, SM.Loot.KorvinBook, 0) or 0
     Osi.GlobalSetFlag("SM_KorvinBound")
     t:Wait(5500)
+    t:Check((Osi.ItemTemplateIsInPartyInventory(h, SM.Loot.KorvinBook, 0) or 0) > books, "his keepsake: the book of forms")
+    t:Check(Osi.GlobalGetFlag("SM_Relic_DUSK_1") == 1, "the Dusk Watch garb opened at the merchant")
     t:Check(#SM.Vars().Shadows[h] == before + 1, "Korvin's shadow joined the army")
     t:Check(Osi.GlobalGetFlag("SM_QS_SM_Lantern_Bound") == 1, "journal: The Watch's Lantern – bound, closed")
     -- pages: the letter and one article
@@ -1460,14 +1463,16 @@ T.Add("korvin_wander", function(t)
     local moved = 0
     local home0 = SM.Vars().Act1.KorvinHome
     local hp = { Osi.GetPosition(h) }
-    for _ = 1, 3 do
+    for _ = 1, 5 do
         t:Wait(9000)
         local x, _, z = Osi.GetPosition(k)
         t:Note(string.format("Korvin at %.1f,%.1f – home %.1f m, heir %.1f m", x, z, math.sqrt((x - home0[1]) ^ 2 + (z - home0[3]) ^ 2), math.sqrt((x - hp[1]) ^ 2 + (z - hp[3]) ^ 2)))
         if math.sqrt((x - x0) ^ 2 + (z - z0) ^ 2) > 0.8 then moved = moved + 1 end
         x0, z0 = x, z
     end
-    t:Check(moved >= 2, "he walks the beach (" .. moved .. " moves in 27 s)")
+    t:Check(moved >= 2, "he walks the beach (" .. moved .. " moves in 45 s)")
+    t:Check((SM.Vars().Act1.Gestures or 0) >= 1, "between walks he does something (" .. tostring(SM.Vars().Act1.Gestures) .. " gestures)")
+    t:Shot("korvin_pause")
     local home = SM.Vars().Act1.KorvinHome
     local hx, _, hz = Osi.GetPosition(k)
     t:Check(math.sqrt((hx - home[1]) ^ 2 + (hz - home[3]) ^ 2) <= 7, "he stays near his spot")
@@ -1514,7 +1519,7 @@ T.Add("oddo_quill", function(t)
     t:Check(quill(), "Oddo holds the Chronicler's Quill")
     t:Check(Osi.CharacterHasSkill(e.Summon, "Projectile_StaffOfMagus") == 0, "no borrowed staff skill")
     -- ranks: a plain shadow beside him, kills 1..4 – the 4th counts double
-    local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 6, dist = 3, angle = 200 })
+    local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = SM.Level(h), dist = 14, angle = 200 })
     Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
     t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse")
     SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0) t:Wait(1500)
@@ -1559,6 +1564,119 @@ T.Add("monk_melee", function(t)
     local hits = 0
     for i = seen + 1, #cur.ev do local ev = cur.ev[i] if ev[1] == "attacked" and ev[2] == e and ev[3] == g then hits = hits + 1 end end
     t:Check(hits >= 2, "the monk's shadow strikes the enemy next to it (" .. hits .. " hits in 3 turns)")
+    pcall(Osi.SetOnStage, e, 0)
+end)
+
+-- Relics of the host (Relics.lua, user decision 2026-10-20): a set opens in two steps by the story, not by the level.
+-- The story flags are saved, set for the check and put back.
+T.Add("relics_gate", function(t)
+    local h = t:Host()
+    local FLAGS = { "SM_KorvinSpared", "SM_KorvinBound", "SM_KorvinExecuted", "SM_PageDone_1", "SM_PageDone_2", "SM_PageDone_3",
+        "SM_PageDone_4", "SM_PageDone_5", "SM_PageDone_6", "SM_PageDone_7", "SM_Relic_DUSK_1", "SM_Relic_DUSK_2" }
+    local saved = {}
+    for _, f in ipairs(FLAGS) do saved[f] = Osi.GlobalGetFlag(f) Osi.GlobalClearFlag(f) end
+    local ok, err = pcall(function()
+        t:Check(SM.RelicStep("DUSK") == 0, "before Korvin: the Dusk Watch garb is closed")
+        t:Check(SM.RelicLocked("ARM_SM_ShadowHood") and SM.RelicLocked("WPN_SM_DuskBlade"), "helmet and blade held back")
+        t:Check(not SM.RelicLocked("WPN_SM_HunterStaff") and not SM.RelicLocked("WPN_SM_BoneShield"), "ordinary weapons are sold")
+        Osi.GlobalSetFlag("SM_KorvinSpared") t:Wait(300)
+        t:Check(SM.RelicStep("DUSK") == 1, "Korvin's fate decided: step 1")
+        t:Check(not SM.RelicLocked("ARM_SM_ShadowHood") and not SM.RelicLocked("ARM_SM_DuskGloves") and not SM.RelicLocked("WPN_SM_DuskShield"),
+            "helmet, gloves and the set's shield are sold")
+        t:Check(SM.RelicLocked("ARM_SM_DuskCoat") and SM.RelicLocked("ARM_SM_HunterRing"), "the coat and the tier's ring wait")
+        t:Check(Osi.GlobalGetFlag("SM_Relic_DUSK_1") == 1, "the opening was announced (journal, notification)")
+        Osi.GlobalSetFlag("SM_PageDone_1") Osi.GlobalSetFlag("SM_PageDone_2") t:Wait(300)
+        t:Check(SM.RelicStep("DUSK") == 2 and not SM.RelicLocked("ARM_SM_DuskCoat") and not SM.RelicLocked("ARM_SM_DuskBelt"),
+            "two pages: the whole set and the accessories")
+        t:Check(SM.RelicLocked("ARM_SM_CrimsonCuirass") or (SM.KaelStage and SM.KaelStage() >= 1), "the Crimson cuirass waits for Kael")
+        t:Check(SM.RelicLocked("WPN_SM_FirstBlade"), "Daeron's blade waits for the end of the story")
+        -- the shop: nothing held back is on sale after a restock
+        local m = nil
+        for _, g in pairs(Ext.GetAllCharacters()) do if SM.IsMerchant(g) and Osi.ObjectIsOnStage(g) == 1 then m = SM.Guid(g) break end end
+        if m ~= nil then
+            Osi.GlobalClearFlag("SM_PageDone_1") Osi.GlobalClearFlag("SM_PageDone_2")
+            SM.Restock(m)
+            local bad = {}
+            for _, it in ipairs(SM.InventoryStats(m)) do if SM.RelicLocked(it.Stats) then bad[#bad + 1] = it.Stats end end
+            t:Check(#bad == 0, "the merchant sells no held-back relic (" .. table.concat(bad, ", ") .. ")")
+        end
+    end)
+    for _, f in ipairs(FLAGS) do if saved[f] == 1 then Osi.GlobalSetFlag(f) else Osi.GlobalClearFlag(f) end end
+    t:Need(ok, tostring(err))
+end)
+
+-- Rank adds to a shadow's strength: a veteran (+3) or a named shadow (+6) is called before a fresh one of a higher level.
+T.Add("shadow_power", function(t)
+    local fresh, vet, named, elite = { Level = 10 }, { Level = 8, Rank = 1 }, { Level = 8, Rank = 2 }, { Level = 8, Elite = true }
+    local r = { fresh, vet, named, elite }
+    SM.SortRoster(r)
+    t:Check(r[1] == named and r[2] == elite and r[3] == vet and r[4] == fresh,
+        string.format("order named %d, elite %d, veteran %d, fresh %d", SM.ShadowPower(named), SM.ShadowPower(elite), SM.ShadowPower(vet), SM.ShadowPower(fresh)))
+end)
+
+-- Messages stay long enough to read: a doubled notification, a story message box (look at the shots).
+T.Add("notify_look", function(t)
+    local h = t:Host()
+    SM.Notify(h, SM.T("page_found"))
+    t:Wait(3000) t:Shot("notify_3s")
+    t:Wait(6000) t:Shot("notify_9s")
+    t:Wait(6000) t:Shot("notify_15s")
+    t:Check(true, "shots taken")
+end)
+
+-- The Lady Vengeance brings the act 2 merchant to the act 3 spot (seen 2026-10-19: two merchants on the deck). Here:
+-- a second merchant by a spot of this map, then the placing pass – one merchant stays on stage there.
+T.Add("merchant_single", function(t)
+    local h = t:Host()
+    local level = Osi.GetRegion(h)
+    local spots = SM.MerchantSpots[level]
+    t:Need(spots ~= nil, "a map with merchant spots (" .. tostring(level) .. ")")
+    SM.PlaceMerchants(level)
+    local p = spots[#spots]
+    local extra = SM.SpawnMerchant(spots.act, p[1] + 1, p[2], p[3] + 1, h)
+    t:Need(extra ~= nil, "a second merchant by the spot")
+    t:Wait(500)
+    SM.PlaceMerchants(level)
+    t:Wait(500)
+    local n = 0
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        if Osi.IsTagged(g, "SM_MERCHANT") == 1 and Osi.ObjectIsOnStage(g) == 1 then
+            local x, _, z = Osi.GetPosition(g)
+            if (x - p[1]) ^ 2 + (z - p[3]) ^ 2 < 36 then n = n + 1 end
+        end
+    end
+    t:Check(n == 1, "one merchant on stage by the spot (" .. n .. ")")
+end)
+
+-- The fight begins: the army stands in a rank, not in one heap (user report 2026-10-20, ObjectEnteredCombat formation).
+T.Add("formation_spread", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    for i = 1, 4 do
+        local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 3, angle = i * 70 })
+        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse " .. i)
+        SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0) t:Wait(800)
+    end
+    t:Wait(4000)  -- shadows raised below the hero's power rise again at once (new GUIDs)
+    local live = SM.LiveShadows(h)
+    t:Need(#live >= 4, "four shadows (" .. #live .. ")")
+    local x, y, z = Osi.GetPosition(h)
+    for _, g in ipairs(live) do Osi.TeleportToPosition(g, x, y, z, "", 0, 0) end  -- the worst case: all on one spot
+    t:Wait(800)
+    local e = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 16, dist = 12, angle = 0, faction = "Evil NPC" })
+    Osi.EnterCombat(e, h)
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 1 end, 8000, "combat started")
+    t:Wait(3500)
+    local minD = 99
+    for i = 1, #live do for j = i + 1, #live do
+        local ax, _, az = Osi.GetPosition(live[i]) local bx, _, bz = Osi.GetPosition(live[j])
+        minD = math.min(minD, math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2))
+    end end
+    t:Shot("formation")
+    t:Check(minD >= 1.0, string.format("the shadows stand apart at the start of the fight (closest two: %.1f m)", minD))
     pcall(Osi.SetOnStage, e, 0)
 end)
 
@@ -1611,6 +1729,27 @@ T.Add("manual_control", function(t)
     local ch = Ext.GetCharacter(g)
     t:Check(ch and ch.IsPlayer == true, "manual: player-controlled")
     t:Check(SM.IsManual(g), "manual: the AI leaves it alone")
+    -- 1.5.6 (user, 2026-10-19): see it in the game – the portrait under the hero's, and its turn handed to the player
+    t:Shot("manual_hud")
+    local foe = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = SM.Level(h) + 6, dist = 9, angle = 0, faction = "Evil NPC" })
+    local seen = #cur.ev
+    Osi.EnterCombat(foe, h)
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 1 end, 8000, "combat started")
+    local its = false
+    t:Until(function()
+        for i = seen + 1, #cur.ev do if cur.ev[i][1] == "turn" and cur.ev[i][2] == g then its = true end end
+        if cur.heroTurn then cur.heroTurn = false pcall(Osi.EndTurn, h) end
+        return its
+    end, 90000, "its own turn")
+    t:Wait(2500)
+    t:Shot("manual_turn")
+    local x0, _, z0 = Osi.GetPosition(g)
+    t:Wait(4000)
+    local x1, _, z1 = Osi.GetPosition(g)
+    t:Check(Osi.CharacterIsInCombat(g) == 1 and (x1 - x0) ^ 2 + (z1 - z0) ^ 2 < 0.25, "in its turn it waits for the player (no AI move)")
+    pcall(Osi.EndTurn, g)
+    pcall(Osi.SetOnStage, foe, 0)
+    t:Wait(1500)
     e.Rec.Manual = nil
     SM.DismissOne(h, g) t:Wait(800)
     SM.SummonOne(h, e.Rec) t:Wait(2000)
@@ -1620,34 +1759,67 @@ T.Add("manual_control", function(t)
 end)
 
 -- 1.5.5: shadows have no blood – no blood surface where a shadow left the field.
+-- Blood cells around a point (the AI grid: AiFlags of a cell name its surfaces, e.g. "ESurfaceFlag(Blood,...)").
+local function BloodCells(x, z, r)
+    local n = 0
+    for dx = -r, r, 0.5 do for dz = -r, r, 0.5 do
+        local ok, c = pcall(function() return Ext.GetAiGrid():GetCellInfo(x + dx, z + dz) end)
+        local s = ok and type(c) == "table" and tostring(c.AiFlags) or ""
+        if string.find(s, "Blood", 1, true) then n = n + 1 end
+    end end
+    return n
+end
+
 T.Add("no_blood", function(t)
+    -- user report 2026-10-20: blood still left after recalling shadows (the old check looked at one spot under the hero
+    -- and missed it). Measured on the AI grid around the shadow's spot, for one shadow (menu) and the whole army.
     local h = t:Host()
+    t:Level(10)
     t:Dismiss()
-    local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 6, dist = 3, angle = 30 })
-    Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
-    t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse")
-    pcall(Osi.SetOnStage, c, 0)
-    t:Wait(500)
-    SM.DebugArise(h, c) t:Wait(1500)
-    local g = SM.LiveShadows(h)[#SM.LiveShadows(h)]
-    t:Need(g ~= nil, "a shadow")
-    local x, y, z = Osi.GetPosition(h)
-    Osi.TeleportToPosition(g, x + 4, y, z + 4, "", 0, 0) t:Wait(800)
-    local sx, sy, sz = Osi.GetPosition(g)
-    -- the surface under an object (Osiris GetSurfaceGroundAt takes an object): the hero steps onto the spot after
-    local function blood(obj)
-        local ok, surf = pcall(Osi.GetSurfaceGroundAt, obj)
-        return ok and surf ~= nil and string.find(tostring(surf), "Blood", 1, true) ~= nil, tostring(surf)
+    local function Raise(n)
+        for i = 1, n do
+            local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 14, angle = 200 + i * 20 })
+            Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")  -- its blood stays 14 m away
+            t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse")
+            pcall(Osi.SetOnStage, c, 0) t:Wait(300)
+            SM.DebugArise(h, c) t:Wait(800)
+        end
+        t:Wait(4000)  -- raised below the hero's power: they rise again at once (new GUIDs)
     end
-    local before, s0 = blood(g)
-    SM.DismissOne(h, g)
-    t:Wait(2500)
-    Osi.TeleportToPosition(h, sx, sy, sz, "", 0, 0) t:Wait(1500)
-    local after, s1 = blood(h)
-    t:Note("ground before " .. s0 .. ", after " .. s1)
-    t:Check(not after or before, "no blood where the shadow left the field")
-    t:Shot("no_blood")
+    local function Place(list)
+        local x, y, z = Osi.GetPosition(h)
+        local spots = {}
+        for i, g in ipairs(list) do
+            local vx, vy, vz = Osi.FindValidPosition(x + 3 + i * 2, y, z - 3, 2, h)
+            Osi.TeleportToPosition(g, vx, vy, vz, "", 0, 0)
+        end
+        t:Wait(1500)
+        for i, g in ipairs(list) do local gx, _, gz = Osi.GetPosition(g) spots[i] = { gx, gz } end
+        return spots
+    end
+    local function Blood(spots)
+        local n = 0
+        for _, p in ipairs(spots) do n = n + BloodCells(p[1], p[2], 1.5) end
+        return n
+    end
+    Raise(1)
+    local g = SM.LiveShadows(h)[1]
+    t:Need(g ~= nil, "a shadow")
+    local spots = Place({ g })
+    local before = Blood(spots)
+    SM.DismissOne(h, g) t:Wait(3000)
+    t:Check(Blood(spots) == before, "no blood where a shadow left by the menu (" .. before .. " -> " .. Blood(spots) .. ")")
+    t:Check(not SM.Exists(g) or Osi.ObjectIsOnStage(g) == 0, "the shadow is gone from the field")
+    Raise(2)
+    local live = SM.LiveShadows(h)
+    t:Need(#live >= 2, "two shadows")
+    spots = Place(live)
+    before = Blood(spots)
+    t:Dismiss() t:Wait(3000)
+    t:Check(Blood(spots) == before, "no blood where the army returned to the shadow (" .. before .. " -> " .. Blood(spots) .. ")")
+    t:Check(#SM.Vars().Shadows[h] >= 3, "the army keeps them all (" .. #SM.Vars().Shadows[h] .. ")")
 end)
+
 
 -- A permanent gift stays what its text says at any level (bug 2026-10-18: «Память +1» gave +2 from level 14 – the
 -- potion's attribute boost scaled with the hero's level; gifts now use Act part 13 like vanilla permanent potions).

@@ -506,6 +506,10 @@ T.Add("skill_hints", function(t)
         local ch = Ext.GetCharacter(h)
         t:Wait(1200)
         Osi.CharacterResetCooldowns(h)
+        -- the enemy may have walked up on its own turn: put it back out of the skill's reach
+        local hx, hy, hz = Osi.GetPosition(h)
+        local ex, ey, ez = Osi.FindValidPosition(hx + 12, hy, hz, 4, enemy)
+        if ex then Osi.TeleportToPosition(enemy, ex, ey, ez, "", 0, 0) t:Wait(600) end
         local ap = ch.Stats.CurrentAP
         mark = #cur.logs
         Osi.CharacterUseSkill(h, "Shout_SM_ShadowBurst", h, 0, 0, 0)
@@ -1477,8 +1481,10 @@ T.Add("korvin_wander", function(t)
     local hx, _, hz = Osi.GetPosition(k)
     t:Check(math.sqrt((hx - home[1]) ^ 2 + (hz - home[3]) ^ 2) <= 7, "he stays near his spot")
     -- the heir comes close: he stops
-    Osi.TeleportToPosition(h, hx + 2, -17.25, hz + 1, "", 0, 0)
+    local vx, vy, vz = Osi.FindValidPosition(hx + 2, -17.25, hz + 1, 3, h)
+    Osi.TeleportToPosition(h, vx or hx + 2, vy or -17.25, vz or hz + 1, "", 0, 0)
     t:Wait(9000)
+    t:Note(string.format("the heir %.1f m from him", Osi.GetDistanceTo(h, k)))
     local ax, _, az = Osi.GetPosition(k)
     t:Wait(8000)
     local bx, _, bz = Osi.GetPosition(k)
@@ -1494,6 +1500,10 @@ T.Add("korvin_wander", function(t)
     Osi.CharacterSetHitpointsPercentage(k, 10)
     t:Until(function() return SM.Vars().Act1.Yielded end, 8000, "he yields")
     for _, g in ipairs(SM.Vars().Act1.Helpers or {}) do pcall(Osi.SetOnStage, g, 0) end
+    -- leave no yield dialog behind: it opens a moment after the fight and blocks the next test's fight
+    t:Wait(4000)
+    pcall(Osi.DialogRequestStopForDialog, "SM_KorvinYield", h) pcall(Osi.DialogRequestStop, h)
+    pcall(Osi.SetOnStage, k, 0)
 end)
 
 -- 1.5.5: Oddo holds his quill (gone with him, never loot); with him on the field every 4th victory counts double.
@@ -1550,7 +1560,8 @@ T.Add("monk_melee", function(t)
     local c = t:Spawn("04866ad8-3d06-444c-8596-6bb609de0e50", { level = 10, dist = 3, angle = 0 })
     Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
     t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "monk corpse")
-    SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0) t:Wait(1500)
+    SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0)
+    t:Wait(4000)  -- a fresh summon is seen at its old place for a moment and would not join a fight started at once
     local g = SM.LiveShadows(h)[1]
     t:Need(g ~= nil and SM.ShadowRole(g).Type == "HUNTER", "a hunter shadow from a Silent Monk")
     t:Check(not SM.AIHasRangedWeapon(g), "the monk has no ranged weapon")
@@ -1720,7 +1731,7 @@ T.Add("manual_control", function(t)
     local e
     for _, x in ipairs(SM.ArmyList(h)) do if x.Rec.Unique ~= nil then e = x end end
     t:Need(e ~= nil, "a story shadow in the army (run shard_quest or act1_lantern first)")
-    t:Dismiss() t:Wait(800)
+    t:Dismiss() t:Wait(2500) t:Dismiss() t:Wait(800)  -- shadows raised again for a new level come back once: dismiss twice
     e.Rec.Manual = true
     SM.SummonOne(h, e.Rec) t:Wait(2000)
     local g
@@ -1731,10 +1742,13 @@ T.Add("manual_control", function(t)
     t:Check(SM.IsManual(g), "manual: the AI leaves it alone")
     -- 1.5.6 (user, 2026-10-19): see it in the game – the portrait under the hero's, and its turn handed to the player
     t:Shot("manual_hud")
-    local foe = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = SM.Level(h) + 6, dist = 9, angle = 0, faction = "Evil NPC" })
+    local foe = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = SM.Level(h) + 6, dist = 6, angle = 0, faction = "Evil NPC" })
     local seen = #cur.ev
-    Osi.EnterCombat(foe, h)
-    t:Until(function() return Osi.CharacterIsInCombat(h) == 1 end, 8000, "combat started")
+    for _ = 1, 3 do  -- the first fight after a load sometimes does not start (as in t:Fight)
+        Osi.EnterCombat(foe, h) pcall(Osi.EnterCombat, h, foe)
+        if t:Soon(function() return Osi.CharacterIsInCombat(h) == 1 end, 5000) then break end
+    end
+    t:Need(Osi.CharacterIsInCombat(h) == 1, "combat started")
     local its = false
     t:Until(function()
         for i = seen + 1, #cur.ev do if cur.ev[i][1] == "turn" and cur.ev[i][2] == g then its = true end end
@@ -2050,7 +2064,9 @@ T.Add("kael_guard", function(t)
     SM.OpenArmyMenu(h); t:Wait(500); pcall(Osi.DialogRequestStop, h)
     pick(idx + 1); pick(4); pick(1)  -- his line, the 4th action (banish for others), then the «yes» line
     t:Check(entry() ~= nil, "Kael is still in the army after trying to banish him")
-    if not e.Summon then SM.SummonOne(h, e.Rec) t:Wait(2000) e = entry() end
+    -- the menu picks may have raised him again (a new GUID; the old one is removed, not a corpse): read the entry anew
+    e = entry()
+    if not e.Summon or not SM.IsAlive(e.Summon) then SM.SummonOne(h, e.Rec) t:Wait(2000) e = entry() end
     t:Need(e.Summon ~= nil, "Kael on the field")
     local g = e.Summon
     Osi.CharacterDie(g, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")

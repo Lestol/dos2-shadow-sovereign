@@ -17,7 +17,7 @@ end
 
 local function AnyEnemyNear(owner, radius)
     for _, g in pairs(Ext.GetAllCharacters()) do
-        if g ~= owner and SM.IsAlive(g) and Osi.CharacterIsEnemy(g, owner) == 1 and Osi.GetDistanceTo(g, owner) <= radius then
+        if g ~= owner and SM.IsAlive(g) and SM.OnStage(g) and Osi.CharacterIsEnemy(g, owner) == 1 and Osi.GetDistanceTo(g, owner) <= radius then
             return true
         end
     end

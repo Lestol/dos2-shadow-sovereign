@@ -418,7 +418,7 @@ const KAEL_TEMPLATE = uuidFrom('kael:template');
 }
 
 // Act 1 NPCs with a dialog of their own (same recipe as Kael): brother Korvin and Oddo the Chronicler.
-const npcTemplate = (key, base, nameRu, dialog) => {
+const npcTemplate = (key, base, nameRu, dialog, icon) => {
   const tpl = uuidFrom(key + ':template');
   const nameH = handleFrom(key + ':name');
   strings.push({ handle: nameH, text: nameRu, key: key + ':name' });
@@ -429,14 +429,16 @@ const npcTemplate = (key, base, nameRu, dialog) => {
   else n = n.replace(/(<attribute id="MapKey"[^>]*\/>)/, `$1\n\t\t\t\t\t<attribute id="DisplayName" type="28" handle="${nameH}" value="${nameRu}" />`);
   n = n.replace(/<attribute id="DefaultDialog" type="22" value="[^"]*" \/>\n?/, '');
   n = n.replace(/(<attribute id="DisplayName" type="28"[^>]*\/>)/, `$1\n\t\t\t\t\t<attribute id="DefaultDialog" type="22" value="${dialog}" />`);
-  for (const must of [nameH, dialog, tpl]) if (!n.includes(must)) throw new Error(`${key} template: ${must} not set`);
+  if (icon) n = setAttr(n, 'Icon', icon);  // the portrait in the dialog window
+  for (const must of [nameH, dialog, tpl, icon || '']) if (!n.includes(must)) throw new Error(`${key} template: ${must} not set`);
   templates += n + '\n';
   return tpl;
 };
 const KORVIN_TEMPLATE = npcTemplate('korvin', '7212fd4c-a5ec-42ef-b637-9b1d72da5656', LORE.ACT1.KORVIN.name[0], 'SM_Korvin');
 const ODDO_TEMPLATE = npcTemplate('oddo', MERCHANT_BASE, LORE.ACT1.ODDO.name[0], 'SM_Oddo');
-// Act 2: the voices of the eaten speak through a ghost over the dead nest (Act2.lua spawns it after the fight).
-const NEST_VOICE_TEMPLATE = npcTemplate('nestvoice', '6404b96b-270f-48d9-a75f-5670b09f518f', LORE.ACT2.VOICES.name[0], 'SM_NestVoices');
+// Act 2: the voices of the eaten speak from the last egg of the dead nest (Act2.lua spawns it after the fight) – a man
+// model, even shadow-skinned, did not read as «voices from the chitin» (user 2026-10-21).
+const NEST_VOICE_TEMPLATE = npcTemplate('nestvoice', '67507ec5-97ee-4c90-a629-a751a8238bfb', LORE.ACT2.VOICES.name[0], 'SM_NestVoices', 'Portrait_Env_Egg_Spider_A');
 
 // Own 3D weapon models (tools/weaponforge.js): textures, material and visual banks, and an item root template per
 // model – a clone of the vanilla weapon template with our visual. gengear.js points the item at it.

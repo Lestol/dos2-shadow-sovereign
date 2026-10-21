@@ -51,7 +51,8 @@ function Ctx:Until(fn, timeoutMs, what)
     end
 end
 -- Screenshot request: tools/intest.sh captures shots/test_<name>.png when it sees the marker.
-function Ctx:Shot(name) Out("SHOT " .. name); self:Wait(1500) end
+-- zoom: mouse wheel steps to pull the camera in before the frame (optional; SHOT_ZOOM is the default)
+function Ctx:Shot(name, zoom) Out("SHOT " .. name .. (zoom and (" " .. zoom) or "")); self:Wait(zoom and 6000 or 4000) end  -- intest.sh needs seconds to see the line and take the frame: the scene must stay as it is
 -- Events recorded during the test: { kind, a, b, c } (kinds: status, attacked, turn)
 function Ctx:Events(kind, filter)
     local n = 0
@@ -2262,6 +2263,8 @@ local function NestFight(t)
         "SM_ShardHave_2", "SM_ShardDone_2", "SM_ShardHave_1" }) do Osi.GlobalClearFlag(f) end  -- shard 1 missing: she still gives 2
     for _, st in ipairs({ "Hint", "Found", "Killed", "Crown", "Burn" }) do Osi.GlobalClearFlag("SM_QS_SM_Nest_" .. st) end
     Osi.RemoveStatus(h, "SM_NEST_BURN")
+    Osi.CharacterSetHitpointsPercentage(h, 100)
+    Osi.CharacterSetImmortal(h, 1)  -- the Mother and the larvae really fight on (reload_a leaves the fight open): the hero must not die; the test that ends the fight lifts it
     pcall(Osi.ItemTemplateRemoveFrom, SM.ShardTemplates[2], h, 5)
     local old = SM.Vars().Act2 or {}
     for _, g in ipairs(old.Eggs or {}) do pcall(Osi.SetOnStage, g, 0) end
@@ -2289,18 +2292,29 @@ local function NestFight(t)
     t:Need(q ~= nil and SM.IsAlive(q), "the Brood Mother is alive")
     t:Check(Osi.HasActiveStatus(q, "SM_BROOD") == 1, "SM_BROOD on her")
     t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Found") == 1, "journal: nest found")
+    t:Wait(2500)  -- the BATTLE banner goes away
     t:Shot("act2_nest_fight")
     return h, v, q
 end
 
 -- The fight is over: larvae dead, the fight ends, the voices' dialog opens (the caller closes it).
 local function NestVoices(t, h, v)
+    t:Dismiss()  -- the army would stand in front of the speaker in the frame
+    -- the hero on the clear side of the nest (the first spot is behind bushes: the camera sees only leaves)
+    local sp = SM.NestSpot(h)
+    local cx, cy, cz = Osi.FindValidPosition(sp[1] + 6, sp[2], sp[3] + 4, 3.0, h)
+    if cx then Osi.TeleportToPosition(h, cx, cy, cz, "", 0, 0) t:Wait(1000) end
     for _, l in ipairs(v.Larvae or {}) do if SM.IsAlive(l) then Osi.CharacterDie(l, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000") end end
     pcall(Osi.CharacterSetFightMode, h, 0, 1)
     local d0 = t:Events("dialog")
     t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 20000, "the fight is over")
     t:Until(function() return t:Events("dialog") > d0 end, 10000, "the voices' dialog opens")
     t:Wait(2000)
+    for _, e in ipairs(cur.ev) do if e[1] == "dialog" then t:Note("dialog event", tostring(e[2]), tostring(e[3])) end end
+    local vp = v.VoiceNpc and { Osi.GetPosition(v.VoiceNpc) } or {}
+    t:Note(string.format("voice at %.1f %.1f %.1f, %.1f from the hero", vp[1] or 0, vp[2] or 0, vp[3] or 0, v.VoiceNpc and Osi.GetDistanceTo(v.VoiceNpc, h) or -1))
+    t:Check(v.VoiceNpc ~= nil and SM.Guid(Osi.GetTemplate(v.VoiceNpc) or "") == SM.NestVoiceTemplate and Osi.HasActiveStatus(v.VoiceNpc, "SM_SHADOW_ELITE") == 1, "the voices speak from an egg in the smoke, not a man")
+    t:Shot("act2_voices")
 end
 
 T.Add("act2_nest", function(t)
@@ -2344,9 +2358,13 @@ T.Add("act2_nest", function(t)
     t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Killed") == 1, "journal: the Mother killed")
     -- her shadow: the 2nd shard
     local roster = #SM.Vars().Shadows[h]
+    -- she stands 3 levels above the hero (chance would be 40%): a story boss rises always
+    pcall(Osi.CharacterLevelUpTo, q, SM.Level(h) + 3)
+    t:Wait(500)
+    t:Check(SM.Level(q) >= SM.Level(h) + 3, "the Mother is 3 levels above the hero (" .. SM.Level(q) .. " vs " .. SM.Level(h) .. ")")
     SM.DebugArise(h, q)
     t:Wait(1500)
-    t:Check(#SM.Vars().Shadows[h] == roster + 1, "her shadow joined the army")
+    t:Check(#SM.Vars().Shadows[h] == math.min(roster + 1, 16), "her shadow joined the army (the roster holds 16: a full one drops the oldest)")
     t:Check(Osi.GlobalGetFlag("SM_ShardHave_2") == 1, "the 2nd shard came from her")
     -- the fight ends: the voices of the nest speak
     for _, l in ipairs(v.Larvae or {}) do if SM.IsAlive(l) then Osi.CharacterDie(l, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000") end end
@@ -2355,7 +2373,6 @@ T.Add("act2_nest", function(t)
     t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 20000, "the fight is over")
     t:Until(function() return t:Events("dialog") > d0 end, 10000, "the voices' dialog opens")
     t:Wait(2000)
-    t:Shot("act2_voices")
     pcall(Osi.DialogRequestStopForDialog, "SM_NestVoices", h)
     t:Wait(800)
     -- the choice: burn
@@ -2375,19 +2392,21 @@ T.Add("act2_nest", function(t)
     t:Need(crown ~= nil, "the Chitin Crown is in the inventory")
     t:Equip(crown)
     -- the army after the fight: call it up again and take a shadow that stays (out of combat they may go back)
+    t:Dismiss()  -- the old army's records may be stale (the fight, the Mother's shadow): call a fresh one
     Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
-    t:Until(function() return #SM.LiveShadows(h) >= 1 end, 8000, "a shadow for the crown")
+    t:Until(function() local g = SM.LiveShadows(h)[1] return g ~= nil and Ext.GetCharacter(g) ~= nil end, 8000, "a shadow for the crown")
     t:Wait(1500)
     local s2 = SM.LiveShadows(h)[1]
     t:Need(s2 ~= nil and Ext.GetCharacter(s2) ~= nil, "the shadow is on the field")
-    local function hpOf() local c = Ext.GetCharacter(s2) return c and c.Stats.CurrentVitality or -1, c and c.Stats.MaxVitality or 0 end
-    Osi.CharacterSetHitpointsPercentage(s2, 40)
-    t:Until(function() local cur, max = hpOf() return cur > 0 and cur < max * 0.6 end, 4000, "the shadow is wounded")
-    local hp = hpOf()
+    -- the formula, not the healing: army shadows out of combat mend and re-form by themselves, so a wound cannot be waited for
+    -- (the healing itself was seen in game: 297 -> 409 of 742)
+    local amount = SM.CrownHealAmount(s2)
+    local maxhp = Ext.GetCharacter(s2).Stats.MaxVitality
+    t:Check(amount ~= nil and math.abs(amount - maxhp * SM.CrownHeal / 100) < 0.5, "the crown heals " .. SM.CrownHeal .. "% of the maximum (" .. tostring(amount) .. " of " .. maxhp .. ")")
     t:Check(SM.CrownFeed(s2), "the crown feeds the shadow")
-    t:Until(function() return hpOf() > hp end, 4000, "the shadow's wounds close")
     Osi.CharacterUnequipItem(h, crown)
     pcall(Osi.ItemRemove, crown)
+    Osi.CharacterSetImmortal(h, 0)
 end)
 
 local function CrownCount(h)
@@ -2416,9 +2435,11 @@ T.Add("act2_crown", function(t)
     t:Check(CrownCount(h) == 1, "one Chitin Crown in the inventory (" .. CrownCount(h) .. ")")
     t:Check(Osi.HasActiveStatus(h, "SM_NEST_BURN") == 0, "no gift of the burned nest")
     t:Check(v.VoiceNpc == nil or Osi.ObjectIsOnStage(v.VoiceNpc) == 0, "the voices left")
+    -- the crown on the hero's head (a frame)
     for _, it in ipairs(Ext.GetCharacter(h):GetInventoryItems()) do
-        if Ext.GetItem(it).StatsId == "ARM_SM_ChitinCrown" then pcall(Osi.ItemRemove, it) end
+        if Ext.GetItem(it).StatsId == "ARM_SM_ChitinCrown" then t:Equip(it) t:Wait(1500) t:Shot("act2_crown_worn", 900) pcall(Osi.CharacterUnequipItem, h, it) pcall(Osi.ItemRemove, it) end
     end
+    Osi.CharacterSetImmortal(h, 0)
 end)
 
 -- A save/load in the middle of the fight (tools/act2test.sh: a, quick save, quick load, b).
@@ -2463,4 +2484,5 @@ T.Add("act2_reload_b", function(t)
     t:Check(Osi.GlobalGetFlag("SM_NestDone") == 1, "the nest's fate decided")
     t:Check(Osi.HasActiveStatus(h, "SM_NEST_BURN") == 1, "the gift of the burned nest")
     SM.Vars().Act2Test = nil
+    Osi.CharacterSetImmortal(h, 0)
 end, { keepFight = true })

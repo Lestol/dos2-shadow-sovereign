@@ -34,6 +34,7 @@ go)
   tp; i=0; retried=0
   until lua "$H return 'region '..tostring(Osi.GetRegion(h))" 3 | grep -aq "region $2"; do
     i=$((i + 1))
+    tasklist | grep -qi EoCApp || { echo "game exited during go $2"; exit 2; }
     # no map change in about 15 s: the teleport command was lost, send it once more
     [ $i -eq 5 ] && [ $retried -eq 0 ] && { retried=1; echo "teleport repeated"; tp; }
     [ $i -gt 60 ] && { echo "did not reach $2"; exit 1; }

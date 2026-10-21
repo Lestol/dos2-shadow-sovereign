@@ -231,6 +231,8 @@ local function SpawnVoice(owner)
     Osi.SetCanJoinCombat(g, 0)
     Osi.CharacterDisableAllCrimes(g)
     Osi.CharacterSetImmortal(g, 1)
+    -- the last egg of the nest speaks (build.js: an egg template); the smoke of the elite shadows marks it as a voice
+    Osi.ApplyStatus(g, "SM_SHADOW_ELITE", -1.0, 1, g)
     v.VoiceNpc = g
     return g
 end
@@ -292,6 +294,13 @@ local function WearsCrown(owner)
     return item ~= nil and item.StatsId == "ARM_SM_ChitinCrown"
 end
 SM.WearsCrown = WearsCrown
+
+-- How many hit points the crown gives a shadow per kill: SM.CrownHeal percent of its maximum (nil: not a character).
+function SM.CrownHealAmount(g)
+    local ch = g and Ext.GetCharacter(g)
+    if ch == nil or ch.Stats == nil or ch.Stats.MaxVitality <= 0 then return nil end
+    return ch.Stats.MaxVitality * (SM.CrownHeal or 15) / 100
+end
 
 function SM.CrownFeed(g)
     local owner = SM.RecOf(g)

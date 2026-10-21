@@ -4,18 +4,19 @@
 #   BUILD=1  close the game, build and install the mod first (the .pak is locked while the game runs)
 #   CLOSE=1  close the game and restore the user's settings afterwards (tools/testenv.ps1 off)
 #   TEST_TIMEOUT=600  seconds per test
-# Exit code: 0 all passed, 1 a check failed or a test timed out, 2 the game or the build did not come up.
+#   STALL_SECS=90     watchdog: no new line in the dev log this long while a test runs -> frame + evidence, exit 3
+# Exit code: 0 all passed, 1 a check failed or a test timed out, 2 the game or the build did not come up, 3 a test stalled.
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
 OD="$USERPROFILE/Documents/Larian Studios/Divinity Original Sin 2 Definitive Edition/Osiris Data"
 LOG="$OD/ShadowSovereign_log.txt"
 RES="$OD/ShadowSovereign_test.txt"
 BIN="/c/Program Files (x86)/Steam/steamapps/common/Divinity Original Sin 2/DefEd/bin"
 ps1() { powershell -NoProfile -ExecutionPolicy Bypass -File "$@"; }
-# SHOT_ZOOM=<wheel>: pull the camera in before each shot (the game resets it when the turn passes).
+# SHOT_ZOOM=<wheel>: pull the camera in before each shot (the game resets it when the turn passes); t:Shot(name, wheel) sets it per shot.
 zoom() { WD=$(ls -d /c/Users/Daniil/.claude/plugins/cache/universal-modder/universal-modder/*/um/ps1/WinDrive.ps1 | head -1)
   printf "focus
 move 800 420
-wheel $SHOT_ZOOM
+wheel $ZW
 move 1770 150
 sleep 400
 " | ps1 "$WD" -Proc EoCApp >/dev/null; }
@@ -51,17 +52,26 @@ FAILED=0
 for name in "$@"; do
   rm -f "$RES"
   send "test $name"
-  START=$(date +%s); SHOTS=""
+  START=$(date +%s); SHOTS=""; LSIZE=$(stat -c %s "$LOG" 2>/dev/null || echo 0); LCHG=$START
   while :; do
     sleep 1
     if [ -f "$RES" ]; then
       for s in $(grep -a "^SHOT " "$RES" | cut -d' ' -f2); do
-        case " $SHOTS " in *" $s "*) ;; *) SHOTS="$SHOTS $s"; [ -n "$SHOT_ZOOM" ] && zoom; ps1 tools/shot.ps1 "shots/test_$s.png" -Scale "${SHOT_SCALE:-0.5}" >/dev/null ;; esac
+        case " $SHOTS " in *" $s "*) ;; *) SHOTS="$SHOTS $s"; ZW=$(grep -a "^SHOT $s " "$RES" | head -1 | cut -d' ' -f3); ZW=${ZW:-$SHOT_ZOOM}; [ -n "$ZW" ] && zoom; ps1 tools/shot.ps1 "shots/test_$s.png" -Scale "${SHOT_SCALE:-0.5}" >/dev/null ;; esac
       done
       grep -aq "^END $name " "$RES" && break
     fi
     if [ $(( $(date +%s) - START )) -gt "${TEST_TIMEOUT:-600}" ]; then echo "TIMEOUT $name"; FAILED=1; break; fi
     running || { sh tools/savecrash.sh; echo "GAME EXITED during $name"; exit 2; }
+    # Watchdog: the dev log is the test's heartbeat (a log rewritten on a load counts as a change too).
+    NOW=$(date +%s); SZ=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
+    if [ "$SZ" != "$LSIZE" ]; then LSIZE=$SZ; LCHG=$NOW
+    elif [ $((NOW - LCHG)) -gt "${STALL_SECS:-90}" ]; then
+      FR="shots/stall_$(date +%H%M%S).png"; ps1 tools/shot.ps1 "$FR" -Scale 0.5 >/dev/null 2>&1
+      LAST=$(grep -a "TEST" "$LOG" | tail -1 | sed 's/^\[ShadowSovereign\] //')
+      echo "STALL: $name, последний шаг: $LAST, кадр: $FR"
+      sh tools/savecrash.sh; exit 3
+    fi
   done
   [ -f "$RES" ] && { cat "$RES"; echo; grep -aq "FAIL" "$RES" && FAILED=1; }
 done

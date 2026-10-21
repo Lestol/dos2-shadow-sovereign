@@ -2,7 +2,7 @@
 name: ss-lore
 description: Сценарист мода Shadow Sovereign. Используй для текстов: lore, диалоги, книги, квесты, описания навыков и вещей, перевод ru/en, тексты для Nexus.
 tools: Read, Edit, Write, Glob, Grep
-model: sonnet
+model: opus
 effort: medium
 color: purple
 ---

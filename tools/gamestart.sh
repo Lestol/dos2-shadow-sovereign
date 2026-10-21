@@ -4,7 +4,13 @@
 # already runs.   sh tools/gamestart.sh   -> prints "ready <level> in <s>s"
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
 L="$USERPROFILE/Documents/Larian Studios/Divinity Original Sin 2 Definitive Edition/Osiris Data/ShadowSovereign_log.txt"
-tasklist | grep -qi EoCApp && { echo "ready (already running)"; exit 0; }
+# "Already running" only if the bridge answers: a game that is closing (or hung) must not pass for a live one.
+if tasklist | grep -qi EoCApp; then
+  i=0; while tasklist | grep -qi EoCApp; do
+    sh tools/cmd.sh "lua return 'gs_alive'" 4 | grep -aq gs_alive && { echo "ready (already running)"; exit 0; }
+    i=$((i + 1)); [ $i -ge 12 ] && { taskkill //IM EoCApp.exe //F >/dev/null 2>&1; sleep 3; break; }
+  done
+fi
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/testenv.ps1 on >/dev/null
 START=$(date +%s)
 loaded() { [ -f "$L" ] && [ "$(stat -c %Y "$L")" -ge "$START" ] && grep -a "dev bridge on, level" "$L" | grep -qv "Character_Creation"; }

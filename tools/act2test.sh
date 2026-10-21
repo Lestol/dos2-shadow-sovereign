@@ -2,7 +2,7 @@
 # Act 2 tests at the real place (user 2026-10-21): the game up, the party on Reaper's Coast, then the nest tests there.
 # Order: act2_nest -> act2_crown -> act2_reload_a (fight left running) -> quick save (F5) + quick load (F8) -> act2_reload_b.
 #   sh tools/act2test.sh            BUILD=1 – build first; CLOSE=1 – close the game after
-# Exit code: 1 if any test failed (the later ones still run), 2 if the game/build/load did not come up.
+# Exit code: 1 if any test failed (the later ones still run), 2 if the game/build/load did not come up, 3 – a test stalled (no log line for 90 s).
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
 OD="$USERPROFILE/Documents/Larian Studios/Divinity Original Sin 2 Definitive Edition/Osiris Data"
 LOG="$OD/ShadowSovereign_log.txt"
@@ -20,14 +20,17 @@ mvsaves() {
   done
 }
 trap 'mvsaves; rm -f "$MARK"; [ -n "$CLOSE" ] && { taskkill //IM EoCApp.exe //F >/dev/null 2>&1; powershell -NoProfile -ExecutionPolicy Bypass -File tools/testenv.ps1 off >/dev/null; }' EXIT
+# A stalled test (intest.sh exit 3: no log line for STALL_SECS) ends the whole run: the frame and the evidence are already saved.
+it() { BUILD= CLOSE= sh tools/intest.sh "$1"; r=$?; [ $r -eq 3 ] && exit 3; [ $r -ne 0 ] && FAILED=1; return 0; }
 for T in act2_nest act2_crown; do
-  BUILD= CLOSE= sh tools/intest.sh $T || FAILED=1
+  it $T
 done
-BUILD= CLOSE= sh tools/intest.sh act2_reload_a || FAILED=1
+it act2_reload_a
 # Quick save: F5 (VK 0x74); the save is written when a new .lsv appears in the profile's Story folder.
 sh tools/drivet.sh focus "key 0x74"
 i=0; until [ -n "$(find "$SAVES" -name '*.lsv' -newer "$MARK" 2>/dev/null | head -1)" ]; do
   i=$((i + 1)); [ $i -gt 60 ] && { echo "QUICK SAVE DID NOT HAPPEN"; exit 2; }
+  tasklist | grep -qi EoCApp || { sh tools/savecrash.sh; echo "GAME EXITED"; exit 2; }
   sleep 1
 done
 # Quick load: F8 (VK 0x77); the log is rewritten on load – wait for a fresh "dev bridge on".
@@ -40,6 +43,6 @@ i=0; until grep -aq "dev bridge on" "$LOG" 2>/dev/null; do
   sleep 2
 done
 sh tools/cmd.sh "lua pcall(Osi.DialogRequestStop,Osi.CharacterGetHostCharacter()) return 'ok'" 2 >/dev/null
-BUILD= CLOSE= sh tools/intest.sh act2_reload_b || FAILED=1
+it act2_reload_b
 [ $FAILED -eq 0 ] && echo "ACT2 ALL PASSED" || echo "ACT2 SOME TESTS FAILED"
 exit $FAILED

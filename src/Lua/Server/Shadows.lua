@@ -369,6 +369,8 @@ local function OnArise(caster, corpse)
         chance = math.max(5, 100 - diff * FAIL_PER_LEVEL)
     end
     chance = math.min(100, chance + (SM.SetArise and SM.SetArise(caster) or 0))
+    -- a story boss (the Brood Mother) is taken always: the 2nd shard and Sir Kael must not be lost to three bad rolls
+    if Osi.IsTagged(corpse, "SM_NEST_QUEEN") == 1 then chance = 100 end
 
     local roll = math.random(1, 100)
     SM.Log("Arise", name, "lvl", corpseLevel, "template", fullTemplate, "chance", chance, "roll", roll)

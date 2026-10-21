@@ -30,7 +30,7 @@ start)
   sh tools/intest.sh listeners_once >/dev/null || { echo "game did not come up"; exit 2; }
   lua "Osi.ShroudRender(0) return 'shroud off'" 2 | grep -a "shroud" | tail -1 ;;
 go)
-  tp() { lua "$H pcall(Osi.DialogRequestStop,h) Osi.CharacterTeleportPartiesToTrigger('$(trigger "$2")','') return 'go $2'" 2 | grep -a "\] go " | tail -1; }
+  LEVEL="$2"; tp() { lua "$H pcall(Osi.DialogRequestStop,h) Osi.CharacterTeleportPartiesToTrigger('$(trigger "$LEVEL")','') return 'go $LEVEL'" 2 | grep -a "\] go " | tail -1; }
   tp; i=0; retried=0
   until lua "$H return 'region '..tostring(Osi.GetRegion(h))" 3 | grep -aq "region $2"; do
     i=$((i + 1))

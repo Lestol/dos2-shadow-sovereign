@@ -17,7 +17,9 @@ local BAG = "244deb74-a42b-44b3-94b1-a7fe3620b98e"  -- a plain container to roll
 local cur = nil      -- running test: { name, co, lines, passed, total, ev, heroTurn }
 local queue = {}     -- names waiting to run (test all)
 
-function T.Add(name, fn) T.tests[name] = fn; T.order[#T.order + 1] = name end
+T.opts = {}
+-- opts.keepFight = true: the runner does not clear a fight left by an earlier test (a test that checks a fight kept across a load)
+function T.Add(name, fn, opts) T.tests[name] = fn; T.opts[name] = opts or {}; T.order[#T.order + 1] = name end
 
 local function Out(line)
     SM.Log("TEST " .. line)
@@ -248,7 +250,8 @@ function T.Run(name)
     if fn == nil then return "no test " .. tostring(name) end
     cur = { name = name, lines = {}, passed = 0, total = 0, ev = {}, spawned = {}, heroTurn = false, strikes = 0, errors = 0, lastError = "", logs = {} }
     local ctx = setmetatable({}, Ctx)
-    cur.co = coroutine.create(function() ctx:ClearCombat() fn(ctx) end)
+    local keep = T.opts[name] and T.opts[name].keepFight
+    cur.co = coroutine.create(function() if not keep then ctx:ClearCombat() end fn(ctx) end)
     Out("BEGIN " .. name)
     Osi.TimerLaunch(TICK, 50)
     return "started " .. name
@@ -2227,10 +2230,34 @@ end)
 
 -- Act 2 (Act2.lua): the Devourer's Nest – hint, eggs, the Brood Mother, larvae eat corpses, she devours a fallen
 -- shadow, her shadow brings shard 2, the voices of the nest, the choice (burn), the crown heals shadows on kills.
-T.Add("act2_nest", function(t)
+-- Shared start of the act 2 tests: reset, the army, the hint, the heir comes close, the Brood Mother rises (fight on).
+local function NestFight(t)
     local h = t:Host()
+    -- full sweep: a quick save can bring back a running Brood Mother fight (eggs, queen, larvae, voice, hero in combat)
+    local swept = 0
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        for _, tag in ipairs({ "SM_NEST_EGG", "SM_NEST_QUEEN", "SM_NEST_LARVA", "SM_NEST_VOICE" }) do
+            if Osi.IsTagged(g, tag) == 1 then pcall(Osi.CharacterSetImmortal, g, 0); pcall(Osi.SetOnStage, g, 0); swept = swept + 1; break end
+        end
+    end
+    t:Note("nest leftovers swept", swept)
+    t:ClearCombat()
+    pcall(Osi.CharacterSetFightMode, h, 0, 1)
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 10000, "the hero is out of combat")
     t:Level(8)
     t:Dismiss()
+    -- the real place (user 2026-10-21: test a fight where the player meets it): run on Reaper's Coast – sh tools/act2test.sh
+    t:Need(Osi.GetRegion(h) == "RC_Main", "the hero is on Reaper's Coast (" .. tostring(Osi.GetRegion(h)) .. ")")
+    local spot = SM.NestSpot(h)
+    -- the nest poll (Act2.lua) already runs after a save load: the hero leaves FIRST, only then the state is reset (else it starts a fight with no eggs)
+    local fx, fy, fz = Osi.FindValidPosition(spot[1] - 22, spot[2], spot[3], 6.0, h)
+    Osi.TeleportToPosition(h, fx or spot[1] - 22, fy or spot[2], fz or spot[3], "", 0, 0)
+    t:Until(function()
+        local x, _, z = Osi.GetPosition(h)
+        local dx, dz = x - spot[1], z - spot[3]
+        return math.sqrt(dx * dx + dz * dz) > 15
+    end, 10000, "the hero is farther than 15 m from the nest")
+    t:Wait(2000)
     for _, f in ipairs({ "SM_NestHint", "SM_NestKael", "SM_NestCrown", "SM_NestBurn", "SM_NestDone", "SM_QA_SM_Nest",
         "SM_ShardHave_2", "SM_ShardDone_2", "SM_ShardHave_1" }) do Osi.GlobalClearFlag(f) end  -- shard 1 missing: she still gives 2
     for _, st in ipairs({ "Hint", "Found", "Killed", "Crown", "Burn" }) do Osi.GlobalClearFlag("SM_QS_SM_Nest_" .. st) end
@@ -2240,14 +2267,8 @@ T.Add("act2_nest", function(t)
     for _, g in ipairs(old.Eggs or {}) do pcall(Osi.SetOnStage, g, 0) end
     for _, g in ipairs(old.Larvae or {}) do pcall(Osi.SetOnStage, g, 0) end
     for _, g in ipairs({ old.Queen, old.VoiceNpc }) do if g and SM.Exists(g) then pcall(Osi.SetOnStage, g, 0) end end
-    -- the real place (user 2026-10-21: test a fight where the player meets it): run on Reaper's Coast – sh tools/act2test.sh
-    t:Need(Osi.GetRegion(h) == "RC_Main", "the hero is on Reaper's Coast (" .. tostring(Osi.GetRegion(h)) .. ")")
-    local spot = SM.NestSpot(h)
     SM.Vars().Act2 = {}
     local v = SM.Vars().Act2
-    local fx, fy, fz = Osi.FindValidPosition(spot[1] - 22, spot[2], spot[3], 6.0, h)
-    Osi.TeleportToPosition(h, fx or spot[1] - 22, fy or spot[2], fz or spot[3], "", 0, 0)
-    t:Wait(2500)
     SM.OpenLore("RC_Main")  -- act 2 reached: the 2nd shard may drop
     Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
     t:Until(function() return #SM.LiveShadows(h) >= 2 end, 8000, "army up")
@@ -2269,6 +2290,23 @@ T.Add("act2_nest", function(t)
     t:Check(Osi.HasActiveStatus(q, "SM_BROOD") == 1, "SM_BROOD on her")
     t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Found") == 1, "journal: nest found")
     t:Shot("act2_nest_fight")
+    return h, v, q
+end
+
+-- The fight is over: larvae dead, the fight ends, the voices' dialog opens (the caller closes it).
+local function NestVoices(t, h, v)
+    for _, l in ipairs(v.Larvae or {}) do if SM.IsAlive(l) then Osi.CharacterDie(l, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000") end end
+    pcall(Osi.CharacterSetFightMode, h, 0, 1)
+    local d0 = t:Events("dialog")
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 20000, "the fight is over")
+    t:Until(function() return t:Events("dialog") > d0 end, 10000, "the voices' dialog opens")
+    t:Wait(2000)
+end
+
+T.Add("act2_nest", function(t)
+    SM.Vars().Act2Test = nil
+    local h, v, q = NestFight(t)
+    local spot = SM.NestSpot(h)
     -- an egg hatches
     local larva = SM.NestHatch(h)
     t:Need(larva ~= nil and SM.IsAlive(larva), "an egg hatched a larva")
@@ -2336,15 +2374,93 @@ T.Add("act2_nest", function(t)
     for _, it in ipairs(Ext.GetCharacter(h):GetInventoryItems()) do if Ext.GetItem(it).StatsId == "ARM_SM_ChitinCrown" then crown = it end end
     t:Need(crown ~= nil, "the Chitin Crown is in the inventory")
     t:Equip(crown)
+    -- the army after the fight: call it up again and take a shadow that stays (out of combat they may go back)
+    Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
+    t:Until(function() return #SM.LiveShadows(h) >= 1 end, 8000, "a shadow for the crown")
+    t:Wait(1500)
     local s2 = SM.LiveShadows(h)[1]
-    t:Need(s2 ~= nil, "a shadow for the crown")
+    t:Need(s2 ~= nil and Ext.GetCharacter(s2) ~= nil, "the shadow is on the field")
+    local function hpOf() local c = Ext.GetCharacter(s2) return c and c.Stats.CurrentVitality or -1, c and c.Stats.MaxVitality or 0 end
     Osi.CharacterSetHitpointsPercentage(s2, 40)
-    t:Wait(1000)
-    t:Need(SM.IsAlive(s2) and Ext.GetCharacter(s2) ~= nil, "the shadow is still on the field")
-    local hp = Ext.GetCharacter(s2).Stats.CurrentVitality
+    t:Until(function() local cur, max = hpOf() return cur > 0 and cur < max * 0.6 end, 4000, "the shadow is wounded")
+    local hp = hpOf()
     t:Check(SM.CrownFeed(s2), "the crown feeds the shadow")
-    t:Wait(1000)
-    t:Check(SM.IsAlive(s2) and Ext.GetCharacter(s2).Stats.CurrentVitality > hp, "the shadow's wounds close")
+    t:Until(function() return hpOf() > hp end, 4000, "the shadow's wounds close")
     Osi.CharacterUnequipItem(h, crown)
     pcall(Osi.ItemRemove, crown)
 end)
+
+local function CrownCount(h)
+    local n = 0
+    for _, it in ipairs(Ext.GetCharacter(h):GetInventoryItems()) do if Ext.GetItem(it).StatsId == "ARM_SM_ChitinCrown" then n = n + 1 end end
+    return n
+end
+
+-- The other choice: the Chitin Crown in the bag, the nest decided, no burn gift, the voices gone.
+T.Add("act2_crown", function(t)
+    SM.Vars().Act2Test = nil
+    local h, v, q = NestFight(t)
+    Osi.CharacterDie(q, 0, "Physical", h)
+    t:Until(function() return v.Dead end, 5000, "the Brood Mother is dead")
+    NestVoices(t, h, v)
+    pcall(Osi.DialogRequestStopForDialog, "SM_NestVoices", h)
+    t:Wait(800)
+    -- crowns left by an earlier run (an aborted act2_nest) go first
+    for _, it in ipairs(Ext.GetCharacter(h):GetInventoryItems()) do if Ext.GetItem(it).StatsId == "ARM_SM_ChitinCrown" then pcall(Osi.CharacterUnequipItem, h, it) pcall(Osi.ItemRemove, it) end end
+    t:Wait(500)
+    t:Check(CrownCount(h) == 0, "no crown before the choice")
+    Osi.GlobalSetFlag("SM_NestCrown")
+    t:Wait(3000)
+    t:Check(Osi.GlobalGetFlag("SM_NestDone") == 1, "the nest's fate decided")
+    t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Crown") == 1, "journal: crown, closed")
+    t:Check(CrownCount(h) == 1, "one Chitin Crown in the inventory (" .. CrownCount(h) .. ")")
+    t:Check(Osi.HasActiveStatus(h, "SM_NEST_BURN") == 0, "no gift of the burned nest")
+    t:Check(v.VoiceNpc == nil or Osi.ObjectIsOnStage(v.VoiceNpc) == 0, "the voices left")
+    for _, it in ipairs(Ext.GetCharacter(h):GetInventoryItems()) do
+        if Ext.GetItem(it).StatsId == "ARM_SM_ChitinCrown" then pcall(Osi.ItemRemove, it) end
+    end
+end)
+
+-- A save/load in the middle of the fight (tools/act2test.sh: a, quick save, quick load, b).
+T.Add("act2_reload_a", function(t)
+    local h, v, q = NestFight(t)
+    t:Check(v.Fight == true and Osi.CharacterIsInCombat(h) == 1, "the fight is on")
+    local eggs = 0
+    for _, e in ipairs(v.Eggs or {}) do if SM.IsAlive(e) then eggs = eggs + 1 end end
+    SM.Vars().Act2Test = { Queen = q, Eggs = eggs }
+    t:Note("queen", q, "eggs", eggs)
+end)
+
+T.Add("act2_reload_b", function(t)
+    local h = t:Host()
+    local v = SM.Vars().Act2
+    local mem = SM.Vars().Act2Test
+    t:Need(mem ~= nil and v ~= nil, "the test memory and the nest state survived the load")
+    t:Check(v.Fight == true, "Act2.Fight survived the load")
+    t:Need(v.Queen == mem.Queen and SM.IsAlive(v.Queen), "the same Brood Mother, alive")
+    local q = v.Queen
+    local function liveEggs() local n = 0 for _, e in ipairs(v.Eggs or {}) do if SM.IsAlive(e) then n = n + 1 end end return n end
+    -- eggs hatch while the fight runs between act2_reload_a and the save: no more live eggs than recorded, each egg as in the game
+    t:Check(liveEggs() <= mem.Eggs, "no more live eggs than recorded (" .. liveEggs() .. " of " .. mem.Eggs .. ")")
+    local mismatch = 0
+    for _, e in ipairs(v.Eggs or {}) do
+        local dead = Osi.CharacterIsDead(e) == 1 or Osi.ObjectExists(e) == 0
+        if SM.IsAlive(e) == dead then mismatch = mismatch + 1 end
+    end
+    t:Check(mismatch == 0, "every egg state matches the game (" .. mismatch .. " mismatched)")
+    t:Check(Osi.CharacterIsInCombat(h) == 1, "the hero is in combat")
+    local larva = SM.NestHatch(h)
+    t:Check(larva ~= nil and SM.IsAlive(larva), "an egg hatches after the load")
+    Osi.CharacterDie(q, 0, "Physical", h)
+    t:Until(function() return v.Dead end, 5000, "the Brood Mother is dead")
+    t:Until(function() return liveEggs() == 0 end, 4000, "the eggs died with her")
+    t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Killed") == 1, "journal: the Mother killed")
+    NestVoices(t, h, v)  -- the poll (timer) must have survived the load
+    pcall(Osi.DialogRequestStopForDialog, "SM_NestVoices", h)
+    t:Wait(800)
+    Osi.GlobalSetFlag("SM_NestBurn")
+    t:Wait(3000)
+    t:Check(Osi.GlobalGetFlag("SM_NestDone") == 1, "the nest's fate decided")
+    t:Check(Osi.HasActiveStatus(h, "SM_NEST_BURN") == 1, "the gift of the burned nest")
+    SM.Vars().Act2Test = nil
+end, { keepFight = true })

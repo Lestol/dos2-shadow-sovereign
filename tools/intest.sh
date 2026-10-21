@@ -37,7 +37,7 @@ if ! running; then
   i=0; until grep -aq "dev bridge on" "$LOG" 2>/dev/null; do
     i=$((i + 1)); [ $i -gt 60 ] && { echo "GAME DID NOT LOAD (no 'dev bridge on' in 5 min)"; exit 2; }
     running || { echo "GAME EXITED"; exit 2; }
-    [ $i -ge 8 ] && [ $((i % 4)) -eq 0 ] && ps1 tools/drive.ps1 focus "click 1162 340" >/dev/null
+    [ $i -ge 8 ] && [ $((i % 4)) -eq 0 ] && sh tools/drivet.sh focus "click 1162 340"
     sleep 5
   done
   send "lua local h=Osi.CharacterGetHostCharacter() pcall(Osi.DialogRequestStop,h) return 'ready'"; sleep 3

@@ -92,6 +92,13 @@ STATUSES.push(
   ['SM_LANTERN', 'Фонарь дозора', 'Фонарь Сумеречного дозора: в такие орден Семерых сажал пойманные тени. Он каждый ход втягивает одну тень войска (не больше двух сразу). Расколите броню Корвина – фонарь вспыхнет и вернёт её. На третий раз он лопнет.', 'Skill_Warrior_Inspire', 'Red',
     { ArmorBoost: 60, VitalityBoost: 100 }, { StatusEffect: 'RS3_FX_GP_Status_Blessed_01:Dummy_BodyFX;SM_FX_LanternHand:Dummy_L_HandFX' }],
 );
+// Act 2 (src/Lore/act2.js, Act2.lua): the Brood Mother of the Devourer's Nest; the gift of the burned nest (no icon,
+// listed in «Наследие»).
+STATUSES.push(
+  ['SM_BROOD', 'Матка гнезда', 'Последняя дочь Ксар-Вохта, Короля роя. Каждый ход из яиц вылупляется личинка; павшие тени рядом с Маткой она пожирает и затягивает раны.', 'Skill_Rogue_CorruptedBlade', 'Red',
+    { VitalityBoost: 150, ArmorBoost: 40, MagicArmorBoost: 40, DamageBoost: 15 }, {}],
+);
+{ const g = require('../src/Lore/lore.js').ACT2.GIFT; STATUSES.push(['SM_NEST_BURN', g[0], g[2], '', 'Purple', g[4], {}]); }
 // Ranks of shadows (Ranks.lua): veterans and named shadows.
 STATUSES.push(
   ['SM_RANK_VETERAN', 'Ветеран', 'Тень пережила много боёв. Оддо уже завёл на неё отдельную страницу.', 'statIcons_Fortified', 'Green', { DamageBoost: 10, VitalityBoost: 10 }, {}],

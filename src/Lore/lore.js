@@ -272,8 +272,13 @@ const ACT1 = require('./act1.js');
 Object.assign(JOURNAL.OBJECTIVES, ACT1.JOURNAL.OBJECTIVES);
 JOURNAL.QUESTS.push(...ACT1.JOURNAL.QUESTS);
 
+// Act 2 (src/Lore/act2.js): the Devourer's Nest, the Brood Mother, the voices of the eaten.
+const ACT2 = require('./act2.js');
+Object.assign(JOURNAL.OBJECTIVES, ACT2.JOURNAL.OBJECTIVES);
+JOURNAL.QUESTS.push(...ACT2.JOURNAL.QUESTS);
+
 const RELICS = require('./relics.js');
 Object.assign(JOURNAL.OBJECTIVES, RELICS.JOURNAL.OBJECTIVES);
 JOURNAL.QUESTS.push(...RELICS.JOURNAL.QUESTS);
 
-module.exports = { GREETINGS, TALK, BOOKS, SHARDS, KAEL, RANKS, JOURNAL, ACT1, RELICS };
+module.exports = { GREETINGS, TALK, BOOKS, SHARDS, KAEL, RANKS, JOURNAL, ACT1, ACT2, RELICS };

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Full in-game regression: every real test (no demos, Nexus shots or probes) in an order where they do not spoil each
-# other (gift_flat levels the hero to 30 – last; kael_release removes Kael – after the other Kael tests; act1_lantern empties the army – after kael_release; skills/aoo_stay set up their own army). Fresh game, build first.
+# other (gift_flat levels the hero to 30 – last; kael_release removes Kael – after the other Kael tests; act1_lantern empties the army – after kael_release; skills/aoo_stay set up their own army). Fresh game, build first. act2_nest – separately on Reaper's Coast: sh tools/act2test.sh.
 #   sh tools/regress.sh          → summary: each test's END line and every FAIL; exit 1 on a failure
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
 TESTS="listeners_once dismiss_no_xp merchants_no_sovereign untouchable_targets native_skills void_survey skills skill_hints

@@ -352,6 +352,12 @@ add levelgroup 0,0,"All"
 add rootgroup "14ecb80a-152b-40e1-8603-49239a035b6d",""
 add namegroup "WPN_SM_KorvinStaff","","Item_WPN_Humans_Staff_2H_A"
 
+new itemgroup "ARM_SM_ChitinCrown"
+
+add levelgroup 0,0,"All"
+add rootgroup "b33cfc65-c121-4804-b60b-6aa82517a46e",""
+add namegroup "ARM_SM_ChitinCrown","","Item_EQ_Armor_Leather_A_Helmet_B"
+
 new itemgroup "WPN_SM_KaelSword"
 
 add levelgroup 0,0,"All"

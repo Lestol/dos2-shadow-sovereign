@@ -13,8 +13,14 @@ local function FurthestAct()
     return act
 end
 
-function SM.OnEliteBound(owner)
-    for n = 1, math.min(FurthestAct(), SHARDS) do
+-- The 2nd shard (and with it Sir Kael) is only in the Brood Mother of the Devourer's Nest (user decision 2026-10-21,
+-- Act2.lua): the other elites skip it, and she gives it first (an earlier shard still missing must not take its place).
+function SM.OnEliteBound(owner, corpse)
+    local queen = corpse ~= nil and Osi.IsTagged(corpse, "SM_NEST_QUEEN") == 1
+    local order = {}
+    if queen then order[1] = 2 end
+    for n = 1, math.min(FurthestAct(), SHARDS) do if n ~= 2 then order[#order + 1] = n end end
+    for _, n in ipairs(order) do
         if Osi.GlobalGetFlag("SM_ShardHave_" .. n) == 0 then
             Osi.ItemTemplateAddTo(SM.ShardTemplates[n], owner, 1, 1)
             Osi.GlobalSetFlag("SM_ShardHave_" .. n)

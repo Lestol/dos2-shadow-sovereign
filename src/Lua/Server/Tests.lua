@@ -930,7 +930,13 @@ T.Add("shard_quest", function(t)
     t:Wait(500)
     t:Check(has(1) > 0, "shard 1 is in the inventory")
     SM.OpenLore("ARX_Main")
-    for n = 2, 4 do t:Check(SM.OnEliteBound(h) == n, "act 4: shard " .. n .. " drops") end
+    -- the 2nd shard is only in the Brood Mother (Act2.lua): other elites give 3 and 4, then her shadow gives 2
+    for n = 3, 4 do t:Check(SM.OnEliteBound(h) == n, "act 4: shard " .. n .. " drops") end
+    t:Check(SM.OnEliteBound(h) == nil, "shard 2 does not drop from an ordinary elite")
+    local queen = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 6, dist = 4 })
+    Osi.SetTag(queen, "SM_NEST_QUEEN")
+    t:Check(SM.OnEliteBound(h, queen) == 2, "shard 2 drops from the Brood Mother")
+    pcall(Osi.SetOnStage, queen, 0)
     t:Wait(1500)  -- level-up and removed gifts reach the stats with a delay
     local function sts() local o = {} for _, st in ipairs(Ext.GetCharacter(h):GetStatuses()) do if string.find(st, "^SM") then o[#o + 1] = st end end return table.concat(o, ",") end
     t:Note("statuses before: " .. sts())
@@ -2217,4 +2223,128 @@ T.Add("first_blade", function(t)
     t:Note("weapon strikes", strikes, "armour cracks", cracks)
     t:Check(strikes >= 6, "hero struck with the blade (" .. strikes .. ")")
     t:Check(cracks >= 1, "armour cracked at least once")
+end)
+
+-- Act 2 (Act2.lua): the Devourer's Nest – hint, eggs, the Brood Mother, larvae eat corpses, she devours a fallen
+-- shadow, her shadow brings shard 2, the voices of the nest, the choice (burn), the crown heals shadows on kills.
+T.Add("act2_nest", function(t)
+    local h = t:Host()
+    t:Level(8)
+    t:Dismiss()
+    for _, f in ipairs({ "SM_NestHint", "SM_NestKael", "SM_NestCrown", "SM_NestBurn", "SM_NestDone", "SM_QA_SM_Nest",
+        "SM_ShardHave_2", "SM_ShardDone_2", "SM_ShardHave_1" }) do Osi.GlobalClearFlag(f) end  -- shard 1 missing: she still gives 2
+    for _, st in ipairs({ "Hint", "Found", "Killed", "Crown", "Burn" }) do Osi.GlobalClearFlag("SM_QS_SM_Nest_" .. st) end
+    Osi.RemoveStatus(h, "SM_NEST_BURN")
+    pcall(Osi.ItemTemplateRemoveFrom, SM.ShardTemplates[2], h, 5)
+    local old = SM.Vars().Act2 or {}
+    for _, g in ipairs(old.Eggs or {}) do pcall(Osi.SetOnStage, g, 0) end
+    for _, g in ipairs(old.Larvae or {}) do pcall(Osi.SetOnStage, g, 0) end
+    for _, g in ipairs({ old.Queen, old.VoiceNpc }) do if g and SM.Exists(g) then pcall(Osi.SetOnStage, g, 0) end end
+    -- the real place (user 2026-10-21: test a fight where the player meets it): run on Reaper's Coast – sh tools/act2test.sh
+    t:Need(Osi.GetRegion(h) == "RC_Main", "the hero is on Reaper's Coast (" .. tostring(Osi.GetRegion(h)) .. ")")
+    local spot = SM.NestSpot(h)
+    SM.Vars().Act2 = {}
+    local v = SM.Vars().Act2
+    local fx, fy, fz = Osi.FindValidPosition(spot[1] - 22, spot[2], spot[3], 6.0, h)
+    Osi.TeleportToPosition(h, fx or spot[1] - 22, fy or spot[2], fz or spot[3], "", 0, 0)
+    t:Wait(2500)
+    SM.OpenLore("RC_Main")  -- act 2 reached: the 2nd shard may drop
+    Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
+    t:Until(function() return #SM.LiveShadows(h) >= 2 end, 8000, "army up")
+    -- the hint and the nest
+    SM.NestStart(h)
+    t:Wait(1500)
+    t:Check(Osi.GlobalGetFlag("SM_NestHint") == 1, "the merchant's hint")
+    t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Hint") == 1, "journal: The Devourer's Nest – hint")
+    local eggs = 0
+    for _, e in ipairs(v.Eggs or {}) do if SM.IsAlive(e) then eggs = eggs + 1 end end
+    t:Check(eggs == 6, "six eggs in the nest (" .. eggs .. ")")
+    t:Check(not v.Fight, "no fight while the heir is far")
+    -- the heir comes close: the Mother rises
+    local nx, ny, nz = Osi.FindValidPosition(spot[1] - 8, spot[2], spot[3], 4.0, h)
+    Osi.TeleportToPosition(h, nx or spot[1] - 8, ny or spot[2], nz or spot[3], "", 0, 0)
+    t:Until(function() return v.Fight and Osi.CharacterIsInCombat(h) == 1 end, 10000, "the Brood Mother rises, fight")
+    local q = v.Queen
+    t:Need(q ~= nil and SM.IsAlive(q), "the Brood Mother is alive")
+    t:Check(Osi.HasActiveStatus(q, "SM_BROOD") == 1, "SM_BROOD on her")
+    t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Found") == 1, "journal: nest found")
+    t:Shot("act2_nest_fight")
+    -- an egg hatches
+    local larva = SM.NestHatch(h)
+    t:Need(larva ~= nil and SM.IsAlive(larva), "an egg hatched a larva")
+    local function liveEggs() local n = 0 for _, e in ipairs(v.Eggs) do if SM.IsAlive(e) then n = n + 1 end end return n end
+    t:Until(function() return liveEggs() == 5 end, 4000, "one egg fewer")
+    -- a larva devours a corpse near it (a fresh character gets its position a moment later)
+    t:Wait(1000)
+    local lx, ly, lz = Osi.GetPosition(larva)
+    local cx, cy, cz = Osi.FindValidPosition(lx + 2, ly, lz, 3.0, larva)
+    local c = SM.Guid(Osi.CharacterCreateAtPosition(cx or lx + 2, cy or ly, cz or lz, "7212fd4c-a5ec-42ef-b637-9b1d72da5656", 0))
+    t:Need(c ~= nil, "a body to eat")
+    t:Wait(1000)  -- placed first, then killed: a body killed at once stayed at 0,0,0
+    Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "a corpse by the larva")
+    local eaten = SM.NestEat(h, larva)
+    if eaten ~= c then t:Note("ate " .. tostring(eaten) .. " (" .. tostring(eaten and SM.DisplayName(eaten)) .. "), corpse at " .. string.format("%.1f", Osi.GetDistanceTo(c, larva) or -1) .. ", tags locked/extracted " .. Osi.IsTagged(c, "SM_EXTRACT_LOCKED") .. "/" .. Osi.IsTagged(c, "SM_EXTRACTED") .. ", onstage " .. Osi.ObjectIsOnStage(c) .. string.format(", larva at %.1f %.1f %.1f, corpse at %.1f %.1f %.1f", lx, ly, lz, Osi.GetPosition(c))) end
+    t:Check(eaten == c, "the larva ate the corpse")
+    t:Check(Osi.IsTagged(c, "SM_EXTRACT_LOCKED") == 1 and Osi.ObjectIsOnStage(c) == 0, "the eaten corpse is gone, no shadow from it")
+    -- a fallen shadow near her heals her
+    Osi.CharacterSetHitpointsPercentage(q, 50)
+    t:Wait(300)
+    local before = Ext.GetCharacter(q).Stats.CurrentVitality
+    local s1 = SM.LiveShadows(h)[1]
+    t:Need(s1 ~= nil, "a shadow on the field")
+    local qx, qy, qz = Osi.GetPosition(q)
+    Osi.TeleportToPosition(s1, qx + 2, qy, qz, "", 0, 0)
+    t:Wait(800)
+    t:Check(SM.NestFeed(h, s1), "she devours the fallen shadow")
+    t:Wait(300)
+    t:Check(Ext.GetCharacter(q).Stats.CurrentVitality > before, "her wounds close")
+    -- she dies: the eggs go dark, her corpse is an elite
+    Osi.CharacterDie(q, 0, "Physical", h)
+    t:Until(function() return v.Dead end, 5000, "the Brood Mother is dead")
+    t:Until(function() return liveEggs() == 0 end, 4000, "the eggs died with her")
+    t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Killed") == 1, "journal: the Mother killed")
+    -- her shadow: the 2nd shard
+    local roster = #SM.Vars().Shadows[h]
+    SM.DebugArise(h, q)
+    t:Wait(1500)
+    t:Check(#SM.Vars().Shadows[h] == roster + 1, "her shadow joined the army")
+    t:Check(Osi.GlobalGetFlag("SM_ShardHave_2") == 1, "the 2nd shard came from her")
+    -- the fight ends: the voices of the nest speak
+    for _, l in ipairs(v.Larvae or {}) do if SM.IsAlive(l) then Osi.CharacterDie(l, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000") end end
+    pcall(Osi.CharacterSetFightMode, h, 0, 1)
+    local d0 = t:Events("dialog")
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 20000, "the fight is over")
+    t:Until(function() return t:Events("dialog") > d0 end, 10000, "the voices' dialog opens")
+    t:Wait(2000)
+    t:Shot("act2_voices")
+    pcall(Osi.DialogRequestStopForDialog, "SM_NestVoices", h)
+    t:Wait(800)
+    -- the choice: burn
+    Osi.GlobalSetFlag("SM_NestBurn")
+    t:Wait(3000)
+    t:Check(Osi.GlobalGetFlag("SM_NestDone") == 1, "the nest's fate decided")
+    t:Check(Osi.HasActiveStatus(h, "SM_NEST_BURN") == 1, "the gift of the burned nest")
+    t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Burn") == 1, "journal: nest burned, closed")
+    local desc = Ext.GetTranslatedString(SM.Legacy.Desc, "")
+    t:Check(string.find(desc, Ext.GetTranslatedString(SM.Legacy.Gifts[#SM.Legacy.Gifts][2], "?"), 1, true) ~= nil, "«Наследие» lists the burned nest")
+    t:Check(v.VoiceNpc == nil or Osi.ObjectIsOnStage(v.VoiceNpc) == 0, "the voices left")
+    -- the crown (the other choice's reward): shadows heal on kills
+    SM.GiveGoods(h, "ST_SM_ChitinCrown", SM.Level(h))
+    t:Wait(800)
+    local crown
+    for _, it in ipairs(Ext.GetCharacter(h):GetInventoryItems()) do if Ext.GetItem(it).StatsId == "ARM_SM_ChitinCrown" then crown = it end end
+    t:Need(crown ~= nil, "the Chitin Crown is in the inventory")
+    t:Equip(crown)
+    local s2 = SM.LiveShadows(h)[1]
+    t:Need(s2 ~= nil, "a shadow for the crown")
+    Osi.CharacterSetHitpointsPercentage(s2, 40)
+    t:Wait(1000)
+    t:Need(SM.IsAlive(s2) and Ext.GetCharacter(s2) ~= nil, "the shadow is still on the field")
+    local hp = Ext.GetCharacter(s2).Stats.CurrentVitality
+    t:Check(SM.CrownFeed(s2), "the crown feeds the shadow")
+    t:Wait(1000)
+    t:Check(SM.IsAlive(s2) and Ext.GetCharacter(s2).Stats.CurrentVitality > hp, "the shadow's wounds close")
+    Osi.CharacterUnequipItem(h, crown)
+    pcall(Osi.ItemRemove, crown)
 end)

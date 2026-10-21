@@ -30,9 +30,13 @@ start)
   sh tools/intest.sh listeners_once >/dev/null || { echo "game did not come up"; exit 2; }
   lua "Osi.ShroudRender(0) return 'shroud off'" 2 | grep -a "shroud" | tail -1 ;;
 go)
-  lua "$H pcall(Osi.DialogRequestStop,h) Osi.CharacterTeleportPartiesToTrigger('$(trigger "$2")','') return 'go $2'" 2 | grep -a "\] go " | tail -1
-  i=0; until lua "$H return 'region '..tostring(Osi.GetRegion(h))" 3 | grep -aq "region $2"; do
-    i=$((i + 1)); [ $i -gt 60 ] && { echo "did not reach $2"; exit 1; }
+  tp() { lua "$H pcall(Osi.DialogRequestStop,h) Osi.CharacterTeleportPartiesToTrigger('$(trigger "$2")','') return 'go $2'" 2 | grep -a "\] go " | tail -1; }
+  tp; i=0; retried=0
+  until lua "$H return 'region '..tostring(Osi.GetRegion(h))" 3 | grep -aq "region $2"; do
+    i=$((i + 1))
+    # no map change in about 15 s: the teleport command was lost, send it once more
+    [ $i -eq 5 ] && [ $retried -eq 0 ] && { retried=1; echo "teleport repeated"; tp; }
+    [ $i -gt 60 ] && { echo "did not reach $2"; exit 1; }
   done
   sleep 15
   lua "$H pcall(Osi.DialogRequestStop,h) Osi.ShroudRender(0) return 'arrived $2'" 2 | grep -a "arrived" | tail -1 ;;

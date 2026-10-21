@@ -393,11 +393,11 @@ local function OnArise(caster, corpse)
         NameHandle = nameHandle,
         Level = corpseLevel,
         Type = Classify(corpse, fullTemplate),
-        Elite = diff >= ELITE_LEVELS or Osi.IsBoss(corpse) == 1,
+        Elite = diff >= ELITE_LEVELS or Osi.IsBoss(corpse) == 1 or Osi.IsTagged(corpse, "SM_ELITE_CORPSE") == 1,  -- the Brood Mother (Act2.lua)
         Skills = NativeSkills(corpse),
     }
     AddToRoster(caster, rec)
-    if rec.Elite and SM.OnEliteBound then pcall(SM.OnEliteBound, caster) end  -- quest: a shard of memory may drop
+    if rec.Elite and SM.OnEliteBound then pcall(SM.OnEliteBound, caster, corpse) end  -- quest: a shard of memory may drop
     -- an echo of its past life: a trinket the shadow still held (act1.js LOOT)
     if rec.Elite and SM.Loot and math.random(100) <= SM.Loot.EchoChance then
         pcall(Osi.ItemTemplateAddTo, SM.Loot.Echoes[math.random(#SM.Loot.Echoes)], caster, 1, 1)

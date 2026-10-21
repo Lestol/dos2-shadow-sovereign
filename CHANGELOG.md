@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+- Act 2 "The Devourer's Nest" on Reaper's Coast: the merchant points you to the southern tip of the coast, where the last brood of Xar-Vokht eats the dead. Boss fight with the Brood Mother: eggs hatch larvae every turn, larvae devour corpses before you can bind them, she devours your fallen shadows to heal, and the voices of the eaten speak from her belly. Sir Kael remembers this war.
+- The 2nd shard (and Sir Kael) now comes only from the Brood Mother's shadow.
+- After the fight the voices of the nest ask you to choose: take the Chitin Crown (your shadows heal on every kill) or burn the nest (a gift in "Legacy"). New journal quest.
+
 ## [1.5.6] – 2026-10-20
 ### Добавлено
 - **Реликвии рати** (новый квест в журнале): комплекты класса, их оружие и щиты и украшения яруса продаются не только

@@ -213,6 +213,10 @@ const ITEMS = [
   ['WPN_SM_KorvinStaff', 'Weapon', '_Staffs', 1, 'Q', 700, ...STAFF_A, 'Посох брата Корвина',
     'Посох магистра с крюком для фонаря на навершии. Крюк пуст. На древке – зарубки, по одной на год службы. Их четыреста восемь.',
     { 'Damage Type': 'Physical', Summoning: 1, Leadership: 1, MemoryBoost: 1 }],
+  // Act 2 (Act2.lua): the Brood Mother's head grown into a crown – the heir's shadows heal on every kill (SM.CrownHeal).
+  ['ARM_SM_ChitinCrown', 'Armor', '_LightHelmet', 1, 'Q', 1500, 'b33cfc65-c121-4804-b60b-6aa82517a46e', 'Item_EQ_Armor_Leather_A_Helmet_B', 'Хитиновый венец',
+    'Голова Матки гнезда, сросшаяся в венец. Пока он на вас, тени Повелителя затягивают раны каждым убийством. Если прислушаться, внутри кто-то шепчет. Если прислушаться дольше – просит.',
+    { Summoning: 1, Initiative: 2, ConstitutionBoost: 1 }],
   ['WPN_SM_KaelSword', 'Weapon', '_Swords', 1, 'Q', 2500, '374cf6c2-3606-49a9-875b-be0adf103807', 'Item_WPN_Human_Normal_BastardSword_A', 'Меч сира Каэла',
     'Меч командира стражи Иссара. Он стоял у ворот павшего королевства тысячу лет и теперь стоит рядом с вами. Даёт навык «Знамя Иссара».',
     { 'Damage Type': 'Physical', Summoning: 1, Leadership: 1, ConstitutionBoost: 2, DamageBoost: 15, CriticalChance: 5, Skills: 'Shout_SM_IssarBanner', RuneSlots: 1 }],
@@ -312,6 +316,7 @@ const EN_ITEMS = {
   WPN_SM_DragonStaff: ['Staff of Draconic Fury', "A staff of the bone of an ancient dragon who refused to serve both the Seven and the Eternals. Grants the skill “Shadow Burst”."],
   WPN_SM_DragonFang: ['Fang of the Ancient Dragon', "The fang of a dragon before which whole armies fell. The host did not fall: it had nothing left to fall with."],
   ARM_SM_WatchLantern: ['The Watch\'s Lantern', 'Korvin\'s broken lantern on a chain. The glass is cracked, but the little flame inside does not go out – Brother Korvin said it is not supposed to: "Watch the dark until it blinks."'],
+  ARM_SM_ChitinCrown: ['The Chitin Crown', "The Brood Mother's head grown into a crown. While you wear it, the Sovereign's shadows close their wounds with every kill. Listen closely and someone is whispering inside. Listen longer and they are begging."],
   WPN_SM_KorvinStaff: ['Brother Korvin\'s Staff', 'A magister\'s staff with a lantern hook on its head. The hook is empty. Notches on the shaft, one for each year of service. There are four hundred and eight.'],
   WPN_SM_OddoQuill: ['The Chronicler\'s Quill', "A thin stiletto sharpened like a quill. Oddo insists he writes with it. Oddo lies: he stabs with it. On the grip – someone else's initials, worn almost smooth. The first letter looks like an \"A\"."],
   WPN_SM_KaelSword: ['Sword of Sir Kael', "The sword of the captain of Issar's guard. It stood at the gate of the fallen kingdom for a thousand years, and now it stands beside you. Grants the skill “Banner of Issar”."],

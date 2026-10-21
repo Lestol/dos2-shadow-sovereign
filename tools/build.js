@@ -357,6 +357,10 @@ Object.assign(LUA_TEXT, {
   chron_foot_few: 'Сноска: мало. Но почерк уже узнаваемый.', chron_foot_many: 'Сноска: если так пойдёт дальше, мне понадобится второй том.',
 });
 LUA_TEXT.korvin = LORE.ACT1.KORVIN.name[0];
+// Act 2 (act2.js): barks, names, the merchant's hint (English via the en block below).
+for (const [k, t] of Object.entries(LORE.ACT2.BARKS)) LUA_TEXT[k] = t[0];
+LUA_TEXT.nest_queen = LORE.ACT2.NAMES.queen[0]; LUA_TEXT.nest_larva = LORE.ACT2.NAMES.larva[0];
+LUA_TEXT.nest_note = 'Теневой торговец морщится: «Чуете? Здесь пропадают трупы. Ксар-Вохт ел мёртвых – и кто-то доедает за ним. Ищите на южной оконечности берега, у самого моря»';
 // Relics of the host (relics.js → Relics.lua): rel_intro, rel_done, rel_<KEY>_hint<n>, rel_<KEY>_open<n>.
 LUA_TEXT.rel_intro = LORE.RELICS.TALK.intro[0];
 LUA_TEXT.rel_done = LORE.RELICS.TALK.done[0];
@@ -431,6 +435,8 @@ const npcTemplate = (key, base, nameRu, dialog) => {
 };
 const KORVIN_TEMPLATE = npcTemplate('korvin', '7212fd4c-a5ec-42ef-b637-9b1d72da5656', LORE.ACT1.KORVIN.name[0], 'SM_Korvin');
 const ODDO_TEMPLATE = npcTemplate('oddo', MERCHANT_BASE, LORE.ACT1.ODDO.name[0], 'SM_Oddo');
+// Act 2: the voices of the eaten speak through a ghost over the dead nest (Act2.lua spawns it after the fight).
+const NEST_VOICE_TEMPLATE = npcTemplate('nestvoice', '6404b96b-270f-48d9-a75f-5670b09f518f', LORE.ACT2.VOICES.name[0], 'SM_NestVoices');
 
 // Own 3D weapon models (tools/weaponforge.js): textures, material and visual banks, and an item root template per
 // model – a clone of the vanilla weapon template with our visual. gengear.js points the item at it.
@@ -610,6 +616,7 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
   makeDialog('SM_Korvin', KORVIN_TEMPLATE, LORE.ACT1.KORVIN.dialog);
   makeDialog('SM_KorvinYield', KORVIN_TEMPLATE, LORE.ACT1.KORVIN.yield);
   makeDialog('SM_Oddo', ODDO_TEMPLATE, LORE.ACT1.ODDO.dialog);
+  makeDialog('SM_NestVoices', NEST_VOICE_TEMPLATE, LORE.ACT2.VOICES.dialog);
   // Page hand-in lines in Oddo's dialog are added the same way (one question + Oddo's reply per page).
 }
 
@@ -791,6 +798,11 @@ Object.assign(en, {
   'lua:chron_foot_few': 'Footnote: not much. But the handwriting is already recognisable.', 'lua:chron_foot_many': 'Footnote: if this goes on, I will need a second volume.',
 }); en['lua:korvin'] = LORE.ACT1.KORVIN.name[1];
 en['korvin:name'] = LORE.ACT1.KORVIN.name[1]; en['oddo:name'] = LORE.ACT1.ODDO.name[1];
+for (const [k, t] of Object.entries(LORE.ACT2.BARKS)) en['lua:' + k] = t[1];
+en['lua:nest_queen'] = LORE.ACT2.NAMES.queen[1]; en['lua:nest_larva'] = LORE.ACT2.NAMES.larva[1];
+en['lua:nest_note'] = 'The shadow merchant wrinkles his nose: "Smell that? Corpses vanish here. Xar-Vokht ate the dead – and someone is finishing his meal. Look on the southern tip of the coast, by the sea"';
+en['nestvoice:name'] = LORE.ACT2.VOICES.name[1];
+en['SM_NEST_BURN_DisplayName'] = LORE.ACT2.GIFT[1]; en['SM_NEST_BURN_Description'] = LORE.ACT2.GIFT[3];
 {
   const J = LORE.JOURNAL;
   en['jrn:category'] = J.category[1];
@@ -872,10 +884,11 @@ write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-
   `SM.ArmyMenu = { Dialog = "${ARMY_DIALOG}", Slots = { ${Array.from({ length: ARMY_SLOTS }, (_, i) => '"' + handleFrom('dlg:army_slot_' + (i + 1)) + '"').join(', ')} } }\n` +
   `SM.KaelTemplate = "${KAEL_TEMPLATE}"\n` +
   `SM.KorvinTemplate = "${KORVIN_TEMPLATE}"\nSM.OddoTemplate = "${ODDO_TEMPLATE}"\n` +
+  `SM.NestVoiceTemplate = "${NEST_VOICE_TEMPLATE}"\nSM.CrownHeal = ${LORE.ACT2.CROWN_HEAL}  -- Act2.lua\n` +
   `SM.PageTemplates = { ${LORE.ACT1.PAGES.map((p) => '"' + uuidFrom('lore:Page' + p.n) + '"').join(', ')} }  -- act 1 quest items\n` +
   'SM.DlgHandles = {\n' + Object.entries(DLG_DYNAMIC).map(([k, h]) => `    ${k} = "${h}",`).join('\n') + '\n}\n' +
   // «Наследие» (Legacy.lua): its description handle and the gifts it lists (status, name and description handles).
-  `SM.Legacy = { Desc = "${handleFrom('stat:SM_LEGACY_Description')}", Gifts = { ${[...LORE.SHARDS.map((x) => 'SM_SHARD_' + x.n), ...LORE.ACT1.PAGES.filter((p) => p.gift).map((p) => 'SM_PAGE_' + p.n)].map((id) => `{ "${id}", "${handleFrom('stat:' + id + '_DisplayName')}", "${handleFrom('stat:' + id + '_Description')}" }`).join(', ')} } }
+  `SM.Legacy = { Desc = "${handleFrom('stat:SM_LEGACY_Description')}", Gifts = { ${[...LORE.SHARDS.map((x) => 'SM_SHARD_' + x.n), ...LORE.ACT1.PAGES.filter((p) => p.gift).map((p) => 'SM_PAGE_' + p.n), 'SM_NEST_BURN'].map((id) => `{ "${id}", "${handleFrom('stat:' + id + '_DisplayName')}", "${handleFrom('stat:' + id + '_Description')}" }`).join(', ')} } }
 ` +
   `SM.RankNames = { m = ${LORE.RANKS.male.length}, f = ${LORE.RANKS.female.length}, c = ${LORE.RANKS.creature.length}, e = ${LORE.RANKS.epithet.length} }  -- Ranks.lua
 ` +

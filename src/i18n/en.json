@@ -256,6 +256,8 @@
   "SM_ODDO_Description": "Chronicler of the Silent Host: he writes down the deeds of the army.",
   "SM_FOOTNOTE_DisplayName": "Footnote",
   "SM_FOOTNOTE_Description": "Written into the chronicle in small print.",
+  "SM_BROOD_DisplayName": "Brood Mother",
+  "SM_BROOD_Description": "The last daughter of Xar-Vokht, the Swarm King. Each turn a larva hatches from an egg; fallen shadows near the Mother are devoured and her wounds close.",
   "SM_LANTERN_DisplayName": "Lantern of the Watch",
   "SM_LANTERN_Description": "A lantern of the Dusk Watch: the order of the Seven kept caught shadows in such lanterns. Each turn it draws in one shadow of the army (two at most). Break Korvin's armour – the lantern flares and gives it back. The third time it bursts.",
   "SM_ODDO_LOOK_DisplayName": "Look: \"The Chronicler\"",

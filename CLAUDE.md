@@ -120,3 +120,14 @@ The Divinity Engine 2\DivinityEngine2.exe` (Steam appid 664400). До 2026-10-14
 - Тест-мост: создать `Documents\...\Osiris Data\ShadowSovereign_dev.txt`, писать команды в `ShadowSovereign_cmd.txt`,
   читать `ShadowSovereign_log.txt` (команды: learn, corpse, arise, army, dump, pos, fight, units, trader, reward, inv, lua).
 - Игра для теста: окно 1600x900 (graphicSettings.lsx), после теста вернуть полноэкранный из бэкапа и удалить dev-файл.
+
+## Команда субагентов (`.claude/agents`)
+Субагент работает в своём окне контекста и возвращает только итог. Навыки (`.claude/skills`) остаются главным источником правил: агенты читают их сами.
+- **ss-orchestrator** (opus, medium) – главный агент сессии: планирует, раздаёт работу остальным, собирает итог. Запуск: `claude --agent ss-orchestrator` или «работай как ss-orchestrator».
+- **ss-scout** (haiku, только чтение) – где что лежит и как устроено; ищет через map.js, statquery.js, rtquery.js.
+- **ss-dev** – правки Lua, навыков, i18n, генераторов; запускает `node tests/run.js` и `build.js --no-install`.
+- **ss-lore** – тексты, диалоги, книги, lore, ru/en.
+- **ss-qa** (sonnet, только чтение) – проверка diff по правилам проекта и быстрые тесты перед коммитом.
+Порядок для новой фичи: ss-scout → ss-dev (и ss-lore для текстов) → ss-qa → тест в игре (`tools/intest.sh`) делает пользователь.
+Вызов: `@agent-ss-qa` или словами «пусть ss-qa проверит». Игру открывают и закрывают только главный агент и пользователь, субагенты её не запускают.
+Лимит расходуется быстрее при нескольких агентах: для мелкой правки не звать цепочку, достаточно главного агента.

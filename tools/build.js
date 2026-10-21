@@ -357,6 +357,7 @@ Object.assign(LUA_TEXT, {
   chron_foot_few: 'Сноска: мало. Но почерк уже узнаваемый.', chron_foot_many: 'Сноска: если так пойдёт дальше, мне понадобится второй том.',
 });
 LUA_TEXT.korvin = LORE.ACT1.KORVIN.name[0];
+LUA_TEXT.korvin_helper = 'Магистр';  // his two helpers (their template has no name of its own)
 // Act 2 (act2.js): barks, names, the merchant's hint (English via the en block below).
 for (const [k, t] of Object.entries(LORE.ACT2.BARKS)) LUA_TEXT[k] = t[0];
 LUA_TEXT.nest_queen = LORE.ACT2.NAMES.queen[0]; LUA_TEXT.nest_larva = LORE.ACT2.NAMES.larva[0];
@@ -798,7 +799,7 @@ Object.assign(en, {
   'lua:chron_empty': 'Chronicle of the army, volume one. Empty so far. Footnote: an army that has done nothing is just a crowd.',
   'lua:chron_head': 'Chronicle of the army. *Oddo turns the pages.* Recorded:', 'lua:chron_line': '%s – victories: %d',
   'lua:chron_foot_few': 'Footnote: not much. But the handwriting is already recognisable.', 'lua:chron_foot_many': 'Footnote: if this goes on, I will need a second volume.',
-}); en['lua:korvin'] = LORE.ACT1.KORVIN.name[1];
+}); en['lua:korvin'] = LORE.ACT1.KORVIN.name[1]; en['lua:korvin_helper'] = 'Magister';
 en['korvin:name'] = LORE.ACT1.KORVIN.name[1]; en['oddo:name'] = LORE.ACT1.ODDO.name[1];
 for (const [k, t] of Object.entries(LORE.ACT2.BARKS)) en['lua:' + k] = t[1];
 en['lua:nest_queen'] = LORE.ACT2.NAMES.queen[1]; en['lua:nest_larva'] = LORE.ACT2.NAMES.larva[1];

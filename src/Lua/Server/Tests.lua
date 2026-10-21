@@ -299,6 +299,10 @@ Ext.RegisterListener("BeforeCharacterApplyDamage", function(target, attacker, hi
         end
         local tg = target and target.MyGuid
         if tg ~= nil then cur.ev[#cur.ev + 1] = { "attacked", SM.Guid(tg), g and SM.Guid(g) or nil } end
+        -- the damage of the hit (demo fight logs: who dealt how much)
+        local amount = 0
+        pcall(function() for _, d in ipairs(hit.DamageList:ToTable()) do amount = amount + (d.Amount or 0) end end)
+        if tg ~= nil and amount > 0 then cur.ev[#cur.ev + 1] = { "dmg", SM.Guid(tg), g and SM.Guid(g) or nil, amount } end
     end)
 end)
 
@@ -321,6 +325,9 @@ Ext.RegisterOsirisListener("CharacterStartAttackObject", 3, "after", function(ta
 end)
 Ext.RegisterOsirisListener("DialogStarted", 2, "after", function(dialog, inst)
     if cur then cur.ev[#cur.ev + 1] = { "dialog", dialog, inst } end
+end)
+Ext.RegisterOsirisListener("CharacterDied", 1, "after", function(char)
+    if cur then cur.ev[#cur.ev + 1] = { "died", SM.Guid(char) } end
 end)
 
 -- Returns fn() truthy within timeoutMs (checked every 250 ms), false otherwise (no abort).
@@ -1192,6 +1199,9 @@ T.Add("act1_lantern", function(t)
     if old and old.Korvin and SM.Exists(old.Korvin) then pcall(Osi.SetOnStage, old.Korvin, 0) end
     SM.Vars().Act1 = {}
     SM.Vars().Shadows[h] = {}
+    -- a full army of three: Oddo must still stand on the field when the lantern bursts (his first talk needs him there)
+    SM.Vars().ArmyLimit = SM.Vars().ArmyLimit or {}
+    SM.Vars().ArmyLimit[h] = 3
     for i = 1, 3 do
         local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 6, dist = 3, angle = i * 100 })
         Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
@@ -1261,6 +1271,8 @@ T.Add("act1_lantern", function(t)
     local oddo
     for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "ODDO" then oddo = e end end
     t:Check(oddo ~= nil, "Oddo joined the army")
+    t:Check(oddo ~= nil and oddo.Summon ~= nil, "Oddo stands on the field though the army was full (" .. #SM.LiveShadows(h) .. " of " .. SM.ArmyCap(h) .. ")")
+    SM.Vars().ArmyLimit[h] = nil
     if oddo and oddo.Summon then
         t:Check(Osi.HasActiveStatus(oddo.Summon, "SM_ODDO") == 1, "Oddo in ink (SM_ODDO)")
         t:Check(Osi.CharacterHasSkill(oddo.Summon, "Target_SMS_OddoFootnote") == 1 and Osi.CharacterHasSkill(oddo.Summon, "Target_SMS_OddoRewrite") == 1, "Oddo's skills")
@@ -1300,69 +1312,6 @@ T.Add("act1_lantern", function(t)
     Osi.GlobalSetFlag("SM_LoreAct_1")
     SM.OnRankUp(h)
     t:Check(Osi.GlobalGetFlag("SM_PageHave_2") == 1, "a rank-up brought page II")
-end)
-
--- Demo for the user: the real Korvin fight on his beach, played out turn by turn (shots demo_kv_*), then he is bound.
-T.Add("demo_korvin", function(t)
-    local h = t:Host()
-    t:Level(6)
-    t:Dismiss()
-    for _, f in ipairs({ "SM_LanternHint", "SM_KorvinMet", "SM_KorvinFight", "SM_KorvinSpared", "SM_KorvinBound", "SM_KorvinExecuted", "SM_OddoJoined", "SM_OddoMet" }) do Osi.GlobalClearFlag(f) end
-    for _, st in ipairs({ "Hint", "Met", "Spared", "Bound", "Executed" }) do Osi.GlobalClearFlag("SM_QS_SM_Lantern_" .. st) end
-    Osi.GlobalClearFlag("SM_QA_SM_Lantern")
-    for n = 1, 7 do Osi.GlobalClearFlag("SM_PageHave_" .. n); Osi.GlobalClearFlag("SM_PageDone_" .. n) end
-    local old = SM.Vars().Act1
-    if old and old.Korvin and SM.Exists(old.Korvin) then pcall(Osi.SetOnStage, old.Korvin, 0) end
-    SM.Vars().Act1 = {}
-    SM.Vars().Shadows[h] = {}
-    Osi.TeleportToPosition(h, 184, -17.25, 86, "", 0, 0)
-    t:Wait(2500)
-    for i, tpl in ipairs({ "7212fd4c-a5ec-42ef-b637-9b1d72da5656", "04866ad8-3d06-444c-8596-6bb609de0e50", "1e024c1e-45be-4492-bcaf-39a47f20e682" }) do
-        local c = t:Spawn(tpl, { level = 6, dist = 3, angle = 180 + i * 40 })
-        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
-        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse " .. i)
-        SM.DebugArise(h, c)
-        pcall(Osi.SetOnStage, c, 0)
-        t:Wait(600)
-    end
-    local k = SM.Vars().Act1.Korvin
-    t:Need(k ~= nil, "Korvin appeared on his beach")
-    t:Wait(1500)
-    t:Shot("demo_kv_0_meet")
-    Osi.GlobalSetFlag("SM_KorvinMet")
-    Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
-    t:Wait(3000)
-    Osi.GlobalSetFlag("SM_KorvinFight")
-    t:Until(function() return Osi.CharacterIsInCombat(h) == 1 end, 8000, "the fight starts")
-    local v = SM.Vars().Act1
-    t.turnWait = 300000
-    local turn = 0
-    t:Fight(k, 10, function(t)
-        turn = turn + 1
-        local ch = Ext.GetCharacter(k)
-        t:Note("turn " .. turn .. ": Korvin armour " .. tostring(ch and ch.Stats.CurrentArmor) .. ", hp " .. tostring(ch and ch.Stats.CurrentVitality) .. ", lantern " .. tostring(v.Lantern) .. " flares " .. tostring(v.Flares) .. ", shadows on field " .. #SM.LiveShadows(h))
-        t:Shot("demo_kv_" .. turn)
-        if v.Yielded then return end
-        if Osi.CharacterIsDead(k) == 0 then
-            -- like a player: the class's armour-breaking skills first, then the weapon
-            for _, s in ipairs({ "Target_SM_CrushingGrip", "Target_SM_ArmorBreak", "Target_SM_ShadowClaws" }) do
-                if Osi.CharacterHasSkill(h, s) == 1 then Osi.CharacterUseSkill(h, s, k, 0, 0, 0) t:Wait(3500) end
-            end
-            t:Attack(k, 1)
-        end
-    end)
-    t:Check(v.Lantern == false, "the lantern burst in the fight")
-    t:Check(v.Yielded, "Korvin yielded")
-    t:Until(function() return t:Events("dialog") > 0 end, 15000, "yield dialog")
-    t:Wait(2000)
-    t:Shot("demo_kv_yield")
-    pcall(Osi.DialogRequestStopForDialog, "SM_KorvinYield", h)
-    t:Wait(800)
-    Osi.GlobalSetFlag("SM_KorvinBound")
-    t:Wait(5000)
-    pcall(Osi.DialogRequestStopForDialog, "SM_Oddo", h)
-    t:Wait(1000)
-    t:Shot("demo_kv_after")
 end)
 
 -- Probe: do the army's shadows act in a plain fight? (after demo_korvin every shadow idled 20 s a turn)
@@ -2232,7 +2181,9 @@ end)
 -- Act 2 (Act2.lua): the Devourer's Nest – hint, eggs, the Brood Mother, larvae eat corpses, she devours a fallen
 -- shadow, her shadow brings shard 2, the voices of the nest, the choice (burn), the crown heals shadows on kills.
 -- Shared start of the act 2 tests: reset, the army, the hint, the heir comes close, the Brood Mother rises (fight on).
-local function NestFight(t)
+-- The nest from scratch: leftovers swept, the hero out of combat and 22 m off the nest, flags and Act2 state cleared.
+-- setLevel(t) brings the hero to the level wanted (default: at least 8); immortal: the hero cannot die.
+local function NestReset(t, setLevel, immortal)
     local h = t:Host()
     -- full sweep: a quick save can bring back a running Brood Mother fight (eggs, queen, larvae, voice, hero in combat)
     local swept = 0
@@ -2245,7 +2196,7 @@ local function NestFight(t)
     t:ClearCombat()
     pcall(Osi.CharacterSetFightMode, h, 0, 1)
     t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 10000, "the hero is out of combat")
-    t:Level(8)
+    if setLevel then setLevel(t) else t:Level(8) end
     t:Dismiss()
     -- the real place (user 2026-10-21: test a fight where the player meets it): run on Reaper's Coast – sh tools/act2test.sh
     t:Need(Osi.GetRegion(h) == "RC_Main", "the hero is on Reaper's Coast (" .. tostring(Osi.GetRegion(h)) .. ")")
@@ -2264,15 +2215,21 @@ local function NestFight(t)
     for _, st in ipairs({ "Hint", "Found", "Killed", "Crown", "Burn" }) do Osi.GlobalClearFlag("SM_QS_SM_Nest_" .. st) end
     Osi.RemoveStatus(h, "SM_NEST_BURN")
     Osi.CharacterSetHitpointsPercentage(h, 100)
-    Osi.CharacterSetImmortal(h, 1)  -- the Mother and the larvae really fight on (reload_a leaves the fight open): the hero must not die; the test that ends the fight lifts it
+    Osi.CharacterSetImmortal(h, immortal and 1 or 0)
     pcall(Osi.ItemTemplateRemoveFrom, SM.ShardTemplates[2], h, 5)
     local old = SM.Vars().Act2 or {}
     for _, g in ipairs(old.Eggs or {}) do pcall(Osi.SetOnStage, g, 0) end
     for _, g in ipairs(old.Larvae or {}) do pcall(Osi.SetOnStage, g, 0) end
     for _, g in ipairs({ old.Queen, old.VoiceNpc }) do if g and SM.Exists(g) then pcall(Osi.SetOnStage, g, 0) end end
     SM.Vars().Act2 = {}
-    local v = SM.Vars().Act2
     SM.OpenLore("RC_Main")  -- act 2 reached: the 2nd shard may drop
+    return h, SM.Vars().Act2
+end
+
+local function NestFight(t)
+    -- the Mother and the larvae really fight on (reload_a leaves the fight open): the hero must not die; the test that ends the fight lifts it
+    local h, v = NestReset(t, nil, true)
+    local spot = SM.NestSpot(h)
     Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
     t:Until(function() return #SM.LiveShadows(h) >= 2 end, 8000, "army up")
     -- the hint and the nest
@@ -2486,3 +2443,529 @@ T.Add("act2_reload_b", function(t)
     SM.Vars().Act2Test = nil
     Osi.CharacterSetImmortal(h, 0)
 end, { keepFight = true })
+
+-- ======================================================================================================
+-- Demo fights for the user (a show, not a regression; not in regress.sh): sh tools/demofights.sh [korvin|nest|all]
+-- The story fights as a player meets them: the hero at the level of that point of the story, class gear of its tier,
+-- an army bound from that region's enemies, a walk to the place, the fight live. The hero's turn is an autopilot that
+-- plays fair (skills with real AP and cooldowns, CharacterUseSkill ..., 0, 0, 0, then weapon strikes); the shadows
+-- and the enemies act on their own. SM.DemoImmortal = true (demofights.sh IMMORTAL=1) keeps the hero alive.
+-- ======================================================================================================
+local NULL_SOURCE = "NULL_00000000-0000-0000-0000-000000000000"
+local function DName(g)
+    if g == nil then return "?" end
+    local ok, n = pcall(SM.DisplayName, g)
+    return (ok and n and n ~= "") and n or string.sub(g, 1, 8)
+end
+
+-- The hero at exactly level n. The engine only raises levels: going down sets the stats level below the target and
+-- the experience to 0, then levels up to n (the experience lands on the real threshold of n).
+function Ctx:LevelExact(n)
+    local h = self:Host()
+    if SM.Level(h) > n then
+        local s = Ext.GetCharacter(h).Stats
+        s.Level = n - 1
+        s.Experience = 0
+    end
+    if SM.Level(h) < n then Osi.CharacterLevelUpTo(h, n) end
+    self:Until(function() return SM.Level(h) == n end, 5000, "hero level " .. n)
+end
+
+-- The class kit of one tier, as bought at the merchant: what the hero wore goes to the bag, old class gear is thrown out.
+local DEMO_SLOTS = { "Weapon", "Shield", "Helmet", "Breast", "Gloves", "Leggings", "Boots", "Belt", "Amulet", "Ring", "Ring2" }
+local function DemoGear(t, kit)
+    local h = t:Host()
+    for _, s in ipairs(DEMO_SLOTS) do
+        local e = Osi.CharacterGetEquippedItem(h, s)
+        if e ~= nil then pcall(Osi.CharacterUnequipItem, h, e) end
+    end
+    t:Wait(800)
+    local classGear = {}
+    for _, g in ipairs(SM.Gear or {}) do classGear[g.Id] = true end
+    local thrown = 0
+    for _, it in ipairs(Ext.GetCharacter(h):GetInventoryItems()) do
+        local item = Ext.GetItem(it)
+        if item and classGear[item.StatsId] then pcall(Osi.ItemRemove, it) thrown = thrown + 1 end
+    end
+    t:Wait(500)
+    local names = {}
+    for _, k in ipairs(kit) do
+        local it = t:Gear(k[1], k[2])
+        Osi.CharacterEquipItem(h, it)
+        if t:Soon(function() return t:Equipped(it) end, 4000) then names[#names + 1] = k[1]
+        else names[#names + 1] = "(" .. k[1] .. " not equipped: the slot is taken)" end
+    end
+    t:Note("gear (" .. thrown .. " old class items thrown out): " .. table.concat(names, " "))
+end
+
+-- Summoning set so that the army holds `want` shadows (a summoner of this level: the points went into Summoning).
+local function DemoArmySize(t, want)
+    local h = t:Host()
+    local vars = SM.Vars()
+    if vars.ArmyLimit then vars.ArmyLimit[h] = nil end
+    for _ = 1, 4 do
+        local d = want - SM.ArmyMax(h)
+        if d == 0 then break end
+        Osi.CharacterAddAbility(h, "Summoning", d)
+        t:Wait(800)
+    end
+    t:Note("army size " .. SM.ArmyMax(h) .. ", Summoning " .. tostring(Ext.GetCharacter(h).Stats.Summoning))
+end
+
+-- The army bound from the region's enemies: each is killed (no experience) and its shadow bound from the corpse, a
+-- second try if it resists (a corpse above the hero's level may), as a player would cast again.
+local function DemoBind(t, list)
+    local h = t:Host()
+    for i, e in ipairs(list) do
+        local c = t:Spawn(e[1], { level = e[2], dist = 4, angle = i * 360 / #list })
+        t:Wait(400)
+        Osi.CharacterDie(c, 0, "Physical", NULL_SOURCE)
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse of " .. e[3])
+        local bound = false
+        for try = 1, 2 do
+            local before = #(SM.Vars().Shadows[h] or {})
+            SM.DebugArise(h, c)
+            t:Wait(900)
+            if #(SM.Vars().Shadows[h] or {}) > before then bound = true break end
+            t:Note(e[3] .. " resisted (try " .. try .. ")")
+        end
+        t:Note((bound and "bound " or "LOST ") .. e[3] .. " lvl " .. e[2])
+        pcall(Osi.SetOnStage, c, 0)
+        t:Wait(700)
+    end
+    t:Wait(1500)
+    t:Note("army on the field " .. #SM.LiveShadows(h) .. " of " .. #(SM.Vars().Shadows[h] or {}) .. " bound")
+end
+
+-- The hero walks (runs) to a point like a player clicking the ground; returns when he is there.
+local function DemoWalk(t, x, y, z, what)
+    local h = t:Host()
+    local vx, vy, vz = Osi.FindValidPosition(x, y, z, 4.0, h)
+    vx, vy, vz = vx or x, vy or y, vz or z
+    Osi.CharacterMoveToPosition(h, vx, vy, vz, 1, "")
+    local ok = t:Soon(function()
+        local hx, _, hz = Osi.GetPosition(h)
+        return math.sqrt((hx - vx) ^ 2 + (hz - vz) ^ 2) < 2.0
+    end, 30000)
+    t:Note(what .. (ok and " – arrived" or " – did not arrive in 30 s"))
+    return ok
+end
+
+local function Alive(g) return g ~= nil and SM.Exists(g) and Osi.CharacterIsDead(g) == 0 end
+local function AP(h) local ch = Ext.GetCharacter(h) return ch and ch.Stats and ch.Stats.CurrentAP or 0 end
+local function Ready(h, s)
+    if Osi.CharacterHasSkill(h, s) == 0 then return false end
+    local ok, cd = pcall(function() return Ext.GetCharacter(h).SkillManager.Skills[s].ActiveCooldown end)
+    return not ok or (cd or 0) <= 0
+end
+local function Pct(g) local ch = Ext.GetCharacter(g) return ch and ch.Stats.MaxVitality > 0 and math.floor(ch.Stats.CurrentVitality * 100 / ch.Stats.MaxVitality) or 0 end
+local function HpLine(g)
+    local ch = g and Ext.GetCharacter(g)
+    if ch == nil then return "-" end
+    return string.format("%d/%d hp, %d/%d armour", ch.Stats.CurrentVitality, ch.Stats.MaxVitality, ch.Stats.CurrentArmor, ch.Stats.MaxArmor)
+end
+
+-- The nearest living enemy the hero can fight (nil: none). skip(g) leaves some out (the eggs).
+local function NearestEnemy(h, skip)
+    local best, bd = nil, 1e9
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        if g ~= h and Osi.CharacterIsDead(g) == 0 and Osi.CharacterIsEnemy(h, g) == 1 and Osi.CharacterIsInCombat(g) == 1
+            and SM.OnStage(g) and not (skip and skip(g)) then
+            local d = Osi.GetDistanceTo(g, h)
+            if d and d < bd then best, bd = g, d end
+        end
+    end
+    return best
+end
+
+-- The hero's turn played like a player: the first skill of `skills` that is learned, off cooldown, affordable and
+-- fits the target ({ name, ap, cond(target) }), each at most once a turn; with nothing to cast – the weapon. Ends when
+-- the AP run out or an order spends nothing. pickTarget(h) -> the target; before(t, did) may use the turn first.
+local function HeroTurn(t, pickTarget, skills, before)
+    local h = t:Host()
+    local did = {}
+    local tried = {}
+    if before and before(t, did) then return did end
+    for _ = 1, 8 do
+        if Osi.CharacterIsDead(h) == 1 or Osi.CharacterIsInCombat(h) == 0 then break end
+        local target = pickTarget(h)
+        if target == nil then break end
+        local ap = AP(h)
+        if ap <= 0 then break end
+        local acted = false
+        for _, sk in ipairs(skills) do
+            if not tried[sk[1]] and sk[2] <= ap and Ready(h, sk[1]) and (sk[3] == nil or sk[3](target)) then
+                tried[sk[1]] = true
+                local function n() return t:Events("cast", function(e) return e[2] == h and e[3] == sk[1] end) end
+                local before0 = n()
+                Osi.CharacterUseSkill(h, sk[1], target, 0, 0, 0)
+                if t:Soon(function() return n() > before0 end, 7000) then
+                    did[#did + 1] = sk[1] .. "->" .. DName(target) .. " (AP " .. ap .. "->" .. AP(h) .. ")"
+                    t:Wait(2800)  -- the cast and its hit land
+                    acted = true
+                    break
+                end
+                did[#did + 1] = "(" .. sk[1] .. " not cast)"
+            end
+        end
+        if not acted then
+            local apBefore, sb = AP(h), cur.strikes
+            Osi.CharacterAttack(h, target)
+            local hit = t:Soon(function() return cur.strikes > sb end, 7000)
+            t:Wait(1500)
+            did[#did + 1] = (hit and "strike->" or "attack (no hit)->") .. DName(target)
+            if AP(h) >= apBefore then break end  -- nothing spent: out of reach, the turn is over
+        end
+    end
+    return did
+end
+
+-- The fight loop: every hero turn – a log of what happened since the last one, a frame every 2 turns, the autopilot,
+-- the turn ended. watch(t) runs every 250 ms (frames of key moments). Ends when the hero is out of combat for 6 s,
+-- dies, or after maxMin minutes. Returns rounds, fallen shadows, hero died.
+local function DemoFight(t, opts)
+    local h = t:Host()
+    local rounds, seen, fallen = 0, #cur.ev, 0
+    local started = Ext.MonotonicTime()
+    local outSince = nil
+    local died = false  -- cur.heroTurn is reset by the caller BEFORE the fight starts: the hero may act first
+    local function report(tag)
+        local dmg, acts, deaths = {}, {}, {}
+        for i = seen + 1, #cur.ev do
+            local e = cur.ev[i]
+            if e[1] == "dmg" and e[3] then dmg[e[3]] = (dmg[e[3]] or 0) + e[4]
+            elseif e[1] == "cast" and e[2] ~= h then acts[#acts + 1] = DName(e[2]) .. ": " .. e[3]
+            elseif e[1] == "died" then
+                deaths[#deaths + 1] = DName(e[2])
+                if Osi.IsTagged(e[2], "SM_SHADOW") == 1 then fallen = fallen + 1 end
+            end
+        end
+        seen = #cur.ev
+        local d = {}
+        for g, a in pairs(dmg) do d[#d + 1] = DName(g) .. " " .. math.floor(a) end
+        t:Note(tag .. " | damage: " .. (#d > 0 and table.concat(d, ", ") or "-"))
+        if #acts > 0 then t:Note(tag .. " | skills: " .. table.concat(acts, "; ")) end
+        if #deaths > 0 then t:Note(tag .. " | fell: " .. table.concat(deaths, ", ")) end
+    end
+    while true do
+        if opts.watch then opts.watch(t) end
+        if Osi.CharacterIsDead(h) == 1 then died = true break end
+        if Osi.CharacterIsInCombat(h) == 1 then outSince = nil
+        else
+            outSince = outSince or Ext.MonotonicTime()
+            if Ext.MonotonicTime() - outSince > 6000 then break end
+        end
+        if Ext.MonotonicTime() - started > (opts.maxMin or 25) * 60000 then t:Note("the fight did not end in " .. (opts.maxMin or 25) .. " min") break end
+        if cur.heroTurn then
+            cur.heroTurn = false
+            rounds = rounds + 1
+            report("round " .. rounds)
+            t:Note("round " .. rounds .. " | hero " .. HpLine(h) .. ", AP " .. AP(h) .. ", shadows on field " .. #SM.LiveShadows(h) .. (opts.status and (", " .. opts.status()) or ""))
+            t:Wait(900)  -- the camera comes to the hero
+            if rounds % 2 == 1 then t:Shot(opts.prefix .. "turn" .. rounds) end
+            local did = HeroTurn(t, opts.target, opts.skills, opts.before)
+            t:Note("round " .. rounds .. " | hero: " .. (#did > 0 and table.concat(did, ", ") or "nothing to do"))
+            t:Wait(600)
+            if Osi.CharacterIsInCombat(h) == 1 and Osi.CharacterIsDead(h) == 0 then pcall(Osi.EndTurn, h) end
+        else
+            coroutine.yield(250)
+        end
+    end
+    report("end")
+    local minutes = (Ext.MonotonicTime() - started) / 60000
+    t:Note(string.format("FIGHT OVER: %d hero turns, %.1f min, shadows fallen %d, hero %s%s", rounds, minutes, fallen, HpLine(h), died and " – THE HERO DIED" or ""))
+    return rounds, fallen, died
+end
+
+-- A fresh army: shadows an earlier test left on the map (a quick save keeps them; out of the roster they follow
+-- the hero from map to map and fight his fights) are removed without a death, the roster is emptied.
+-- Strays: shadows on the map that are not the army's (they come with the party a while after a map change: swept
+-- again just before the fight).
+local function DemoSweepStrays(t, what)
+    local h = t:Host()
+    local mine = {}
+    for _, g in ipairs(SM.LiveShadows(h)) do mine[g] = true end
+    local n = 0
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        if Osi.IsTagged(g, "SM_SHADOW") == 1 and Osi.CharacterIsDead(g) == 0 and not mine[SM.Guid(g)] then pcall(SM.Unsummon, g) n = n + 1 end
+    end
+    t:Note("stray shadows removed (" .. what .. "): " .. n)
+end
+
+local function DemoFreshArmy(t)
+    local h = t:Host()
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    SM.Vars().Active[h] = {}
+    DemoSweepStrays(t, "start")
+end
+
+local function DemoEnd(t, died)
+    local h = t:Host()
+    if died then pcall(Osi.CharacterResurrect, h) t:Wait(1500) end
+    Osi.CharacterSetImmortal(h, 0)
+end
+
+local function DialogsOpen() return #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) > 0 end
+
+-- A dialog on screen for 7-8 s with a frame, then closed (the caller sets the answer's flag). open: start it now
+-- (a click on the speaker), else wait for one that opens by itself.
+local function DemoDialog(t, name, speaker, shot, open)
+    local h = t:Host()
+    local function count() return t:Events("dialog", function(e) return e[2] == name end) end
+    local d0 = count()
+    if open then Osi.Proc_StartDialog(0, name, speaker, h) end
+    local ok = t:Soon(function() return count() > d0 or (not open and DialogsOpen()) end, 10000)
+    t:Check(ok, name .. " dialog on screen")
+    t:Wait(3000)
+    t:Shot(shot)
+    t:Wait(3000)
+    pcall(Osi.DialogRequestStopForDialog, name, h)
+    t:Wait(1000)
+    return ok
+end
+
+-- ---------- 1. Brother Korvin: Fort Joy, level 4, Crimson Knight kit (tier 2), four shadows ----------
+local KORVIN_KIT = { { "WPN_SM_CrimsonSword" }, { "WPN_SM_CrimsonShield" }, { "ARM_SM_CrimsonHelm" }, { "ARM_SM_CrimsonCuirass" },
+    { "ARM_SM_CrimsonGauntlets" }, { "ARM_SM_CrimsonGreaves" }, { "ARM_SM_CrimsonSabatons" }, { "ARM_SM_CommanderBelt" },
+    { "ARM_SM_CrimsonMedallion" }, { "ARM_SM_CrimsonRing" }, { "ARM_SM_HunterRing" } }
+local FJ_ARMY = {  -- Fort Joy: magisters and the Voidwoken of the beach, levels 3-5
+    { "7212fd4c-a5ec-42ef-b637-9b1d72da5656", 4, "magister" },
+    { "04866ad8-3d06-444c-8596-6bb609de0e50", 3, "magister archer" },
+    { "5c702815-5a42-43fd-83f8-f6a321803ebe", 5, "Voidwoken grunt" },
+    { "aa02c121-3200-44ce-a9e9-d22c46ac848e", 4, "Voidwoken caster" },
+}
+local KORVIN_SPOT = { 178.0, -17.25, 92.0 }  -- Act1.lua KORVIN_SPOTS
+
+T.Add("demo_korvin", function(t)
+    local h = t:Host()
+    t:Need(Osi.GetRegion(h) == "FJ_FortJoy_Main", "the hero is in Fort Joy (" .. tostring(Osi.GetRegion(h)) .. ")")
+    pcall(Osi.CharacterSetFightMode, h, 0, 1)
+    DemoFreshArmy(t)
+    -- act 1 from scratch (as act1_lantern)
+    for _, f in ipairs({ "SM_LanternHint", "SM_KorvinMet", "SM_KorvinFight", "SM_KorvinSpared", "SM_KorvinBound", "SM_KorvinExecuted",
+        "SM_OddoJoined", "SM_OddoMet", "SM_PagesQuest", "SM_QA_SM_Lantern", "SM_QA_SM_Pages", "SM_Relic_DUSK_1", "SM_Relic_DUSK_2" }) do Osi.GlobalClearFlag(f) end
+    for _, st in ipairs({ "Hint", "Met", "Spared", "Bound", "Executed" }) do Osi.GlobalClearFlag("SM_QS_SM_Lantern_" .. st) end
+    for n = 1, 7 do Osi.GlobalClearFlag("SM_PageHave_" .. n); Osi.GlobalClearFlag("SM_PageDone_" .. n) end
+    local old = SM.Vars().Act1 or {}
+    local gone = { old.Korvin }
+    for _, g in ipairs(old.Helpers or {}) do gone[#gone + 1] = g end
+    for _, g in ipairs(gone) do if g and SM.Exists(g) then pcall(Osi.CharacterSetImmortal, g, 0) pcall(Osi.SetOnStage, g, 0) end end
+    SM.Vars().Act1 = {}
+    -- the hero of this point of the story: level 4, tier 2 kit, an army of four
+    t:LevelExact(4)
+    DemoGear(t, KORVIN_KIT)
+    DemoArmySize(t, 4)
+    Osi.CharacterSetHitpointsPercentage(h, 100)
+    Osi.CharacterSetImmortal(h, SM.DemoImmortal and 1 or 0)
+    -- the hero comes along the shore, about 20 m from Korvin's spot
+    local sx, sy, sz = Osi.FindValidPosition(KORVIN_SPOT[1] + 16, KORVIN_SPOT[2], KORVIN_SPOT[3] - 12, 6.0, h)
+    Osi.TeleportToPosition(h, sx or KORVIN_SPOT[1] + 16, sy or KORVIN_SPOT[2], sz or KORVIN_SPOT[3] - 12, "", 0, 0)
+    t:Wait(2500)
+    -- the first bound shadow brings the hint and Korvin (a notification, not the story box: a box accepted later in a fight crashes the game)
+    Osi.GlobalSetFlag("SM_LanternHint")
+    SM.Quest("SM_Lantern", "SM_Lantern_Hint")
+    DemoBind(t, FJ_ARMY)
+    Osi.ShowNotification(h, SM.T("lantern_note"))
+    local k = SM.SpawnKorvin(h)
+    t:Need(k ~= nil and SM.Exists(k), "Korvin is on his beach")
+    local home = SM.Vars().Act1.KorvinHome or KORVIN_SPOT
+    local hx0, _, hz0 = Osi.GetPosition(h)
+    t:Note(string.format("Korvin %.1f m away", math.sqrt((home[1] - hx0) ^ 2 + (home[3] - hz0) ^ 2)))  -- a fresh character reports a stale position for a while
+    t:Wait(2000)
+    t:Shot("demo_kv_army")
+    -- the walk to him
+    DemoWalk(t, home[1] + 3, home[2], home[3] - 2, "the walk to Korvin")
+    t:Wait(1000)
+    t:Shot("demo_kv_meet")
+    DemoSweepStrays(t, "before the fight")
+    -- his dialog (a click on him), then the answer «fight»
+    local v = SM.Vars().Act1
+    DemoDialog(t, "SM_Korvin", k, "demo_kv_talk", true)
+    Osi.GlobalSetFlag("SM_KorvinMet")
+    cur.heroTurn = false
+    Osi.GlobalSetFlag("SM_KorvinFight")
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 1 end, 10000, "the fight starts")
+    t:Check(Osi.HasActiveStatus(k, "SM_LANTERN") == 1, "the lantern burns")
+    t:Wait(2500)  -- the BATTLE banner
+    t:Shot("demo_kv_fight")
+    -- the autopilot: Korvin first (his armour holds the lantern), the magisters when he is out
+    local skills = {
+        { "Target_SM_ArmorBreak", 1, function(g) return Ext.GetCharacter(g).Stats.CurrentArmor > 0 end },
+        { "Target_SM_CrushingGrip", 2, nil },
+        { "Target_SM_RulersAuthority", 2, nil },
+        { "Target_SM_ShadowClaws", 2, function(g) return Osi.GetDistanceTo(g, h) < 3 end },
+    }
+    local flares, burst, yielded, pulls, helperShot, hseen = v.Flares, false, false, 0, false, #cur.ev
+    local rounds, fallen, died = DemoFight(t, {
+        prefix = "demo_kv_",
+        target = function(hh) if Alive(k) and not v.Yielded and SM.OnStage(k) then return k end return NearestEnemy(hh) end,
+        skills = skills,
+        status = function() return "Korvin " .. HpLine(k) .. ", flares left " .. tostring(v.Flares) .. ", lantern " .. tostring(v.Lantern) end,
+        watch = function(t)
+            local held = 0
+            for _, rec in ipairs(SM.Vars().Shadows[h] or {}) do if rec.Lantern then held = held + 1 end end
+            if held > pulls then Out("SHOT demo_kv_pull" .. held) t:Note("the lantern drew a shadow in (" .. held .. " held)") end
+            pulls = held
+            if v.Flares ~= flares then flares = v.Flares Out("SHOT demo_kv_flare" .. tostring(flares)) t:Note("the lantern flared: armour back, flares left " .. tostring(flares)) end
+            if not burst and v.Lantern == false then burst = true Out("SHOT demo_kv_burst") t:Note("the lantern burst") end
+            if not yielded and v.Yielded then yielded = true Out("SHOT demo_kv_yield_bark") t:Note("Korvin yields") end
+            -- a magister's turn: his name over the turn order (the template alone reads «New male human character»)
+            if not helperShot then
+                for i = hseen + 1, #cur.ev do
+                    local e = cur.ev[i]
+                    for _, g in ipairs(v.Helpers or {}) do if not helperShot and e[1] == "turn" and e[2] == g then helperShot = true Out("SHOT demo_kv_helper") end end
+                end
+                hseen = #cur.ev
+            end
+        end,
+    })
+    t:Check(not died, "the hero survived the fight")
+    t:Check(burst, "the lantern burst in the fight")
+    t:Check(v.Yielded == true, "Korvin yielded")
+    pcall(Osi.CharacterSetFightMode, h, 0, 1)  -- a drawn weapon plays the vanilla «put it away» line instead of Oddo's talk
+    if v.Yielded then
+        -- his yield dialog opens by itself out of combat; the answer: spare him
+        DemoDialog(t, "SM_KorvinYield", k, "demo_kv_yield", false)
+        local d0 = t:Events("dialog", function(e) return e[2] == "SM_Oddo" end)
+        Osi.GlobalSetFlag("SM_KorvinSpared")
+        t:Wait(3000)
+        t:Check(Osi.GlobalGetFlag("SM_QS_SM_Lantern_Spared") == 1, "journal: spared, closed")
+        -- Oddo speaks first after the choice
+        if t:Soon(function() return t:Events("dialog", function(e) return e[2] == "SM_Oddo" end) > d0 end, 6000) then
+            t:Wait(2500)
+            t:Shot("demo_kv_oddo")
+            t:Wait(2500)
+            pcall(Osi.DialogRequestStopForDialog, "SM_Oddo", h)
+        end
+        t:Wait(1500)
+        t:Shot("demo_kv_after")
+    end
+    t:Note(string.format("SUMMARY korvin: %d hero turns, shadows fallen %d, hero %s", rounds, fallen, HpLine(h)))
+    DemoEnd(t, died)
+end)
+
+-- ---------- 2. The Brood Mother: Reaper's Coast, level 10, Swarm kit (tier 3), the army at its limit ----------
+local NEST_KIT = { { "WPN_SM_SwarmSting" }, { "WPN_SM_SwarmShield" }, { "ARM_SM_SwarmHelm" }, { "ARM_SM_SwarmCarapace" },
+    { "ARM_SM_SwarmClaws" }, { "ARM_SM_SwarmLegguards" }, { "ARM_SM_SwarmTreads" }, { "ARM_SM_DevourerBelt" },
+    { "ARM_SM_DemonAmulet" }, { "ARM_SM_SwarmRing" }, { "ARM_SM_CrimsonRing" } }
+local RC_ARMY = {  -- Reaper's Coast: Voidwoken, dwarf bandits, the dead of the graveyard, levels 9-11
+    { "e3727ad8-152c-4d2a-8c71-8093a5e68839", 10, "Voidwoken troll" },
+    { "7b733431-c58f-4c85-a163-4cecfa374a19", 10, "drillworm" },
+    { "161f3058-ea45-4cf7-ba6c-d945cbd35daa", 9, "dwarf bandit" },
+    { "05077899-85fa-4b30-97f6-4cd312b434bc", 10, "skeleton" },
+    { "e1e91da4-e8f7-41dc-9c1f-9ea77c5e62d8", 9, "Voidwoken spider" },
+    { "598c927b-7fb2-4244-a791-15668fefe715", 11, "Voidwoken ice caster" },
+}
+
+T.Add("demo_nest", function(t)
+    local h, v = NestReset(t, function(t) t:LevelExact(10) end, SM.DemoImmortal)
+    SM.Vars().Act2Test = nil
+    DemoFreshArmy(t)  -- no Sir Kael: he comes with the 2nd shard, from her
+    -- the Source collar comes off at the end of act 1 (the save may still have it on: the amulet slot stays locked)
+    local items = Ext.GetCharacter(h):GetInventoryItems()
+    items[#items + 1] = Osi.CharacterGetEquippedItem(h, "Amulet")
+    for _, it in ipairs(items) do local item = it and Ext.GetItem(it) if item and item.StatsId == "ARM_SourceCollar" then pcall(Osi.CharacterUnequipItem, h, it) pcall(Osi.ItemRemove, it) end end
+    DemoGear(t, NEST_KIT)
+    DemoArmySize(t, 6)
+    Osi.CharacterSetHitpointsPercentage(h, 100)
+    -- the heir comes from the west, 22 m off (NestReset; the north is a cliff over the sea: the camera sees only water)
+    local spot = SM.NestSpot(h)
+    DemoBind(t, RC_ARMY)
+    DemoSweepStrays(t, "before the fight")
+    -- the merchant's hint and the nest
+    SM.NestStart(h)
+    t:Wait(2500)
+    t:Check(#(v.Eggs or {}) == 6, "six eggs in the nest (" .. #(v.Eggs or {}) .. ")")
+    t:Shot("demo_nest_army")
+    -- the walk: she rises when the heir comes within 12 m
+    local fx, fy, fz = Osi.FindValidPosition(spot[1] - 8, spot[2], spot[3], 4.0, h)
+    cur.heroTurn = false
+    Osi.CharacterMoveToPosition(h, fx or spot[1] - 8, fy or spot[2], fz or spot[3], 1, "")
+    t:Until(function() return v.Fight and Osi.CharacterIsInCombat(h) == 1 end, 40000, "the Brood Mother rises")
+    local q = v.Queen
+    t:Need(Alive(q), "the Brood Mother is alive")
+    t:Note("the Mother " .. HpLine(q) .. ", level " .. SM.Level(q))
+    t:Wait(2500)
+    t:Shot("demo_nest_rise")
+    local skills = {
+        { "Target_SM_ArmorBreak", 1, function(g) return Ext.GetCharacter(g).Stats.CurrentArmor > 0 end },
+        { "Target_SM_Execute", 3, function(g) return Pct(g) <= 35 end },
+        { "Target_SM_CrushingGrip", 2, nil },
+        { "Target_SM_RulersAuthority", 2, nil },
+        { "Shout_SM_ShadowBurst", 2, function(g) return Osi.GetDistanceTo(g, h) < 5 end },
+        { "Target_SM_ShadowClaws", 2, function(g) return Osi.GetDistanceTo(g, h) < 3 end },
+    }
+    local function egg(g) return Osi.IsTagged(g, "SM_NEST_EGG") == 1 end
+    local larvae, eaten, qdead = 0, 0, false
+    local function boundQueen() return Osi.IsTagged(q, "SM_EXTRACTED") == 1 end
+    local function liveLarvae() local n = 0 for _, l in ipairs(v.Larvae or {}) do if Alive(l) then n = n + 1 end end return n end
+    local rounds, fallen, died = DemoFight(t, {
+        prefix = "demo_nest_",
+        maxMin = 30,
+        target = function(hh)
+            -- the Mother while she lives (a larva right by the hero first), then whatever is left
+            local n = NearestEnemy(hh, egg)
+            if Alive(q) and n ~= q and (n == nil or Osi.GetDistanceTo(n, hh) > 3) then return q end
+            return n
+        end,
+        skills = skills,
+        -- her corpse in the fight: bind her shadow at once (the Arise skill, like a player)
+        before = function(t, did)
+            if v.Dead and not boundQueen() and AP(h) >= 2 and Ready(h, "Target_SM_Arise") then
+                local roster = #(SM.Vars().Shadows[h] or {})
+                Osi.CharacterUseSkill(h, "Target_SM_Arise", q, 0, 0, 0)
+                local ok = t:Soon(function() return #(SM.Vars().Shadows[h] or {}) > roster or boundQueen() end, 9000)
+                did[#did + 1] = ok and "Arise->the Mother's corpse (bound)" or "(Arise on her corpse not cast)"
+                if ok then t:Wait(2000) Out("SHOT demo_nest_bound") t:Wait(3000) end
+            end
+            return false
+        end,
+        status = function()
+            if Alive(q) then return "the Mother " .. HpLine(q) .. ", larvae alive " .. liveLarvae() end
+            return "the Mother dead, larvae alive " .. liveLarvae()
+        end,
+        watch = function(t)
+            local n = #(v.Larvae or {})
+            if n > larvae then larvae = n if n <= 3 then Out("SHOT demo_nest_hatch" .. n) end t:Note("an egg hatched (" .. n .. " larvae)") end
+            local e = 0
+            for _, line in ipairs(cur.logs) do if string.find(line, "larva ate", 1, true) then e = e + 1 end end
+            if e > eaten then eaten = e Out("SHOT demo_nest_eat" .. e) t:Note("a larva ate a corpse (" .. e .. ")") end
+            if not qdead and v.Dead then qdead = true Out("SHOT demo_nest_dead") t:Note("THE BROOD MOTHER IS DEAD") end
+        end,
+    })
+    t:Check(not died, "the hero survived the fight")
+    t:Check(v.Dead == true, "the Brood Mother is dead")
+    t:Note("larvae hatched " .. larvae .. ", corpses eaten " .. eaten)
+    if not v.Dead then DemoEnd(t, died) return end
+    -- the fight is over: the voices' dialog opens by itself; her shadow first if the fight ended before the hero's turn
+    if not boundQueen() then
+        if t:Soon(DialogsOpen, 5000) then pcall(Osi.DialogRequestStopForDialog, "SM_NestVoices", h) t:Wait(1500) end
+        local roster = #(SM.Vars().Shadows[h] or {})
+        local cast0 = t:Events("cast", function(e) return e[2] == h and e[3] == "Target_SM_Arise" end)
+        Osi.CharacterUseSkill(h, "Target_SM_Arise", q, 0, 0, 0)
+        local ok = t:Soon(function() return #(SM.Vars().Shadows[h] or {}) > roster or boundQueen() end, 12000)
+        local cast = t:Events("cast", function(e) return e[2] == h and e[3] == "Target_SM_Arise" end) > cast0
+        if not ok then t:Note("the Arise skill on her corpse did not bind (cast " .. tostring(cast) .. "): DebugArise") SM.DebugArise(h, q) t:Wait(1500)
+        else t:Note("her shadow bound with the Arise skill out of combat") end
+        t:Wait(2000)
+        t:Shot("demo_nest_bound")
+    end
+    t:Check(boundQueen(), "her shadow is bound")
+    t:Check(Osi.GlobalGetFlag("SM_ShardHave_2") == 1, "the 2nd shard came from her")
+    -- the voices: the hero walks to the clear side of the nest (the army steps back so the speaker is seen)
+    t:Dismiss()
+    DemoWalk(t, spot[1] + 6, spot[2], spot[3] + 4, "the walk to the voices")
+    t:Soon(function() return Alive(v.VoiceNpc) end, 6000)
+    local voice = v.VoiceNpc
+    t:Need(Alive(voice), "the voices of the nest are there")
+    v.VoiceTalked = true
+    if DialogsOpen() then pcall(Osi.DialogRequestStopForDialog, "SM_NestVoices", h) t:Wait(1000) end
+    DemoDialog(t, "SM_NestVoices", voice, "demo_nest_voices", true)
+    Osi.GlobalSetFlag("SM_NestBurn")
+    t:Wait(2500)
+    t:Shot("demo_nest_burn")
+    t:Check(Osi.HasActiveStatus(h, "SM_NEST_BURN") == 1, "the nest burned: its gift on the heir")
+    t:Note(string.format("SUMMARY nest: %d hero turns, shadows fallen %d, hero %s", rounds, fallen, HpLine(h)))
+    DemoEnd(t, died)
+end)

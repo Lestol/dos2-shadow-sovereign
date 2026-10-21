@@ -4,8 +4,14 @@
 # no test script has run for 10 min (work done). User decision 2026-10-21: no silent idling.
 L="$USERPROFILE/Documents/Larian Studios/Divinity Original Sin 2 Definitive Edition/Osiris Data/ShadowSovereign_log.txt"
 idle=0
+START=$(date +%s); MARK=$(mktemp)
 while :; do
   sleep 20
+  # a test stopped itself on a stall (intest.sh STALL): wake up even though no script runs any more
+  S=$(find shots -maxdepth 1 -name "stall_*.png" -newer "$MARK" 2>/dev/null | head -1)
+  [ -n "$S" ] && { echo "STALL caught by the test: $S"; rm -f "$MARK"; exit 0; }
+  # check-in every 15 min whatever happens: look at the progress yourself
+  [ $(( $(date +%s) - START )) -ge 900 ] && { echo "CHECK-IN: 15 min passed – look at the progress"; rm -f "$MARK"; exit 0; }
   busy=$(ps -ef | grep -v grep | grep -cE "sh tools/(intest|act2test|gamestart|merchantshots|regress)")
   if [ "$busy" -eq 0 ]; then idle=$((idle + 20)); [ $idle -ge 600 ] && { echo "IDLE: no test script for 10 min"; exit 0; }; continue; fi
   idle=0

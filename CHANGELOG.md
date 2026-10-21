@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Brother Korvin's magisters are named "Magister" (were "New male human character"). With a full army, Oddo now appears when the lantern bursts (an ordinary shadow steps back).
 - The voices of the nest speak from its last egg, wrapped in shadow smoke. The Brood Mother's shadow can always be bound (the 2nd shard and Sir Kael can no longer be lost).
 - Act 2 "The Devourer's Nest" on Reaper's Coast: the merchant points you to the southern tip of the coast, where the last brood of Xar-Vokht eats the dead. Boss fight with the Brood Mother: eggs hatch larvae every turn, larvae devour corpses before you can bind them, she devours your fallen shadows to heal, and the voices of the eaten speak from her belly. Sir Kael remembers this war.
 - The 2nd shard (and Sir Kael) now comes only from the Brood Mother's shadow.

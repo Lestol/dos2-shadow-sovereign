@@ -125,6 +125,7 @@ local function StartFight(owner)
             Osi.CharacterLevelUpTo(h, math.max(1, SM.Level(owner) - 1))
             Osi.SetFaction(h, "Evil NPC")
             Osi.SetTag(h, "SM_KORVIN_HELPER")
+            pcall(Osi.CharacterSetCustomName, h, SM.T("korvin_helper"))  -- the template's own name reads «New male human character»
             -- loot (act1.js LOOT): a magister may carry the Order's report to Korvin
             if SM.Loot and math.random(100) <= SM.Loot.ReportChance then pcall(Osi.ItemTemplateAddTo, SM.Loot.OrderReport, h, 1, 0) end
             v.Helpers[#v.Helpers + 1] = h
@@ -142,6 +143,15 @@ local function JoinOddo(owner)
     Osi.GlobalSetFlag("SM_OddoJoined")
     local rec = { Template = SM.OddoTemplate, Name = SM.T("oddo"), Level = SM.Level(owner), Type = "NECRO", Elite = true, Unique = "ODDO" }
     SM.AddToRoster(owner, rec)
+    -- a full army (the held shadows came back first): one steps back into the heir's shadow, so the freed chronicler
+    -- stands on the field – his first talk after the choice needs him there (demo_korvin 2026-10-22: never opened)
+    local live = SM.LiveShadows(owner)
+    if #live >= SM.ArmyCap(owner) then
+        for i = #live, 1, -1 do
+            local _, r = SM.RecOf(live[i])
+            if r ~= nil and r.Unique == nil then SM.DismissOne(owner, live[i]) break end
+        end
+    end
     SM.SummonOne(owner, rec)
     for _, e in ipairs(SM.ArmyList(owner)) do if e.Rec == rec and e.Summon then Bark(e.Summon, "oddo_free") end end
     SM.Log("Oddo joins")

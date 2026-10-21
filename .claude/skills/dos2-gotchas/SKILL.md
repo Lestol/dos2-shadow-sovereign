@@ -40,6 +40,8 @@ description: Шпаргалка граблей DOS2 + Script Extender v60 + Osir
 - Перевод ищется в `Mods/<мод>/Localization/<Язык игры>/`; нет папки языка → показывается текст по умолчанию (у нас
   русский). build.js кладёт английский во все 12 прочих языков. Проверка: language.lsx → French (см. dos2-test).
 
+- Вложенные скрипты наследуют BUILD/CLOSE из окружения: вызывать с `BUILD= CLOSE=`. Улики вылета – tools/savecrash.sh; лог SE включается ScriptExtenderSettings.json в DefEd/bin (см. MODLOG).
+
 ## Stats / ресурсы
 - Поля stats проверяются по Modifiers.txt; навык с `using` наследует эффекты базы (оранжевые тотемы у «Покрова тени»).
 - Эффект по имени без записи в EffectBank почти не рисуется – регистрирует tools/fxforge.js.

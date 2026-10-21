@@ -29,6 +29,7 @@ if [ -n "$BUILD" ]; then
 fi
 
 if ! running; then
+  [ -s "$LOG" ] && [ -n "$(find "$LOG" -mmin -30 2>/dev/null)" ] && sh tools/savecrash.sh
   ps1 tools/testenv.ps1 on >/dev/null
   : > "$LOG"
   # Start-Process: the game must not inherit this script's output, or a caller's pipe never closes.
@@ -36,7 +37,7 @@ if ! running; then
   # Main menu -> "Continue" (the last save of profile SMTest), then wait for the dev bridge instead of fixed sleeps.
   i=0; until grep -aq "dev bridge on" "$LOG" 2>/dev/null; do
     i=$((i + 1)); [ $i -gt 60 ] && { echo "GAME DID NOT LOAD (no 'dev bridge on' in 5 min)"; exit 2; }
-    running || { echo "GAME EXITED"; exit 2; }
+    running || { sh tools/savecrash.sh; echo "GAME EXITED"; exit 2; }
     [ $i -ge 8 ] && [ $((i % 4)) -eq 0 ] && sh tools/drivet.sh focus "click 1162 340"
     sleep 5
   done
@@ -60,7 +61,7 @@ for name in "$@"; do
       grep -aq "^END $name " "$RES" && break
     fi
     if [ $(( $(date +%s) - START )) -gt "${TEST_TIMEOUT:-600}" ]; then echo "TIMEOUT $name"; FAILED=1; break; fi
-    running || { echo "GAME EXITED during $name"; exit 2; }
+    running || { sh tools/savecrash.sh; echo "GAME EXITED during $name"; exit 2; }
   done
   [ -f "$RES" ] && { cat "$RES"; echo; grep -aq "FAIL" "$RES" && FAILED=1; }
 done

@@ -560,3 +560,4 @@
 - Бой минута, 4 тени, 3 врага вокруг – ни одного «отката» позиции. (Osi.GetDistanceTo/GetPosition у свежей тени в
   первый миг дают старое место ~206 м – это не прыжок.)
 - Нужно от игрока: в бою или вне, где (карта/место), видео или скрин; сколько теней; другие моды.
+- Улики вылета: tools/savecrash.sh (зовут intest/act2test при пропаже EoCApp) копирует логи/dmp в logs/crash_*; файловый лог SE: `DefEd/bin/ScriptExtenderSettings.json` = {"EnableLogging": true, "LogCompilation": false, "LogRuntime": true} (игровая папка, не коммитить). act2test.sh вложенные вызовы гонит с `BUILD= CLOSE=`, иначе они наследуют и закрывают игру.

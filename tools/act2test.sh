@@ -8,8 +8,8 @@ OD="$USERPROFILE/Documents/Larian Studios/Divinity Original Sin 2 Definitive Edi
 LOG="$OD/ShadowSovereign_log.txt"
 SAVES="$USERPROFILE/Documents/Larian Studios/Divinity Original Sin 2 Definitive Edition/PlayerProfiles/SMTest/Savegames/Story"
 [ -n "$BUILD" ] && { taskkill //IM EoCApp.exe //F >/dev/null 2>&1; sleep 3; node tools/build.js > logs/last_build.txt 2>&1 || { tail -20 logs/last_build.txt; exit 2; }; }
-sh tools/gamestart.sh | tail -1
-sh tools/merchantshots.sh go RC_Main || exit 2
+BUILD= CLOSE= sh tools/gamestart.sh | tail -1
+BUILD= CLOSE= sh tools/merchantshots.sh go RC_Main || exit 2
 FAILED=0
 # The F5 quick save becomes the profile's latest save (the next run would load into the fight): move the QuickSave_* made in THIS run to backups.
 MARK=$(mktemp); sleep 1
@@ -21,9 +21,9 @@ mvsaves() {
 }
 trap 'mvsaves; rm -f "$MARK"; [ -n "$CLOSE" ] && { taskkill //IM EoCApp.exe //F >/dev/null 2>&1; powershell -NoProfile -ExecutionPolicy Bypass -File tools/testenv.ps1 off >/dev/null; }' EXIT
 for T in act2_nest act2_crown; do
-  sh tools/intest.sh $T || FAILED=1
+  BUILD= CLOSE= sh tools/intest.sh $T || FAILED=1
 done
-sh tools/intest.sh act2_reload_a || FAILED=1
+BUILD= CLOSE= sh tools/intest.sh act2_reload_a || FAILED=1
 # Quick save: F5 (VK 0x74); the save is written when a new .lsv appears in the profile's Story folder.
 sh tools/drivet.sh focus "key 0x74"
 i=0; until [ -n "$(find "$SAVES" -name '*.lsv' -newer "$MARK" 2>/dev/null | head -1)" ]; do
@@ -35,11 +35,11 @@ done
 sh tools/drivet.sh focus "key 0x77"
 i=0; until grep -aq "dev bridge on" "$LOG" 2>/dev/null; do
   i=$((i + 1)); [ $i -gt 90 ] && { echo "QUICK LOAD DID NOT COME UP (no 'dev bridge on' in 3 min)"; exit 2; }
-  tasklist | grep -qi EoCApp || { echo "GAME EXITED"; exit 2; }
+  tasklist | grep -qi EoCApp || { sh tools/savecrash.sh; echo "GAME EXITED"; exit 2; }
   [ $((i % 10)) -eq 0 ] && sh tools/drivet.sh focus "key 0x77"
   sleep 2
 done
 sh tools/cmd.sh "lua pcall(Osi.DialogRequestStop,Osi.CharacterGetHostCharacter()) return 'ok'" 2 >/dev/null
-CLOSE="$CLOSE" sh tools/intest.sh act2_reload_b || FAILED=1
+BUILD= CLOSE= sh tools/intest.sh act2_reload_b || FAILED=1
 [ $FAILED -eq 0 ] && echo "ACT2 ALL PASSED" || echo "ACT2 SOME TESTS FAILED"
 exit $FAILED

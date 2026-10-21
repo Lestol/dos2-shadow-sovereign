@@ -13,7 +13,7 @@ description: Проверка мода Shadow Sovereign – сборка с те
 node tools/build.js 2>&1 | tail -5        # генерация → lint → tests/run.js → pak → установка в Mods
 ```
 Пока игра запущена, pak заблокирован: `BUILD=1` у intest.sh сам закроет игру и соберёт. Сборка должна писать
-`all checks passed` и `english: 0 untranslated` (если строка есть).
+`all checks passed`; строка `english: N strings untranslated` печатается, только если N > 0 – её нет = всё переведено.
 
 ## 2. Тест в игре – основной путь
 ```bash

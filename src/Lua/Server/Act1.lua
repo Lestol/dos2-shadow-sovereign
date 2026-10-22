@@ -23,6 +23,11 @@ local LANTERN_HOLDS = 2  -- never the whole army: the player must keep someone t
 local SCORCH_DIST = 8     -- m around Korvin
 local SCORCH_PCT = 40     -- % of a shadow's maximum vitality per flare (never below SCORCH_FLOOR)
 local SCORCH_FLOOR = 5
+-- The heir is in it too (user 2026-10-22: «пусть боссы бьют и героя»): the flare burns him if he stands near, and on
+-- each of Korvin's turns while the lantern burns its beam strikes him wherever he is.
+local SCORCH_HERO_PCT = 15
+local BEAM_PCT = 10
+local HERO_FLOOR = 10     -- % : a scripted blow never takes the heir lower
 local AFFLICTIONS = { "BLEEDING", "POISONED", "BURNING", "CRIPPLED", "CURSED", "DISEASED", "ACID", "SM_SHATTERED", "WEAK", "SLOWED", "BLIND" }
 
 SM.ShadowBaseOf = SM.ShadowBaseOf or {}
@@ -237,7 +242,9 @@ local function Scorch(owner)
             n = n + 1
         end
     end
-    SM.Log("lantern scorches", n)
+    local hd = SM.PosDist(owner, k)
+    if hd ~= nil and hd <= SCORCH_DIST then SM.HurtPct(owner, SCORCH_HERO_PCT, HERO_FLOOR, "RS3_FX_Skills_Fire_Impact_02", "lantern_scorch_hero") end
+    SM.Log("lantern scorches", n, "heir", hd ~= nil and hd <= SCORCH_DIST)
     return n
 end
 SM.LanternScorch = Scorch
@@ -254,6 +261,13 @@ local function KorvinTurn(owner)
         end
     end
     pcall(Pull, owner)
+    -- the beam: he turns the lantern on the heir
+    if v.Lantern and Alive(v.Korvin) then
+        pcall(Osi.CharacterLookAt, v.Korvin, owner, 0)
+        Bark(v.Korvin, "korvin_beam")
+        SM.HurtPct(owner, BEAM_PCT, HERO_FLOOR, "RS3_FX_GP_Status_Blessed_01", "lantern_beam")
+        SM.Log("lantern beam on the heir")
+    end
 end
 SM.KorvinTurn = KorvinTurn
 

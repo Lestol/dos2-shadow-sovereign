@@ -17,6 +17,9 @@ const BARKS = {
   korvin_flare: ['Фонарь, держать строй! По описи!', 'Lantern, hold the line! By the inventory!'],
   lantern_flares_2: ['Фонарь вспыхнул и вернул ему броню. Ещё дважды!', 'The lantern flared and gave his armour back. Twice more!'],
   lantern_flares_1: ['Стекло треснуло! Ещё раз!', 'The glass cracked! Once more!'],
+  lantern_scorch_hero: ['*Вспышка фонаря обжигает и наследника!*', '*The lantern flare burns the heir too!*'],
+  lantern_beam: ['*Луч фонаря бьёт в наследника!*', '*The lantern beam strikes the heir!*'],
+  korvin_beam: ['Свет дозора – на нарушителя! Пункт четыре!', 'The light of the Watch on the offender! Clause four!'],
   lantern_scorch: ['*Свет фонаря жжёт тень!*', '*The lantern light burns the shadow!*'],
 };
 

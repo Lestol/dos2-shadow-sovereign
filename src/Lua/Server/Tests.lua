@@ -1273,7 +1273,11 @@ T.Add("act1_lantern", function(t)
         Osi.TeleportToPosition(g, kx + 1.5 + i * 0.8, ky, kz + (i % 2 == 0 and 1 or -1), "", 0, 0)
         Osi.CharacterSetHitpointsPercentage(g, 100)
     end
+    -- the heir stands by him too
+    Osi.TeleportToPosition(h, kx - 2, ky, kz, "", 0, 0)
+    Osi.CharacterSetHitpointsPercentage(h, 100)
     t:Wait(1200)
+    local function HeroPct() local st = Ext.GetCharacter(h).Stats return math.floor(st.CurrentVitality * 100 / st.MaxVitality) end
     local function burned()
         local n, line = 0, {}
         for _, g in ipairs(SM.LiveShadows(h)) do
@@ -1289,11 +1293,16 @@ T.Add("act1_lantern", function(t)
     t:Wait(300)
     local nb, line = burned()
     t:Check(nb >= 1, "the flare burned the shadows by him (" .. nb .. " burned: " .. line .. ")")
+    t:Check(HeroPct() <= 90, "the flare burned the heir by him (" .. HeroPct() .. "%)")
+    Osi.CharacterSetHitpointsPercentage(h, 100)
+    t:Wait(300)
     pcall(function() Ext.GetCharacter(k).Stats.CurrentArmor = 0 end)
     t:Wait(1500)
     t:Check(v.Flares == 2 and Ext.GetCharacter(k).Stats.CurrentArmor <= 0, "a second break before his turn: no flare, the armour stays broken")
     SM.KorvinTurn(h)  -- his turn (the turn order is the game's): the uncounted break is mended
     t:Wait(300)
+    t:Check(HeroPct() <= 95, "his turn: the lantern beam struck the heir (" .. HeroPct() .. "%)")
+    Osi.CharacterSetHitpointsPercentage(h, 100)
     t:Check(v.Flares == 2 and Ext.GetCharacter(k).Stats.CurrentArmor > 0, "his turn gave the armour back, no flare spent")
     pcall(function() Ext.GetCharacter(k).Stats.CurrentArmor = 0 end)
     t:Until(function() return v.Flares == 1 end, 3000, "after his turn the next break flares again")
@@ -2219,6 +2228,32 @@ end)
 -- Shared start of the act 2 tests: reset, the army, the hint, the heir comes close, the Brood Mother rises (fight on).
 -- The nest from scratch: leftovers swept, the hero out of combat and 22 m off the nest, flags and Act2 state cleared.
 -- setLevel(t) brings the hero to the level wanted (default: at least 8); immortal: the hero cannot die.
+-- After the nest's outcome no fight may start (2026-10-22: a new «БОЙ» after the burn). Lists who is in combat.
+local NEST_TAGS = { "SM_SHADOW", "SM_NEST_EGG", "SM_NEST_QUEEN", "SM_NEST_LARVA", "SM_NEST_VOICE", "SM_EXTRACTED", "SM_EXTRACT_LOCKED", "SM_ELITE_CORPSE", "AVATAR" }
+local function WhoFights(h)
+    local out = {}
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        if Osi.CharacterIsInCombat(g) == 1 then
+            local tags = {}
+            for _, tg in ipairs(NEST_TAGS) do if Osi.IsTagged(g, tg) == 1 then tags[#tags + 1] = tg end end
+            local ok, n = pcall(SM.DisplayName, g)
+            out[#out + 1] = string.format("%s [%s] %s faction=%s enemy=%d dead=%d onstage=%s %.1fm tags=%s", tostring(ok and n), string.sub(g, -36, -29),
+                tostring(Osi.GetTemplate(g)), tostring(Osi.GetFaction(g)), Osi.CharacterIsEnemy(h, g), Osi.CharacterIsDead(g),
+                tostring(SM.OnStage(g)), SM.PosDist(g, h) or -1, table.concat(tags, ","))
+        end
+    end
+    return out
+end
+local function NoFightAfter(t, what)
+    local h = t:Host()
+    local seen = {}
+    for _ = 1, 10 do
+        for _, line in ipairs(WhoFights(h)) do if not seen[line] then seen[line] = true t:Note("in combat after " .. what .. ": " .. line) end end
+        t:Wait(500)
+    end
+    t:Check(Osi.CharacterIsInCombat(h) == 0, "no fight 5 s after " .. what)
+end
+
 local function NestReset(t, setLevel, immortal)
     local h = t:Host()
     -- full sweep: a quick save can bring back a running Brood Mother fight (eggs, queen, larvae, voice, hero in combat)
@@ -2365,9 +2400,14 @@ T.Add("act2_nest", function(t)
         Osi.TeleportToPosition(s3, qx - 2, qy, qz, "", 0, 0)
         for _, g in ipairs(SM.LiveShadows(h)) do if g ~= s3 then Osi.CharacterSetHitpointsPercentage(g, 100) end end
         Osi.CharacterSetHitpointsPercentage(s3, 80)  -- the weakest one: she bites it
+        Osi.TeleportToPosition(h, qx + 3, qy, qz, "", 0, 0)  -- the heir within reach of the tail
+        Osi.CharacterSetHitpointsPercentage(h, 100)
         t:Wait(800)
         local hit = SM.NestLash(h)
         t:Wait(300)
+        local hs = Ext.GetCharacter(h).Stats
+        t:Check(hs.CurrentVitality * 100 / hs.MaxVitality <= 93, "the tail reached the heir (" .. math.floor(hs.CurrentVitality * 100 / hs.MaxVitality) .. "%)")
+        Osi.CharacterSetHitpointsPercentage(h, 100)
         local ch = Ext.GetCharacter(s3)
         t:Check(hit >= 1 and ch.Stats.CurrentVitality * 100 / ch.Stats.MaxVitality < 70, "the tail lashed the shadow by her (" .. hit .. " hit)")
         Osi.CharacterSetHitpointsPercentage(s3, 10)
@@ -2418,6 +2458,7 @@ T.Add("act2_nest", function(t)
     -- the choice: burn
     Osi.GlobalSetFlag("SM_NestBurn")
     t:Wait(3000)
+    NoFightAfter(t, "the burn")
     t:Check(Osi.GlobalGetFlag("SM_NestDone") == 1, "the nest's fate decided")
     t:Check(Osi.HasActiveStatus(h, "SM_NEST_BURN") == 1, "the gift of the burned nest")
     t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Burn") == 1, "journal: nest burned, closed")
@@ -2470,6 +2511,7 @@ T.Add("act2_crown", function(t)
     t:Check(CrownCount(h) == 0, "no crown before the choice")
     Osi.GlobalSetFlag("SM_NestCrown")
     t:Wait(3000)
+    NoFightAfter(t, "the crown")
     t:Check(Osi.GlobalGetFlag("SM_NestDone") == 1, "the nest's fate decided")
     t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Crown") == 1, "journal: crown, closed")
     t:Check(CrownCount(h) == 1, "one Chitin Crown in the inventory (" .. CrownCount(h) .. ")")
@@ -2563,22 +2605,36 @@ local function DemoGear(t, kit)
         if e ~= nil then pcall(Osi.CharacterUnequipItem, h, e) end
     end
     t:Wait(800)
-    local classGear = {}
+    local classGear, want = {}, {}
     for _, g in ipairs(SM.Gear or {}) do classGear[g.Id] = true end
-    local thrown = 0
+    for _, k in ipairs(kit) do want[k[1]] = (want[k[1]] or 0) + 1 end
+    -- the kit of an earlier run is kept and worn again: a fresh roll each run gave the hero a different maximum health
+    -- (Korvin demos 298 -> 224 -> 318 hp, 2026-10-22); other class gear is thrown out
+    local keep, thrown = {}, 0
     for _, it in ipairs(Ext.GetCharacter(h):GetInventoryItems()) do
         local item = Ext.GetItem(it)
-        if item and classGear[item.StatsId] then pcall(Osi.ItemRemove, it) thrown = thrown + 1 end
+        if item and classGear[item.StatsId] then
+            local id = item.StatsId
+            keep[id] = keep[id] or {}
+            if #keep[id] < (want[id] or 0) then keep[id][#keep[id] + 1] = it
+            else pcall(Osi.ItemRemove, it) thrown = thrown + 1 end
+        end
     end
     t:Wait(500)
-    local names = {}
+    local names, kept = {}, 0
+    local vit0 = Ext.GetCharacter(h).Stats.MaxVitality
     for _, k in ipairs(kit) do
-        local it = t:Gear(k[1], k[2])
+        local own = keep[k[1]] and table.remove(keep[k[1]], 1)
+        if own then kept = kept + 1 end
+        local it = own or t:Gear(k[1], k[2])
         Osi.CharacterEquipItem(h, it)
         if t:Soon(function() return t:Equipped(it) end, 4000) then names[#names + 1] = k[1]
         else names[#names + 1] = "(" .. k[1] .. " not equipped: the slot is taken)" end
     end
-    t:Note("gear (" .. thrown .. " old class items thrown out): " .. table.concat(names, " "))
+    t:Wait(800)
+    local st = Ext.GetCharacter(h).Stats
+    t:Note("gear (" .. kept .. " kept from the last run, " .. thrown .. " thrown out): " .. table.concat(names, " "))
+    t:Note("hero health bare " .. vit0 .. ", in the kit " .. st.MaxVitality .. ", Constitution " .. tostring(st.Constitution))
 end
 
 -- Summoning set so that the army holds `want` shadows (a summoner of this level: the points went into Summoning).
@@ -2714,6 +2770,7 @@ local function DemoFight(t, opts)
     local died = false  -- cur.heroTurn is reset by the caller BEFORE the fight starts: the hero may act first
     local low = {}      -- each shadow's lowest health in the fight, % (the risk: wounded below 30%)
     local function wounded() local n = 0 for _, p in pairs(low) do if p < 30 then n = n + 1 end end return n end
+    local heroLow = 100
     local function report(tag)
         local dmg, acts, deaths = {}, {}, {}
         for i = seen + 1, #cur.ev do
@@ -2738,6 +2795,8 @@ local function DemoFight(t, opts)
             local p = Pct(g)
             if Osi.CharacterIsDead(g) == 0 and (low[g] == nil or p < low[g]) then low[g] = p end
         end
+        local hp = Pct(h)
+        if Osi.CharacterIsDead(h) == 0 and hp > 0 then heroLow = math.min(heroLow, hp) end  -- 0: the stats were being rebuilt
         if Osi.CharacterIsDead(h) == 1 then died = true break end
         if Osi.CharacterIsInCombat(h) == 1 then outSince = nil
         else
@@ -2763,6 +2822,7 @@ local function DemoFight(t, opts)
     report("end")
     local minutes = (Ext.MonotonicTime() - started) / 60000
     cur.demoWounded = wounded()
+    cur.demoHeroLow = heroLow
     t:Note(string.format("FIGHT OVER: %d hero turns, %.1f min, shadows fallen %d, below 30%% %d, hero %s%s", rounds, minutes, fallen, cur.demoWounded, HpLine(h), died and " – THE HERO DIED" or ""))
     return rounds, fallen, died
 end
@@ -2869,6 +2929,11 @@ T.Add("demo_korvin", function(t)
     t:Wait(1000)
     t:Shot("demo_kv_meet")
     DemoSweepStrays(t, "before the fight")
+    -- the level once more right before the fight: binding the army may bring experience (nest run 3, 2026-10-22: the
+    -- hero came at level 11, 57% health, the Mother at 13 – a 7-turn fight)
+    t:LevelExact(4)
+    Osi.CharacterSetHitpointsPercentage(t:Host(), 100)
+    t:Note("hero level " .. SM.Level(t:Host()) .. ", " .. HpLine(t:Host()))
     -- his dialog (a click on him), then the answer «fight»
     local v = SM.Vars().Act1
     DemoDialog(t, "SM_Korvin", k, "demo_kv_talk", true)
@@ -2931,7 +2996,7 @@ T.Add("demo_korvin", function(t)
         t:Wait(1500)
         t:Shot("demo_kv_after")
     end
-    t:Note(string.format("SUMMARY korvin: %d hero turns, shadows fallen %d, below 30%% %d, hero %s, flares %d", rounds, fallen, cur.demoWounded or 0, HpLine(h), 3 - (tonumber(v.Flares) or 0)))
+    t:Note(string.format("SUMMARY korvin: %d hero turns, shadows fallen %d, below 30%% %d, hero lowest %d%%, hero %s, flares %d", rounds, fallen, cur.demoWounded or 0, cur.demoHeroLow or 100, HpLine(h), 3 - (tonumber(v.Flares) or 0)))
     DemoEnd(t, died)
 end)
 
@@ -2963,6 +3028,11 @@ T.Add("demo_nest", function(t)
     local spot = SM.NestSpot(h)
     DemoBind(t, RC_ARMY)
     DemoSweepStrays(t, "before the fight")
+    -- the level once more right before the fight: binding the army may bring experience (nest run 3, 2026-10-22: the
+    -- hero came at level 11, 57% health, the Mother at 13 – a 7-turn fight)
+    t:LevelExact(10)
+    Osi.CharacterSetHitpointsPercentage(t:Host(), 100)
+    t:Note("hero level " .. SM.Level(t:Host()) .. ", " .. HpLine(t:Host()))
     -- the merchant's hint and the nest
     SM.NestStart(h)
     t:Wait(2500)
@@ -3056,6 +3126,7 @@ T.Add("demo_nest", function(t)
     t:Wait(2500)
     t:Shot("demo_nest_burn")
     t:Check(Osi.HasActiveStatus(h, "SM_NEST_BURN") == 1, "the nest burned: its gift on the heir")
-    t:Note(string.format("SUMMARY nest: %d hero turns, shadows fallen %d, below 30%% %d, hero %s, larvae %d, eaten %d", rounds, fallen, cur.demoWounded or 0, HpLine(h), larvae, eaten))
+    NoFightAfter(t, "the burn")
+    t:Note(string.format("SUMMARY nest: %d hero turns, shadows fallen %d, below 30%% %d, hero lowest %d%%, hero %s, larvae %d, eaten %d", rounds, fallen, cur.demoWounded or 0, cur.demoHeroLow or 100, HpLine(h), larvae, eaten))
     DemoEnd(t, died)
 end)

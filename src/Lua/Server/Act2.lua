@@ -30,12 +30,15 @@ local LASH_PCT = 30       -- % of a shadow's maximum vitality
 local BITE_DIST = 15      -- the weakest shadow this close is bitten
 local BITE_PCT = 45
 local DEVOUR_PCT = 20
+local HERO_LASH_PCT = 9  -- each of her turns the heir is hit too: the tail within BITE_DIST, acid farther (user 2026-10-22)
+local HERO_FLOOR = 10     -- % : her scripted blow never takes the heir lower
 -- The chitin shell: once she has lost SHELL_PCT % of her vitality since her last turn, she curls up (SM_BROOD_SHELL,
 -- strong resistances) until her next turn, and between two of her turns she never loses more than SHELL_CAP % – a
 -- strong army cannot burst her in one round (demo 2026-10-22: one ice blast took half of her, the fight lasted 2 turns).
 local SHELL_PCT = 20
 local SHELL_CAP = 30
-local FEED_HEAL = 15      -- % of her vitality back per devoured shadow
+local FEED_HEAL = 10      -- % of her vitality back per devoured shadow
+local FEED_MAX = 2        -- heals per fight (four fallen shadows healed her 40% – a 6-turn fight, 2026-10-22)
 local VOICES = 6
 local POLL = "SM_NestPoll"
 local WAKE = "SM_NestWake"
@@ -209,7 +212,8 @@ local function Feed(owner, shadow)
     local q = v.Queen
     if not Alive(q) or Osi.GetDistanceTo(q, shadow) == nil or Osi.GetDistanceTo(q, shadow) > FEED_DIST then return false end
     local ch = Ext.GetCharacter(q)
-    if ch and ch.Stats and ch.Stats.MaxVitality > 0 then
+    v.Fed = (v.Fed or 0) + 1
+    if ch and ch.Stats and ch.Stats.MaxVitality > 0 and v.Fed <= FEED_MAX then
         local pct = ch.Stats.CurrentVitality * 100 / ch.Stats.MaxVitality
         Osi.CharacterSetHitpointsPercentage(q, math.min(100, pct + FEED_HEAL))
     end
@@ -245,6 +249,10 @@ local function Lash(owner)
             hit = hit + 1
         end
     end
+    local hd = SM.PosDist(owner, q)
+    -- the heir: the tail if he stands within reach, else a spit of acid – every turn (a hero at range lost almost nothing)
+    local near = hd ~= nil and hd <= BITE_DIST
+    if SM.HurtPct(owner, HERO_LASH_PCT, HERO_FLOOR, "RS3_FX_GP_Impacts_Void_Dagger_01", near and "nest_lash_hero" or "nest_spit_hero") then hit = hit + 1 end
     if hit > 0 then Bark(q, "nest_lash") end
     if swallowed then
         pcall(Osi.CharacterLookAt, q, swallowed, 0)
@@ -318,6 +326,34 @@ local function QueenTurn(owner)
     if k and v.Turn == 2 then Bark(k, "kael_nest2") end
 end
 
+-- The brood dies with her: vanilla voidlings of the Voidwoken that come up at the nest (a voidling at the nest's centre
+-- started a new fight after the burn, 2026-10-22 – not one of ours, faction RC_Voidwoken, no tags) leave; at the
+-- outcome the larvae too. Our army, the voices and the heir stay.
+local SWEEP_DIST = 18
+local function SweepBrood(owner, larvae)
+    local p = Spot(owner)
+    if p == nil then return 0 end
+    local n = 0
+    for _, c in pairs(Ext.GetAllCharacters()) do
+        local g = SM.Guid(c)
+        if g ~= nil and Osi.CharacterIsDead(g) == 0 and SM.OnStage(g) and Osi.IsTagged(g, "SM_SHADOW") == 0
+            and Osi.IsTagged(g, "AVATAR") == 0 and Osi.IsTagged(g, "SM_NEST_VOICE") == 0 then
+            local x, _, z = Osi.GetPosition(g)
+            local near = x ~= nil and math.sqrt((x - p[1]) ^ 2 + (z - p[3]) ^ 2) <= SWEEP_DIST
+            local voidling = string.find(tostring(Osi.GetTemplate(g)), "Voidling", 1, true) ~= nil or Osi.GetFaction(g) == "RC_Voidwoken"
+            local larva = larvae and Osi.IsTagged(g, "SM_NEST_LARVA") == 1
+            if near and (voidling or larva) and Osi.IsTagged(g, "SM_NEST_QUEEN") == 0 then
+                Osi.PlayEffect(g, "SM_FX_Emerge", "")
+                pcall(Osi.SetOnStage, g, 0)
+                n = n + 1
+                SM.Log("nest sweeps", g, tostring(Osi.GetTemplate(g)), tostring(Osi.GetFaction(g)))
+            end
+        end
+    end
+    return n
+end
+SM.NestSweep = SweepBrood
+
 local function QueenDied(owner)
     local v = V()
     if v.Dead then return end
@@ -361,7 +397,16 @@ end
 local function Poll()
     local v = V()
     local owner = SM.Customer()
-    if owner == nil or Done() then return end
+    if owner == nil then return end
+    if Done() then
+        -- the last sweeps after the outcome, then the poll is over
+        if (v.SweepAfter or 0) > 0 then
+            v.SweepAfter = v.SweepAfter - 1
+            pcall(SweepBrood, owner, true)
+            Osi.TimerLaunch(POLL, 1500)
+        end
+        return
+    end
     local p = Spot(owner)
     if p == nil then return end  -- another map: polling starts again on the next load of Reaper's Coast
     if not v.Fight and not v.Dead then
@@ -376,6 +421,7 @@ local function Poll()
         Osi.TimerLaunch(POLL, 500)
         return
     elseif v.Dead and Osi.CharacterIsInCombat(owner) == 0 then
+        pcall(SweepBrood, owner, true)
         local g = SpawnVoice(owner)
         if g and not v.VoiceTalked then
             v.VoiceTalked = true
@@ -409,6 +455,9 @@ local function Outcome(owner)
         if k then Bark(k, "kael_burn") end
     end
     if v.VoiceNpc and SM.Exists(v.VoiceNpc) then Osi.PlayEffect(v.VoiceNpc, "SM_FX_Emerge", "") pcall(Osi.SetOnStage, v.VoiceNpc, 0) end
+    pcall(SweepBrood, owner, true)
+    v.SweepAfter = 20  -- sweeps for 30 s more (the voidling came up a moment after the burn, trigger not isolated)
+    Osi.TimerLaunch(POLL, 1500)
     SM.Log("nest choice", Osi.GlobalGetFlag("SM_NestCrown") == 1 and "crown" or "burn")
 end
 

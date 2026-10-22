@@ -89,7 +89,7 @@ STATUSES.push(
     { MaterialType: 'Overlay', Material: MAT('SM_Mat_SetInk'), MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'No', MaterialApplyNormalMap: 'No' }],
   ['SM_FOOTNOTE', 'Сноска', 'Вписан в хронику мелким шрифтом.', 'Skill_Rogue_CorruptedBlade', 'Red',
     { AccuracyBoost: -15, DamageBoost: -10 }, { StatusEffect: 'SM_FX_InkAura:Dummy_BodyFX' }],
-  ['SM_LANTERN', 'Фонарь дозора', 'Фонарь Сумеречного дозора: в такие орден Семерых сажал пойманные тени. Он каждый ход втягивает одну тень войска (не больше двух сразу). Расколите броню Корвина – фонарь вспыхнет, вернёт её и обожжёт тени рядом; до следующего хода Корвина он вспыхивает лишь раз. На третий раз он лопнет.', 'Skill_Warrior_Inspire', 'Red',
+  ['SM_LANTERN', 'Фонарь дозора', 'Фонарь Сумеречного дозора: в такие орден Семерых сажал пойманные тени. Он каждый ход втягивает одну тень войска (не больше двух сразу). Расколите броню Корвина – фонарь вспыхнет, вернёт её и обожжёт тени и наследника рядом; на каждом ходу Корвина луч фонаря бьёт по наследнику; до следующего хода Корвина он вспыхивает лишь раз. На третий раз он лопнет.', 'Skill_Warrior_Inspire', 'Red',
     { ArmorBoost: 60, VitalityBoost: 100 }, { StatusEffect: 'RS3_FX_GP_Status_Blessed_01:Dummy_BodyFX;SM_FX_LanternHand:Dummy_L_HandFX' }],
   // Korvin's two magisters (Act1.lua StartFight): a real threat to the army, not two extra corpses
   ['SM_WATCH_ZEAL', 'Рвение дозора', 'Магистр стоит за фонарь Корвина как за святыню и бьётся без оглядки.', 'Skill_Warrior_Inspire', 'Red',
@@ -98,7 +98,7 @@ STATUSES.push(
 // Act 2 (src/Lore/act2.js, Act2.lua): the Brood Mother of the Devourer's Nest; the gift of the burned nest (no icon,
 // listed in «Наследие»).
 STATUSES.push(
-  ['SM_BROOD', 'Матка гнезда', 'Последняя дочь Ксар-Вохта, Короля роя. Каждый ход из яиц вылупляется личинка, а Матка хлещет хвостом тени рядом и кусает слабейшую; павшие тени она пожирает и затягивает раны.', 'Skill_Rogue_CorruptedBlade', 'Red',
+  ['SM_BROOD', 'Матка гнезда', 'Последняя дочь Ксар-Вохта, Короля роя. Каждый ход из яиц вылупляется личинка, а Матка хлещет хвостом тени рядом, кусает слабейшую тень и бьёт наследника хвостом или кислотой; павшие тени она пожирает и затягивает раны.', 'Skill_Rogue_CorruptedBlade', 'Red',
     { VitalityBoost: 260, ArmorBoost: 80, MagicArmorBoost: 60, DamageBoost: 40, PhysicalResistance: 20 },
     { Skills: 'Target_InsectCripplingBlow;ProjectileStrike_InsectHailStrike' }],
   // her chitin shell (Act2.lua Shell): after heavy losses in a round, until her next turn

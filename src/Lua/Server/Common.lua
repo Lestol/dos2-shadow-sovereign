@@ -98,6 +98,18 @@ function SM.OnStage(g)
     return not ok or on ~= 0
 end
 
+-- A boss's scripted blow: a share of the maximum vitality, never below floorPct (a scripted blow does not kill), with
+-- an effect and a line over the victim. Returns true if it landed.
+function SM.HurtPct(g, pct, floorPct, fx, barkKey)
+    local ch = g and Ext.GetCharacter(g)
+    if ch == nil or ch.Stats == nil or ch.Stats.MaxVitality <= 0 or Osi.CharacterIsDead(g) == 1 then return false end
+    local cur = ch.Stats.CurrentVitality * 100 / ch.Stats.MaxVitality
+    Osi.CharacterSetHitpointsPercentage(g, math.max(floorPct, cur - pct))
+    if fx then Osi.PlayEffect(g, fx, "") end
+    if barkKey then Osi.CharacterStatusText(g, SM.T(barkKey)) end
+    return true
+end
+
 -- Distance by positions (Osi.GetDistanceTo reports a stale place for a freshly summoned shadow for seconds).
 function SM.PosDist(a, b)
     local ok, ax, _, az = pcall(Osi.GetPosition, a)

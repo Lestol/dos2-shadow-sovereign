@@ -12,6 +12,8 @@ const BARKS = {
   nest_burrow: ['*Личинка зарывается в песок – туда, где пахнет мёртвым.*', '*The larva burrows into the sand – towards the smell of the dead.*'],
   nest_lash: ['*Матка хлещет хвостом по рядам теней!*', '*The Brood Mother lashes the ranks of shadows with her tail!*'],
   nest_shell: ['*Матка сворачивается в хитин – удары соскальзывают.*', '*The Brood Mother curls into her chitin – blows glance off.*'],
+  nest_lash_hero: ['*Хвост Матки достаёт и наследника!*', '*The Brood Mother lashes the heir as well!*'],
+  nest_spit_hero: ['*Матка плюёт кислотой в наследника!*', '*The Brood Mother spits acid at the heir!*'],
   nest_eaten: ['Личинка съела труп: из него тень уже не поднять.', 'A larva ate a corpse: no shadow will rise from it now.'],
   nest_feed: ['*Матка пожирает павшую тень и затягивает раны.*', '*The Brood Mother devours the fallen shadow and her wounds close.*'],
   nest_dead: ['*Матка рушится. Яйца гаснут одно за другим.*', '*The Brood Mother collapses. The eggs go dark one by one.*'],

@@ -83,7 +83,8 @@ end
 SM.NotifyRepeat = 3
 function SM.Notify(char, text, kind)
     if char == nil or text == nil then return end
-    if kind == "story" and pcall(Osi.OpenMessageBox, char, text) then return end
+    -- a box accepted during a fight crashes the game (2026-10-21): in combat only the notification
+    if kind == "story" and Osi.CharacterIsInCombat(char) ~= 1 and pcall(Osi.OpenMessageBox, char, text) then return end
     for _ = 1, SM.NotifyRepeat do Osi.ShowNotification(char, text) end
 end
 
@@ -95,6 +96,14 @@ end
 function SM.OnStage(g)
     local ok, on = pcall(Osi.ObjectIsOnStage, g)
     return not ok or on ~= 0
+end
+
+-- Distance by positions (Osi.GetDistanceTo reports a stale place for a freshly summoned shadow for seconds).
+function SM.PosDist(a, b)
+    local ok, ax, _, az = pcall(Osi.GetPosition, a)
+    local ok2, bx, _, bz = pcall(Osi.GetPosition, b)
+    if not ok or not ok2 or ax == nil or bx == nil then return nil end
+    return math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
 end
 
 function SM.Hurtable(g)

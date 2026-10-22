@@ -89,14 +89,27 @@ STATUSES.push(
     { MaterialType: 'Overlay', Material: MAT('SM_Mat_SetInk'), MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'No', MaterialApplyNormalMap: 'No' }],
   ['SM_FOOTNOTE', 'Сноска', 'Вписан в хронику мелким шрифтом.', 'Skill_Rogue_CorruptedBlade', 'Red',
     { AccuracyBoost: -15, DamageBoost: -10 }, { StatusEffect: 'SM_FX_InkAura:Dummy_BodyFX' }],
-  ['SM_LANTERN', 'Фонарь дозора', 'Фонарь Сумеречного дозора: в такие орден Семерых сажал пойманные тени. Он каждый ход втягивает одну тень войска (не больше двух сразу). Расколите броню Корвина – фонарь вспыхнет и вернёт её. На третий раз он лопнет.', 'Skill_Warrior_Inspire', 'Red',
+  ['SM_LANTERN', 'Фонарь дозора', 'Фонарь Сумеречного дозора: в такие орден Семерых сажал пойманные тени. Он каждый ход втягивает одну тень войска (не больше двух сразу). Расколите броню Корвина – фонарь вспыхнет, вернёт её и обожжёт тени рядом; до следующего хода Корвина он вспыхивает лишь раз. На третий раз он лопнет.', 'Skill_Warrior_Inspire', 'Red',
     { ArmorBoost: 60, VitalityBoost: 100 }, { StatusEffect: 'RS3_FX_GP_Status_Blessed_01:Dummy_BodyFX;SM_FX_LanternHand:Dummy_L_HandFX' }],
+  // Korvin's two magisters (Act1.lua StartFight): a real threat to the army, not two extra corpses
+  ['SM_WATCH_ZEAL', 'Рвение дозора', 'Магистр стоит за фонарь Корвина как за святыню и бьётся без оглядки.', 'Skill_Warrior_Inspire', 'Red',
+    { DamageBoost: 30, VitalityBoost: 60, ArmorBoost: 30, Initiative: 2 }, { Skills: 'Target_EnemyCripplingBlow;Shout_EnemyWhirlwind;Projectile_EnemyFireball' }],
 );
 // Act 2 (src/Lore/act2.js, Act2.lua): the Brood Mother of the Devourer's Nest; the gift of the burned nest (no icon,
 // listed in «Наследие»).
 STATUSES.push(
-  ['SM_BROOD', 'Матка гнезда', 'Последняя дочь Ксар-Вохта, Короля роя. Каждый ход из яиц вылупляется личинка; павшие тени рядом с Маткой она пожирает и затягивает раны.', 'Skill_Rogue_CorruptedBlade', 'Red',
-    { VitalityBoost: 150, ArmorBoost: 40, MagicArmorBoost: 40, DamageBoost: 15 }, {}],
+  ['SM_BROOD', 'Матка гнезда', 'Последняя дочь Ксар-Вохта, Короля роя. Каждый ход из яиц вылупляется личинка, а Матка хлещет хвостом тени рядом и кусает слабейшую; павшие тени она пожирает и затягивает раны.', 'Skill_Rogue_CorruptedBlade', 'Red',
+    { VitalityBoost: 260, ArmorBoost: 80, MagicArmorBoost: 60, DamageBoost: 40, PhysicalResistance: 20 },
+    { Skills: 'Target_InsectCripplingBlow;ProjectileStrike_InsectHailStrike' }],
+  // her chitin shell (Act2.lua Shell): after heavy losses in a round, until her next turn
+  ['SM_BROOD_SHELL', 'Хитиновый панцирь', 'Матка свернулась в хитин: до её следующего хода удары соскальзывают с панциря.', 'Skill_Warrior_Taunt', 'Red',
+    { PhysicalResistance: 60, FireResistance: 60, WaterResistance: 60, EarthResistance: 60, AirResistance: 60 }, {}],
+  // the eggs survive a stray blast: they must live to hatch (Act2.lua SpawnNest)
+  ['SM_NEST_EGG', 'Скорлупа гнезда', 'Толстая хитиновая скорлупа. Яйцо трудно разбить, пока личинка внутри не созрела.', 'Skill_Rogue_CorruptedBlade', 'Red',
+    { VitalityBoost: 200, ArmorBoost: 100, MagicArmorBoost: 100, PhysicalResistance: 30, FireResistance: 50, WaterResistance: 50, EarthResistance: 50, AirResistance: 50 }, {}],
+  // a larva of the Mother (Act2.lua Hatch): it lives to its turn and eats
+  ['SM_BROODLING', 'Личинка гнезда', 'Голодная личинка Матки. Зарывается в песок и выныривает у трупов, чтобы их сожрать.', 'Skill_BonePile_DevourCorpse', 'Red',
+    { VitalityBoost: 80, DamageBoost: 30, ArmorBoost: 40, MagicArmorBoost: 40 }, {}],
 );
 { const g = require('../src/Lore/lore.js').ACT2.GIFT; STATUSES.push(['SM_NEST_BURN', g[0], g[2], '', 'Purple', g[4], {}]); }
 // Ranks of shadows (Ranks.lua): veterans and named shadows.

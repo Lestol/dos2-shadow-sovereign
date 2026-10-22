@@ -17,6 +17,7 @@ const BARKS = {
   korvin_flare: ['Фонарь, держать строй! По описи!', 'Lantern, hold the line! By the inventory!'],
   lantern_flares_2: ['Фонарь вспыхнул и вернул ему броню. Ещё дважды!', 'The lantern flared and gave his armour back. Twice more!'],
   lantern_flares_1: ['Стекло треснуло! Ещё раз!', 'The glass cracked! Once more!'],
+  lantern_scorch: ['*Свет фонаря жжёт тень!*', '*The lantern light burns the shadow!*'],
 };
 
 // Korvin: speaker 0. He meets the heir out of combat; «fight» answers set SM_KorvinFight (Lua starts the fight).

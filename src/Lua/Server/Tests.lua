@@ -1262,7 +1262,43 @@ T.Add("act1_lantern", function(t)
     for _, rec in ipairs(SM.Vars().Shadows[h]) do if rec.Lantern then heldRec = rec end end
     t:Check(not SM.SummonOne(h, heldRec), "a held shadow cannot be called")
     t:Shot("act1_lantern")
-    -- break his armour: the lantern bursts
+    -- break his armour: the lantern flares (armour back, the shadows near him burn); the next break waits for his turn
+    local function Pct(g) local ch = Ext.GetCharacter(g) return ch and ch.Stats.MaxVitality > 0 and math.floor(ch.Stats.CurrentVitality * 100 / ch.Stats.MaxVitality) or 0 end
+    -- every shadow on the field stands by him at full health: the flare draws one in (which one – the map order), the
+    -- others burn (one chosen in advance was sometimes the one drawn in: 100% -> 100%, 2026-10-22)
+    local live = SM.LiveShadows(h)
+    t:Need(#live >= 2, "two shadows on the field for the flare (" .. #live .. ")")
+    local kx, ky, kz = Osi.GetPosition(k)
+    for i, g in ipairs(live) do
+        Osi.TeleportToPosition(g, kx + 1.5 + i * 0.8, ky, kz + (i % 2 == 0 and 1 or -1), "", 0, 0)
+        Osi.CharacterSetHitpointsPercentage(g, 100)
+    end
+    t:Wait(1200)
+    local function burned()
+        local n, line = 0, {}
+        for _, g in ipairs(SM.LiveShadows(h)) do
+            local p = Pct(g)
+            line[#line + 1] = p .. "%" .. string.format("@%.1fm", SM.PosDist(g, k) or -1)
+            if p < 100 then n = n + 1 end
+        end
+        return n, table.concat(line, " ")
+    end
+    pcall(function() Ext.GetCharacter(k).Stats.CurrentArmor = 0 end)
+    t:Until(function() return v.Flares == 2 end, 3000, "the first break: the lantern flared")
+    t:Check(Ext.GetCharacter(k).Stats.CurrentArmor > 0, "the flare gave his armour back")
+    t:Wait(300)
+    local nb, line = burned()
+    t:Check(nb >= 1, "the flare burned the shadows by him (" .. nb .. " burned: " .. line .. ")")
+    pcall(function() Ext.GetCharacter(k).Stats.CurrentArmor = 0 end)
+    t:Wait(1500)
+    t:Check(v.Flares == 2 and Ext.GetCharacter(k).Stats.CurrentArmor <= 0, "a second break before his turn: no flare, the armour stays broken")
+    SM.KorvinTurn(h)  -- his turn (the turn order is the game's): the uncounted break is mended
+    t:Wait(300)
+    t:Check(v.Flares == 2 and Ext.GetCharacter(k).Stats.CurrentArmor > 0, "his turn gave the armour back, no flare spent")
+    pcall(function() Ext.GetCharacter(k).Stats.CurrentArmor = 0 end)
+    t:Until(function() return v.Flares == 1 end, 3000, "after his turn the next break flares again")
+    -- the last break (his next turn): the lantern bursts
+    v.Warded = false
     local okArmor = pcall(function() Ext.GetCharacter(k).Stats.CurrentArmor = 0 end)
     t:Wait(1500)
     if Osi.HasActiveStatus(k, "SM_LANTERN") == 1 then t:Note("armour not writable from Lua (" .. tostring(okArmor) .. "): bursting directly") SM.BreakLantern(h) t:Wait(800) end
@@ -2230,6 +2266,8 @@ local function NestFight(t)
     -- the Mother and the larvae really fight on (reload_a leaves the fight open): the hero must not die; the test that ends the fight lifts it
     local h, v = NestReset(t, nil, true)
     local spot = SM.NestSpot(h)
+    -- an army of three at least (the demo fights leave the hero with the Summoning of their own story point)
+    if SM.ArmyMax(h) < 3 then Osi.CharacterAddAbility(h, "Summoning", 3 - SM.ArmyMax(h)) t:Wait(800) end
     Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
     t:Until(function() return #SM.LiveShadows(h) >= 2 end, 8000, "army up")
     -- the hint and the nest
@@ -2278,15 +2316,23 @@ T.Add("act2_nest", function(t)
     SM.Vars().Act2Test = nil
     local h, v, q = NestFight(t)
     local spot = SM.NestSpot(h)
+    local function liveEggs() local n = 0 for _, e in ipairs(v.Eggs) do if SM.IsAlive(e) then n = n + 1 end end return n end
+    -- a boss (2026-10-22): two eggs hatch when she rises, the eggs and larvae are tough, she stands two levels above
+    t:Until(function() return #(v.Larvae or {}) >= 2 end, 4000, "the wake wave: two larvae hatched when she rose")
+    t:Check(SM.Level(q) == SM.Level(h) + 2, "the Mother is two levels above the heir (" .. SM.Level(q) .. ")")
+    t:Check(Osi.HasActiveStatus(v.Larvae[1], "SM_BROODLING") == 1, "SM_BROODLING on a larva")
+    local shells = 0
+    for _, e in ipairs(v.Eggs) do if SM.IsAlive(e) and Osi.HasActiveStatus(e, "SM_NEST_EGG") == 1 then shells = shells + 1 end end
+    t:Check(shells == liveEggs() and shells > 0, "SM_NEST_EGG on every live egg (" .. shells .. ")")
     -- an egg hatches
+    local eggs0 = liveEggs()
     local larva = SM.NestHatch(h)
     t:Need(larva ~= nil and SM.IsAlive(larva), "an egg hatched a larva")
-    local function liveEggs() local n = 0 for _, e in ipairs(v.Eggs) do if SM.IsAlive(e) then n = n + 1 end end return n end
-    t:Until(function() return liveEggs() == 5 end, 4000, "one egg fewer")
-    -- a larva devours a corpse near it (a fresh character gets its position a moment later)
+    t:Until(function() return liveEggs() == eggs0 - 1 end, 4000, "one egg fewer")
+    -- a larva burrows to a corpse 10 m off and devours it (a fresh character gets its position a moment later)
     t:Wait(1000)
     local lx, ly, lz = Osi.GetPosition(larva)
-    local cx, cy, cz = Osi.FindValidPosition(lx + 2, ly, lz, 3.0, larva)
+    local cx, cy, cz = Osi.FindValidPosition(lx + 10, ly, lz, 3.0, larva)
     local c = SM.Guid(Osi.CharacterCreateAtPosition(cx or lx + 2, cy or ly, cz or lz, "7212fd4c-a5ec-42ef-b637-9b1d72da5656", 0))
     t:Need(c ~= nil, "a body to eat")
     t:Wait(1000)  -- placed first, then killed: a body killed at once stayed at 0,0,0
@@ -2295,6 +2341,10 @@ T.Add("act2_nest", function(t)
     local eaten = SM.NestEat(h, larva)
     if eaten ~= c then t:Note("ate " .. tostring(eaten) .. " (" .. tostring(eaten and SM.DisplayName(eaten)) .. "), corpse at " .. string.format("%.1f", Osi.GetDistanceTo(c, larva) or -1) .. ", tags locked/extracted " .. Osi.IsTagged(c, "SM_EXTRACT_LOCKED") .. "/" .. Osi.IsTagged(c, "SM_EXTRACTED") .. ", onstage " .. Osi.ObjectIsOnStage(c) .. string.format(", larva at %.1f %.1f %.1f, corpse at %.1f %.1f %.1f", lx, ly, lz, Osi.GetPosition(c))) end
     t:Check(eaten == c, "the larva ate the corpse")
+    t:Wait(500)
+    local ax, _, az = Osi.GetPosition(larva)
+    local px, _, pz = Osi.GetPosition(c)
+    t:Check(math.sqrt((ax - px) ^ 2 + (az - pz) ^ 2) < 4, string.format("the larva burrowed to the corpse (%.1f m from it)", math.sqrt((ax - px) ^ 2 + (az - pz) ^ 2)))
     t:Check(Osi.IsTagged(c, "SM_EXTRACT_LOCKED") == 1 and Osi.ObjectIsOnStage(c) == 0, "the eaten corpse is gone, no shadow from it")
     -- a fallen shadow near her heals her
     Osi.CharacterSetHitpointsPercentage(q, 50)
@@ -2308,6 +2358,39 @@ T.Add("act2_nest", function(t)
     t:Check(SM.NestFeed(h, s1), "she devours the fallen shadow")
     t:Wait(300)
     t:Check(Ext.GetCharacter(q).Stats.CurrentVitality > before, "her wounds close")
+    -- her own blow: the tail lashes a shadow near her; a broken one is swallowed
+    local s3
+    for _, g in ipairs(SM.LiveShadows(h)) do if g ~= s1 and SM.IsAlive(g) then s3 = g end end
+    if s3 then
+        Osi.TeleportToPosition(s3, qx - 2, qy, qz, "", 0, 0)
+        for _, g in ipairs(SM.LiveShadows(h)) do if g ~= s3 then Osi.CharacterSetHitpointsPercentage(g, 100) end end
+        Osi.CharacterSetHitpointsPercentage(s3, 80)  -- the weakest one: she bites it
+        t:Wait(800)
+        local hit = SM.NestLash(h)
+        t:Wait(300)
+        local ch = Ext.GetCharacter(s3)
+        t:Check(hit >= 1 and ch.Stats.CurrentVitality * 100 / ch.Stats.MaxVitality < 70, "the tail lashed the shadow by her (" .. hit .. " hit)")
+        Osi.CharacterSetHitpointsPercentage(s3, 10)
+        t:Wait(300)
+        local _, eatenShadow = SM.NestLash(h)
+        t:Check(eatenShadow == s3, "a broken shadow is swallowed")
+        t:Until(function() return Osi.CharacterIsDead(s3) == 1 or not SM.Exists(s3) end, 3000, "the swallowed shadow fell")
+    else t:Note("no second shadow for the lash") end
+    -- heavy losses in one round: her chitin shell closes until her turn
+    v.Shelled = false
+    Osi.CharacterSetHitpointsPercentage(q, 90)
+    t:Wait(400)
+    v.TurnHp = Ext.GetCharacter(q).Stats.CurrentVitality
+    Osi.CharacterSetHitpointsPercentage(q, 50)
+    t:Until(function() return Osi.HasActiveStatus(q, "SM_BROOD_SHELL") == 1 end, 3000, "40% lost since her turn: the chitin shell closed")
+    Osi.CharacterSetHitpointsPercentage(q, 20)
+    t:Wait(1200)
+    local qs = Ext.GetCharacter(q).Stats
+    local qp = math.floor(qs.CurrentVitality * 100 / qs.MaxVitality)
+    t:Check(qp >= 59, "the shell holds: no more than 30% lost before her turn (" .. qp .. "%)")
+    -- her turn opens the shell (the kill below needs her mortal)
+    Osi.RemoveStatus(q, "SM_BROOD_SHELL") Osi.CharacterSetImmortal(q, 0) v.Shelled = false v.TurnHp = nil
+    t:Wait(800)
     -- she dies: the eggs go dark, her corpse is an elite
     Osi.CharacterDie(q, 0, "Physical", h)
     t:Until(function() return v.Dead end, 5000, "the Brood Mother is dead")
@@ -2629,6 +2712,8 @@ local function DemoFight(t, opts)
     local started = Ext.MonotonicTime()
     local outSince = nil
     local died = false  -- cur.heroTurn is reset by the caller BEFORE the fight starts: the hero may act first
+    local low = {}      -- each shadow's lowest health in the fight, % (the risk: wounded below 30%)
+    local function wounded() local n = 0 for _, p in pairs(low) do if p < 30 then n = n + 1 end end return n end
     local function report(tag)
         local dmg, acts, deaths = {}, {}, {}
         for i = seen + 1, #cur.ev do
@@ -2637,7 +2722,7 @@ local function DemoFight(t, opts)
             elseif e[1] == "cast" and e[2] ~= h then acts[#acts + 1] = DName(e[2]) .. ": " .. e[3]
             elseif e[1] == "died" then
                 deaths[#deaths + 1] = DName(e[2])
-                if Osi.IsTagged(e[2], "SM_SHADOW") == 1 then fallen = fallen + 1 end
+                if Osi.IsTagged(e[2], "SM_SHADOW") == 1 or low[e[2]] ~= nil then fallen = fallen + 1 end  -- a devoured shadow is gone (no tag) by the report
             end
         end
         seen = #cur.ev
@@ -2649,6 +2734,10 @@ local function DemoFight(t, opts)
     end
     while true do
         if opts.watch then opts.watch(t) end
+        for _, g in ipairs(SM.LiveShadows(h)) do
+            local p = Pct(g)
+            if Osi.CharacterIsDead(g) == 0 and (low[g] == nil or p < low[g]) then low[g] = p end
+        end
         if Osi.CharacterIsDead(h) == 1 then died = true break end
         if Osi.CharacterIsInCombat(h) == 1 then outSince = nil
         else
@@ -2673,7 +2762,8 @@ local function DemoFight(t, opts)
     end
     report("end")
     local minutes = (Ext.MonotonicTime() - started) / 60000
-    t:Note(string.format("FIGHT OVER: %d hero turns, %.1f min, shadows fallen %d, hero %s%s", rounds, minutes, fallen, HpLine(h), died and " – THE HERO DIED" or ""))
+    cur.demoWounded = wounded()
+    t:Note(string.format("FIGHT OVER: %d hero turns, %.1f min, shadows fallen %d, below 30%% %d, hero %s%s", rounds, minutes, fallen, cur.demoWounded, HpLine(h), died and " – THE HERO DIED" or ""))
     return rounds, fallen, died
 end
 
@@ -2841,7 +2931,7 @@ T.Add("demo_korvin", function(t)
         t:Wait(1500)
         t:Shot("demo_kv_after")
     end
-    t:Note(string.format("SUMMARY korvin: %d hero turns, shadows fallen %d, hero %s", rounds, fallen, HpLine(h)))
+    t:Note(string.format("SUMMARY korvin: %d hero turns, shadows fallen %d, below 30%% %d, hero %s, flares %d", rounds, fallen, cur.demoWounded or 0, HpLine(h), 3 - (tonumber(v.Flares) or 0)))
     DemoEnd(t, died)
 end)
 
@@ -2929,7 +3019,7 @@ T.Add("demo_nest", function(t)
             local n = #(v.Larvae or {})
             if n > larvae then larvae = n if n <= 3 then Out("SHOT demo_nest_hatch" .. n) end t:Note("an egg hatched (" .. n .. " larvae)") end
             local e = 0
-            for _, line in ipairs(cur.logs) do if string.find(line, "larva ate", 1, true) then e = e + 1 end end
+            for _, line in ipairs(cur.logs) do if string.find(line, "larva ate ", 1, true) and not string.find(line, "TEST", 1, true) then e = e + 1 end end  -- not the test's own notes
             if e > eaten then eaten = e Out("SHOT demo_nest_eat" .. e) t:Note("a larva ate a corpse (" .. e .. ")") end
             if not qdead and v.Dead then qdead = true Out("SHOT demo_nest_dead") t:Note("THE BROOD MOTHER IS DEAD") end
         end,
@@ -2966,6 +3056,6 @@ T.Add("demo_nest", function(t)
     t:Wait(2500)
     t:Shot("demo_nest_burn")
     t:Check(Osi.HasActiveStatus(h, "SM_NEST_BURN") == 1, "the nest burned: its gift on the heir")
-    t:Note(string.format("SUMMARY nest: %d hero turns, shadows fallen %d, hero %s", rounds, fallen, HpLine(h)))
+    t:Note(string.format("SUMMARY nest: %d hero turns, shadows fallen %d, below 30%% %d, hero %s, larvae %d, eaten %d", rounds, fallen, cur.demoWounded or 0, HpLine(h), larvae, eaten))
     DemoEnd(t, died)
 end)

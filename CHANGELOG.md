@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- Brother Korvin and the Brood Mother are real bosses now. Korvin's lantern burns nearby shadows when it flares and flares only once per his turn; his magisters fight with zeal (Fireball, Whirlwind, Crippling Blow). The Brood Mother is 2 levels above you, lashes nearby shadows, bites and swallows the weakest, hardens her shell after heavy damage; larvae burrow to corpses and eat them.
+- Story message boxes no longer open during combat (accepting one mid-fight could crash the game).
 - Brother Korvin's magisters are named "Magister" (were "New male human character"). With a full army, Oddo now appears when the lantern bursts (an ordinary shadow steps back).
 - The voices of the nest speak from its last egg, wrapped in shadow smoke. The Brood Mother's shadow can always be bound (the 2nd shard and Sir Kael can no longer be lost).
 - Act 2 "The Devourer's Nest" on Reaper's Coast: the merchant points you to the southern tip of the coast, where the last brood of Xar-Vokht eats the dead. Boss fight with the Brood Mother: eggs hatch larvae every turn, larvae devour corpses before you can bind them, she devours your fallen shadows to heal, and the voices of the eaten speak from her belly. Sir Kael remembers this war.

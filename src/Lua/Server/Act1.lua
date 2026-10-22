@@ -17,6 +17,12 @@ local KORVIN_GESTURES = { "use_inspect", "use_loot", "skill_cast_aoe_divine_01_c
 local PAGES = 7
 local LANTERN_FLARES = 3  -- armour broken three times: the lantern bursts on the third (Poll)
 local LANTERN_HOLDS = 2  -- never the whole army: the player must keep someone to break the armour with
+-- A real boss (user 2026-10-22: the fight was over in 2 turns): one flare between two of his turns – after a flare his
+-- armour may break again, but it counts only after his next turn, which gives the armour back (the three flares span
+-- three rounds); each flare burns the shadows near him; his magisters are zealous (SM_WATCH_ZEAL).
+local SCORCH_DIST = 8     -- m around Korvin
+local SCORCH_PCT = 40     -- % of a shadow's maximum vitality per flare (never below SCORCH_FLOOR)
+local SCORCH_FLOOR = 5
 local AFFLICTIONS = { "BLEEDING", "POISONED", "BURNING", "CRIPPLED", "CURSED", "DISEASED", "ACID", "SM_SHATTERED", "WEAK", "SLOWED", "BLIND" }
 
 SM.ShadowBaseOf = SM.ShadowBaseOf or {}
@@ -116,13 +122,14 @@ local function StartFight(owner)
     Osi.SetFaction(k, "Evil NPC")
     Osi.CharacterSetImmortal(k, 1)
     Osi.ApplyStatus(k, "SM_LANTERN", -1.0, 1, k)
-    v.Lantern, v.Yielded, v.Helpers, v.Flares = true, false, {}, LANTERN_FLARES
+    v.Lantern, v.Yielded, v.Helpers, v.Flares, v.Warded = true, false, {}, LANTERN_FLARES, false
     local x, y, z = Osi.GetPosition(k)
     for i = 1, 2 do
         local hx, hy, hz = Osi.FindValidPosition(x + (i == 1 and 2.5 or -2.5), y, z + 1.5, 4.0, k)
         local h = SM.Guid(Osi.CharacterCreateAtPosition(hx or x, hy or y, hz or z, HELPER, 0))
         if h then
-            Osi.CharacterLevelUpTo(h, math.max(1, SM.Level(owner) - 1))
+            Osi.CharacterLevelUpTo(h, math.max(1, SM.Level(owner)))
+            Osi.ApplyStatus(h, "SM_WATCH_ZEAL", -1.0, 1, h)
             Osi.SetFaction(h, "Evil NPC")
             Osi.SetTag(h, "SM_KORVIN_HELPER")
             pcall(Osi.CharacterSetCustomName, h, SM.T("korvin_helper"))  -- the template's own name reads «New male human character»
@@ -215,11 +222,46 @@ local function Yield(owner)
     SM.Log("Korvin yields")
 end
 
+-- The flare burns the shadows of the army near him (a share of their vitality; it does not kill on its own).
+local function Scorch(owner)
+    local k = V().Korvin
+    local n = 0
+    for _, g in ipairs(SM.LiveShadows(owner)) do
+        local d = SM.PosDist(g, k)
+        local ch = Ext.GetCharacter(g)
+        if d ~= nil and d <= SCORCH_DIST and ch and ch.Stats and ch.Stats.MaxVitality > 0 then
+            local pct = ch.Stats.CurrentVitality * 100 / ch.Stats.MaxVitality
+            Osi.CharacterSetHitpointsPercentage(g, math.max(SCORCH_FLOOR, pct - SCORCH_PCT))
+            Osi.PlayEffect(g, "RS3_FX_Skills_Fire_Impact_02", "")
+            Bark(g, "lantern_scorch")
+            n = n + 1
+        end
+    end
+    SM.Log("lantern scorches", n)
+    return n
+end
+SM.LanternScorch = Scorch
+
+-- His turn: the armour broken after a flare comes back (it did not count), the lantern draws a shadow in.
+local function KorvinTurn(owner)
+    local v = V()
+    if v.Warded then
+        v.Warded = false
+        local ch = Ext.GetCharacter(v.Korvin)
+        if ch and ch.Stats and ch.Stats.CurrentArmor < ch.Stats.MaxArmor then
+            pcall(function() ch.Stats.CurrentArmor = ch.Stats.MaxArmor end)
+            Osi.PlayEffect(v.Korvin, "RS3_FX_GP_Status_Blessed_01", "")
+        end
+    end
+    pcall(Pull, owner)
+end
+SM.KorvinTurn = KorvinTurn
+
 Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "after", function(obj)
     local v = V()
     if v.Lantern and SM.Guid(obj) == v.Korvin then
         local owner = SM.Customer()
-        if owner then pcall(Pull, owner) end
+        if owner then KorvinTurn(owner) end
     end
 end)
 
@@ -229,7 +271,8 @@ local function Poll()
     local k = v.Korvin
     if owner == nil or not Alive(k) then return end
     local ch = Ext.GetCharacter(k)
-    if v.Lantern and ch and ch.Stats and ch.Stats.CurrentArmor <= 0 then
+    -- after a flare the next break waits for his turn (v.Warded): the armour stays broken, the blows reach his body
+    if v.Lantern and not v.Warded and ch and ch.Stats and ch.Stats.CurrentArmor <= 0 then
         -- the lantern flares: his armour comes back and it snatches a shadow – the third break bursts it
         v.Flares = (v.Flares or 1) - 1
         if v.Flares > 0 then
@@ -238,6 +281,8 @@ local function Poll()
             Bark(k, "korvin_flare")
             Bark(owner, "lantern_flares_" .. v.Flares)
             Pull(owner)
+            Scorch(owner)
+            v.Warded = true
             SM.Log("lantern flares, left", v.Flares)
         else
             BreakLantern(owner)

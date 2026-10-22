@@ -1,9 +1,10 @@
 -- Act 2 (docs/UNIQUE_SHADOWS.md; texts src/Lore/act2.js): «Гнездо Пожирателя» – the last brood of Xar-Vokht.
 --   hint    – the heir comes to Reaper's Coast: the merchant smells vanishing corpses; the nest (eggs) appears on the
 --             southern tip of the coast
---   fight   – the heir comes close: the Brood Mother rises (SM_BROOD). Each of her turns an egg hatches a larva;
---             a larva on its turn devours a corpse near it (no shadow from it any more); a shadow of the army falling
---             near her is devoured and heals her; the voices of the eaten speak from her belly
+--   fight   – the heir comes close: the Brood Mother rises (SM_BROOD, two levels above him) and two eggs hatch at once;
+--             then each of her turns an egg hatches a larva (SM_BROODLING); the eggs (SM_NEST_EGG) survive stray blasts;
+--             a larva on its turn burrows to the nearest corpse and devours it (no shadow from it any more); a shadow
+--             of the army falling near her is devoured and heals her; the voices of the eaten speak from her belly
 --   shard   – only her shadow brings the 2nd shard (ShadowQuest.lua OnEliteBound) – and with it Sir Kael
 --   choice  – after the fight the voices of the nest speak (SM_NestVoices): the Chitin Crown (shadows heal on kills,
 --             Kael against) or burn the nest (gift SM_NEST_BURN in «Наследие», Kael approves). Act 4 remembers it.
@@ -17,11 +18,27 @@ local LARVA = "1c1ca5fc-19c1-4a52-af88-8ee346d72cfe"  -- Creatures_Voidwoken_Dri
 local NEST = { RC_Main = { 512.0, -1.1, -28.0 } }
 local EGGS = 6
 local WAKE_DIST = 12      -- the heir this close: the Mother rises
-local EAT_DIST = 7        -- a larva devours a corpse this close on its turn
-local FEED_DIST = 10      -- a shadow falling this close to the Mother is devoured
+local EAT_DIST = 3        -- a larva devours a corpse this close on its turn
+local BURROW_DIST = 30    -- a corpse farther than EAT_DIST but within this: the larva burrows to it first
+local WAKE_HATCH = 2      -- eggs hatching at once when she rises
+local QUEEN_LEVELS = 2    -- her level above the heir's
+local FEED_DIST = 15      -- a shadow falling this close to the Mother is devoured
+-- Her own blow each turn (the game AI barely used her; user 2026-10-22: the army must be at risk): the tail lashes the
+-- shadows near her, and a shadow already broken (DEVOUR_PCT) is swallowed whole – that heals her (Feed).
+local LASH_DIST = 9
+local LASH_PCT = 30       -- % of a shadow's maximum vitality
+local BITE_DIST = 15      -- the weakest shadow this close is bitten
+local BITE_PCT = 45
+local DEVOUR_PCT = 20
+-- The chitin shell: once she has lost SHELL_PCT % of her vitality since her last turn, she curls up (SM_BROOD_SHELL,
+-- strong resistances) until her next turn, and between two of her turns she never loses more than SHELL_CAP % – a
+-- strong army cannot burst her in one round (demo 2026-10-22: one ice blast took half of her, the fight lasted 2 turns).
+local SHELL_PCT = 20
+local SHELL_CAP = 30
 local FEED_HEAL = 15      -- % of her vitality back per devoured shadow
 local VOICES = 6
 local POLL = "SM_NestPoll"
+local WAKE = "SM_NestWake"
 local OUTCOME = "SM_NestOutcome"
 
 local function V() local v = SM.Vars() v.Act2 = v.Act2 or {} return v.Act2 end
@@ -59,6 +76,7 @@ local function SpawnNest(owner)
             Osi.SetTag(e, "SM_NEST_EGG")
             Osi.SetCanJoinCombat(e, 0)
             Osi.CharacterLevelUpTo(e, math.max(1, SM.Level(owner) - 2))
+            Osi.ApplyStatus(e, "SM_NEST_EGG", -1.0, 1, e)
             Osi.CharacterDisableAllCrimes(e)
             v.Eggs[#v.Eggs + 1] = e
         end
@@ -94,7 +112,7 @@ local function StartFight(owner)
     if q == nil then v.Fight = false SM.Log("nest: the Brood Mother could not be created") return end
     v.Queen = q
     Osi.SetTag(q, "SM_NEST_QUEEN")
-    Osi.CharacterLevelUpTo(q, math.max(1, SM.Level(owner) + 1))
+    Osi.CharacterLevelUpTo(q, math.max(1, SM.Level(owner) + QUEEN_LEVELS))
     pcall(Osi.CharacterSetCustomName, q, SM.T("nest_queen"))
     Osi.ApplyStatus(q, "SM_BROOD", -1.0, 1, q)
     Osi.SetFaction(q, "Evil NPC")
@@ -110,6 +128,7 @@ local function StartFight(owner)
     SM.Quest("SM_Nest", "SM_Nest_Found")
     local k = Kael(owner)
     if k then Osi.GlobalSetFlag("SM_NestKael") Bark(k, "kael_nest1") end
+    Osi.TimerLaunch(WAKE, 1200)  -- the wake wave: the eggs answer her cry (Hatch is below)
     SM.Log("nest fight, queen", q)
 end
 
@@ -117,14 +136,15 @@ end
 local function Hatch(owner)
     local v = V()
     for _, e in ipairs(v.Eggs or {}) do
-        if Alive(e) then
+        if Alive(e) and Osi.IsTagged(e, "SM_EXTRACT_LOCKED") == 0 then  -- a shell hatched this tick is not dead yet
             local x, y, z = Osi.GetPosition(e)
             Osi.SetTag(e, "SM_EXTRACT_LOCKED")  -- an empty shell: nothing to bind
             Osi.CharacterDie(e, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
             local l = SM.Guid(Osi.CharacterCreateAtPosition(x, y, z, LARVA, 0))
             if l == nil then return nil end
             Osi.SetTag(l, "SM_NEST_LARVA")
-            Osi.CharacterLevelUpTo(l, math.max(1, SM.Level(owner) - 1))
+            Osi.CharacterLevelUpTo(l, math.max(1, SM.Level(owner)))
+            Osi.ApplyStatus(l, "SM_BROODLING", -1.0, 1, l)
             pcall(Osi.CharacterSetCustomName, l, SM.T("nest_larva"))
             Osi.SetFaction(l, "Evil NPC")
             Osi.EnterCombat(l, owner)
@@ -142,9 +162,27 @@ SM.NestHatch = Hatch
 local function Edible(c)
     return Osi.CharacterIsDead(c) == 1 and Osi.ObjectIsOnStage(c) == 1 and Osi.IsTagged(c, "SM_EXTRACTED") == 0
         and Osi.IsTagged(c, "SM_EXTRACT_LOCKED") == 0 and Osi.IsTagged(c, "AVATAR") == 0 and Osi.IsTagged(c, "SM_SHADOW") == 0
+        and Osi.IsTagged(c, "SM_NEST_QUEEN") == 0 and Osi.IsTagged(c, "SM_NEST_EGG") == 0  -- her corpse holds the shard
+end
+-- A corpse farther than EAT_DIST: the larva burrows and comes up by it (drillworms live in the sand).
+local function Burrow(larva, c)
+    local x, y, z = Osi.GetPosition(c)
+    local lx, _, lz = Osi.GetPosition(larva)
+    if x == nil or lx == nil then return false end  -- a corpse or larva just gone from the map
+    local dx, dz = lx - x, lz - z
+    local len = math.sqrt(dx * dx + dz * dz)
+    if len > 0.1 then dx, dz = dx / len, dz / len else dx, dz = 1, 0 end
+    local vx, vy, vz = Osi.FindValidPosition(x + dx * 1.5, y, z + dz * 1.5, 3.0, larva)
+    if vx == nil then return false end
+    Osi.PlayEffect(larva, "SM_FX_Emerge", "")
+    Bark(larva, "nest_burrow")
+    Osi.TeleportToPosition(larva, vx, vy, vz, "", 0, 0)
+    Osi.PlayEffect(larva, "SM_FX_Emerge", "")
+    SM.Log(string.format("larva burrowed %.1f m", len))
+    return true
 end
 local function Eat(owner, larva)
-    local best, bd = nil, EAT_DIST
+    local best, bd = nil, BURROW_DIST
     for _, g in pairs(Ext.GetAllCharacters()) do
         local c = SM.Guid(g)
         if c ~= nil and c ~= larva and Osi.CharacterIsDead(c) == 1 then
@@ -153,6 +191,7 @@ local function Eat(owner, larva)
         end
     end
     if best == nil then return nil end
+    if bd > EAT_DIST and not Burrow(larva, best) then return nil end
     Osi.SetTag(best, "SM_EXTRACT_LOCKED")
     Osi.PlayEffect(best, "SM_FX_Emerge", "")
     pcall(Osi.CharacterLookAt, larva, best, 0)
@@ -182,10 +221,91 @@ local function Feed(owner, shadow)
 end
 SM.NestFeed = Feed
 
+local function Lash(owner)
+    local q = V().Queen
+    if not Alive(q) then return 0, nil end
+    -- the weakest shadow in reach is bitten (swallowed whole if already broken), the others near her are lashed
+    local near, weakest, wp = {}, nil, 101
+    for _, g in ipairs(SM.LiveShadows(owner)) do
+        local d = SM.PosDist(g, q)
+        local ch = Ext.GetCharacter(g)
+        if d ~= nil and d <= BITE_DIST and ch and ch.Stats and ch.Stats.MaxVitality > 0 and Osi.CharacterIsDead(g) == 0 then
+            local pct = ch.Stats.CurrentVitality * 100 / ch.Stats.MaxVitality
+            near[#near + 1] = { g, pct, d }
+            if pct < wp then weakest, wp = g, pct end
+        end
+    end
+    local hit, swallowed = 0, nil
+    for _, e in ipairs(near) do
+        local g, pct, d = e[1], e[2], e[3]
+        if g == weakest and pct <= DEVOUR_PCT then swallowed = g
+        elseif g == weakest or d <= LASH_DIST then
+            Osi.CharacterSetHitpointsPercentage(g, math.max(1, pct - (g == weakest and BITE_PCT or LASH_PCT)))
+            Osi.PlayEffect(g, "RS3_FX_GP_Impacts_Void_Dagger_01", "")
+            hit = hit + 1
+        end
+    end
+    if hit > 0 then Bark(q, "nest_lash") end
+    if swallowed then
+        pcall(Osi.CharacterLookAt, q, swallowed, 0)
+        Osi.CharacterDie(swallowed, 0, "Physical", q)  -- the source is hers, not the heir's: no experience (Feed heals her)
+    end
+    SM.Log("queen lashes", hit, "devours", tostring(swallowed))
+    return hit, swallowed
+end
+SM.NestLash = Lash
+
+local function QueenVit(q)
+    local ch = Ext.GetCharacter(q)
+    return ch and ch.Stats and ch.Stats.CurrentVitality or 0, ch and ch.Stats and ch.Stats.MaxVitality or 0
+end
+
+-- The shell opens: her turn, her death, a fight cut short (the heir walked off) or a load – never left immortal.
+local function Unshell()
+    local v = V()
+    local q = v.Queen
+    if q ~= nil and SM.Exists(q) then
+        pcall(Osi.RemoveStatus, q, "SM_BROOD_SHELL")
+        pcall(Osi.CharacterSetImmortal, q, 0)
+    end
+    v.Shelled, v.TurnHp = false, nil
+end
+SM.NestUnshell = Unshell
+
+-- The poll during the fight: she has lost enough since her turn – the shell closes.
+local function Shell()
+    local v = V()
+    local q = v.Queen
+    if not Alive(q) then return false end
+    local cur, max = QueenVit(q)
+    if max <= 0 then return false end
+    v.TurnHp = v.TurnHp or cur
+    local floor = v.TurnHp - max * SHELL_CAP / 100
+    if v.Shelled then
+        -- the shell holds: no more than SHELL_CAP % this round (unless that is her last strength)
+        if floor > 0 and cur < floor then Osi.CharacterSetHitpointsPercentage(q, floor * 100 / max) end
+        return false
+    end
+    if (v.TurnHp - cur) * 100 / max < SHELL_PCT then return false end
+    v.Shelled = true
+    if floor > 0 then Osi.CharacterSetImmortal(q, 1) end  -- a blow past the floor cannot kill her this round
+    if floor > 0 and cur < floor then Osi.CharacterSetHitpointsPercentage(q, floor * 100 / max) end
+    Osi.ApplyStatus(q, "SM_BROOD_SHELL", -1.0, 1, q)
+    Osi.PlayEffect(q, "RS3_FX_GP_Status_Blessed_01", "")
+    Bark(q, "nest_shell")
+    SM.Log("queen shell", math.floor(cur), "of", math.floor(max))
+    return true
+end
+SM.NestShell = Shell
+
 local function QueenTurn(owner)
     local v = V()
     v.Turn = (v.Turn or 0) + 1
+    -- her turn: the shell opens, the count of her losses starts again
+    Unshell()
+    v.TurnHp = QueenVit(v.Queen)
     Hatch(owner)
+    pcall(Lash, owner)
     -- the voices from her belly: in order, then at random; a freshly devoured shadow is greeted
     local key
     if v.FedVoice then key, v.FedVoice = "voice_feed", nil
@@ -202,6 +322,7 @@ local function QueenDied(owner)
     local v = V()
     if v.Dead then return end
     v.Dead, v.Fight = true, false
+    Unshell()
     Osi.SetTag(v.Queen, "SM_ELITE_CORPSE")  -- her shadow counts as an elite (Shadows.lua): the 2nd shard
     Bark(v.Queen, "nest_dead")
     for _, e in ipairs(v.Eggs or {}) do
@@ -248,6 +369,11 @@ local function Poll()
         if math.sqrt((x - p[1]) ^ 2 + (z - p[3]) ^ 2) < WAKE_DIST and Osi.CharacterIsInCombat(owner) == 0 then StartFight(owner) end
     elseif v.Fight and not Alive(v.Queen) then
         QueenDied(owner)
+        return
+    elseif v.Fight then
+        if v.Shelled and Osi.CharacterIsInCombat(v.Queen) == 0 then pcall(Unshell) end  -- the fight was cut short
+        if Osi.CharacterIsInCombat(v.Queen) == 1 then pcall(Shell) end
+        Osi.TimerLaunch(POLL, 500)
         return
     elseif v.Dead and Osi.CharacterIsInCombat(owner) == 0 then
         local g = SpawnVoice(owner)
@@ -358,6 +484,11 @@ Ext.RegisterOsirisListener("GlobalFlagSet", 1, "after", function(flag)
 end)
 
 Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer == WAKE then
+        local owner = SM.Customer()
+        if owner and V().Fight then for _ = 1, WAKE_HATCH do pcall(Hatch, owner) end end
+        return
+    end
     if timer ~= POLL and timer ~= OUTCOME then return end
     local owner = SM.Customer()
     if owner == nil then return end
@@ -386,6 +517,7 @@ Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
         Osi.ApplyStatus(owner, "SM_NEST_BURN", -1.0, 1, owner)
         SM.LegacyRefreshSoon(owner)
     end
+    pcall(Unshell)  -- a save made with the shell closed: she must not stay immortal (Shell closes it again if needed)
     local ok, err = pcall(SM.NestStart, owner)
     if not ok then SM.Log("act2 error:", err) end
 end)

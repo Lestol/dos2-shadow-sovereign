@@ -49,6 +49,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/camrot.ps1 -Dx 600   #
 английский интерфейс, туман войны снят (`Osi.ShroudRender(0)`), карта отдалена колесом. Каждый кадр смотреть:
 загородило – повернуть камеру; торговец должен смотреть в камеру (CharacterLookAt на героя со стороны камеры, потом
 герой в сторону); навести курсор – табличка с именем сверху. Готовые кадры для ответов игрокам – `downloads/nexus/merchants/`.
+Свёрнутое окно shot.ps1 разворачивает сам; кадр не вышел – код не 0, старый файл удалён, intest пишет `FAIL shot <имя>`.
 Никогда не снимать весь экран (CopyFromScreen захватывал окна пользователя). Esc при закрытом окне открывает меню паузы.
 Камера не приближается колесом, пока открыт диалог.
 
@@ -60,4 +61,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/camrot.ps1 -Dx 600   #
 ```bash
 taskkill //IM EoCApp.exe //F >/dev/null 2>&1; powershell -NoProfile -ExecutionPolicy Bypass -File tools/testenv.ps1 off >/dev/null
 ```
-Профиль игры – SMTest (не Mistres), тестовое место – пляж Форта Радость из последнего сейва.
+Профиль игры – SMTest (не Mistres). Все скрипты (intest, regress, act2test, demofights) грузят ПОСЛЕДНИЙ сейв профиля
+(«Продолжить»); с 2026-10-23 это чистый QuickSave на Берегу Жнеца, герой в 25 м к западу от гнезда (RC_Main).
+Сейв засорился (бой при загрузке, существа гнезда, сильное войско) – `BUILD=1 CLOSE=1 sh tools/cleansave.sh`: бэкап
+сейвов в backups/, тест clean_save (удаляет остатки, герой 13 ур., войско до 6 обычных теней, гнездо «готово»), F5, F8, clean_check,
+старые сейвы остаются (Steam Cloud возвращает вынесенные), чистый – новейший. act2test.sh и demofights.sh сами зовут
+cleansave.sh в конце (их F5 и автосейвы переходов иначе стали бы последними). Остатки тестов удаляются сами (Tests.lua
+SweepMade в конце теста, строка «test leftovers deleted: N»).

@@ -8,7 +8,11 @@ cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
 WHAT=${1:-all}
 [ -n "$BUILD" ] && { taskkill //IM EoCApp.exe //F >/dev/null 2>&1; sleep 3; node tools/build.js > logs/last_build.txt 2>&1 || { tail -20 logs/last_build.txt; exit 2; }; }
 BUILD= CLOSE= sh tools/gamestart.sh | tail -1
-trap '[ -n "$CLOSE" ] && { taskkill //IM EoCApp.exe //F >/dev/null 2>&1; powershell -NoProfile -ExecutionPolicy Bypass -File tools/testenv.ps1 off >/dev/null; }' EXIT
+# The map changes (Fort Joy <-> Reaper's Coast) make autosaves: the profile's latest save would become a mid-demo one at
+# the arrival point, and every later test would load it (moving saves out does not help: Steam Cloud brings them back).
+# At the end the save is made clean again and quick saved (tools/cleansave.sh, no backup): the clean one stays the latest.
+resave() { tasklist | grep -qi EoCApp && { BUILD= CLOSE= NOBACKUP=1 sh tools/cleansave.sh | tail -1; }; }
+trap 'resave; [ -n "$CLOSE" ] && { taskkill //IM EoCApp.exe //F >/dev/null 2>&1; powershell -NoProfile -ExecutionPolicy Bypass -File tools/testenv.ps1 off >/dev/null; }' EXIT
 lua() { sh tools/cmd.sh "lua $1" "${2:-3}"; }
 H="local SM=Mods.ShadowSovereign.SM local h=Osi.CharacterGetHostCharacter()"
 lua "$H SM.DemoImmortal=$([ -n "$IMMORTAL" ] && echo true || echo nil) return 'demo immortal $IMMORTAL'" 2 >/dev/null

@@ -21,6 +21,10 @@ move 1770 150
 sleep 400
 " | ps1 "$WD" -Proc EoCApp >/dev/null; }
 running() { tasklist | grep -qi EoCApp; }
+# t:Shot frame: tools/shot.ps1 restores a minimized window; a frame it cannot write is a FAIL line after the test's lines
+shoot() { SO=$(ps1 tools/shot.ps1 "shots/test_$1.png" -Scale "${SHOT_SCALE:-0.5}" 2>&1) && return 0
+  SHOTFAIL="$SHOTFAIL  FAIL shot $1: $(echo "$SO" | tr -d '\r' | tail -1)
+"; }
 send() { printf '%s\n' "$1" > "$OD/ShadowSovereign_cmd.txt"; }
 
 if [ -n "$BUILD" ]; then
@@ -52,12 +56,12 @@ FAILED=0
 for name in "$@"; do
   rm -f "$RES"
   send "test $name"
-  START=$(date +%s); SHOTS=""; LSIZE=$(stat -c %s "$LOG" 2>/dev/null || echo 0); LCHG=$START
+  START=$(date +%s); SHOTS=""; SHOTFAIL=""; LSIZE=$(stat -c %s "$LOG" 2>/dev/null || echo 0); LCHG=$START
   while :; do
     sleep 1
     if [ -f "$RES" ]; then
       for s in $(grep -a "^SHOT " "$RES" | cut -d' ' -f2); do
-        case " $SHOTS " in *" $s "*) ;; *) SHOTS="$SHOTS $s"; ZW=$(grep -a "^SHOT $s " "$RES" | head -1 | cut -d' ' -f3); ZW=${ZW:-$SHOT_ZOOM}; [ -n "$ZW" ] && zoom; ps1 tools/shot.ps1 "shots/test_$s.png" -Scale "${SHOT_SCALE:-0.5}" >/dev/null ;; esac
+        case " $SHOTS " in *" $s "*) ;; *) SHOTS="$SHOTS $s"; ZW=$(grep -a "^SHOT $s " "$RES" | head -1 | cut -d' ' -f3); ZW=${ZW:-$SHOT_ZOOM}; [ -n "$ZW" ] && zoom; shoot "$s" ;; esac
       done
       grep -aq "^END $name " "$RES" && break
     fi
@@ -74,6 +78,8 @@ for name in "$@"; do
     fi
   done
   [ -f "$RES" ] && { cat "$RES"; echo; grep -aq "FAIL" "$RES" && FAILED=1; }
+  # a frame the test asked for and did not get (tools/shot.ps1 exit code) is a failure, not a silent pass
+  [ -n "$SHOTFAIL" ] && { printf '%s' "$SHOTFAIL"; FAILED=1; }
 done
 
 if [ -n "$CLOSE" ]; then

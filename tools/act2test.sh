@@ -11,15 +11,12 @@ SAVES="$USERPROFILE/Documents/Larian Studios/Divinity Original Sin 2 Definitive 
 BUILD= CLOSE= sh tools/gamestart.sh | tail -1
 BUILD= CLOSE= sh tools/merchantshots.sh go RC_Main || exit 2
 FAILED=0
-# The F5 quick save becomes the profile's latest save (the next run would load into the fight): move the QuickSave_* made in THIS run to backups.
+# The F5 quick save becomes the profile's latest save (the next run would load into the fight). Moving it out of the
+# profile does not help: Steam Cloud brings moved saves back on the next start (2026-10-23). At the end the save is made
+# clean again and quick saved (tools/cleansave.sh, no backup): the clean one stays the latest.
 MARK=$(mktemp); sleep 1
-mvsaves() {
-  mkdir -p backups/act2_quicksaves
-  for d in "$SAVES"/QuickSave_*; do
-    [ -d "$d" ] && [ "$d" -nt "$MARK" ] && mv "$d" backups/act2_quicksaves/
-  done
-}
-trap 'mvsaves; rm -f "$MARK"; [ -n "$CLOSE" ] && { taskkill //IM EoCApp.exe //F >/dev/null 2>&1; powershell -NoProfile -ExecutionPolicy Bypass -File tools/testenv.ps1 off >/dev/null; }' EXIT
+resave() { rm -f "$MARK"; tasklist | grep -qi EoCApp && { BUILD= CLOSE= NOBACKUP=1 sh tools/cleansave.sh | tail -1; }; }
+trap 'resave; [ -n "$CLOSE" ] && { taskkill //IM EoCApp.exe //F >/dev/null 2>&1; powershell -NoProfile -ExecutionPolicy Bypass -File tools/testenv.ps1 off >/dev/null; }' EXIT
 # A stalled test (intest.sh exit 3: no log line for STALL_SECS) ends the whole run: the frame and the evidence are already saved.
 it() { BUILD= CLOSE= sh tools/intest.sh "$1"; r=$?; [ $r -eq 3 ] && exit 3; [ $r -ne 0 ] && FAILED=1; return 0; }
 for T in nest_egg_script act2_nest act2_crown; do

@@ -197,11 +197,58 @@ function Ctx:Attack(target, n)
     end
 end
 
+-- ---------- test leftovers ----------
+-- A character taken off stage stays in the save: the SMTest save held ~800 nest creatures after act 2 runs and a
+-- fight with 7 of them on every load (2026-10-23). Leftovers are deleted. CharacterCreateAtPosition makes a permanent
+-- character that RemoveTemporaryCharacter ignores; marked Temporary first, it goes (checked in game, also after a reload).
+local function Delete(g)
+    g = SM.Guid(g)
+    if g == nil or not SM.Exists(g) then return false end
+    if Osi.CharacterIsPlayer(g) == 1 or Osi.CharacterIsPartyMember(g) == 1 then return false end
+    pcall(Osi.CharacterSetImmortal, g, 0)
+    pcall(Osi.SetOnStage, g, 0)
+    pcall(function() Ext.GetCharacter(g).Temporary = true end)
+    pcall(Osi.RemoveTemporaryCharacter, g)
+    return true
+end
+SM.TestDelete = Delete
+
+-- Every character made by Osi.CharacterCreateAtPosition while a test runs (the test's own spawns and the ones the mod
+-- makes for it: eggs, the Mother, Korvin) is remembered in the save (PersistentVars.TestMade, kept across a reload);
+-- when a test ends, the ones off stage or dead are deleted. Installed by the first test run (dev bridge only).
+local function Made() local v = SM.Vars() v.TestMade = v.TestMade or {} return v.TestMade end
+local tracking = false
+local function TrackCreations()
+    if tracking then return end
+    tracking = true
+    local orig = Osi.CharacterCreateAtPosition
+    Osi.CharacterCreateAtPosition = function(...)
+        local g = orig(...)
+        if cur and g then Made()[SM.Guid(g)] = cur.name end
+        return g
+    end
+end
+local function SweepMade(all)
+    local n = 0
+    local m = Made()
+    for g in pairs(m) do
+        if not SM.Exists(g) then m[g] = nil
+        elseif all or not SM.OnStage(g) or Osi.CharacterIsDead(g) == 1 then
+            if Delete(g) then n = n + 1 end
+            m[g] = nil
+        end
+    end
+    return n
+end
+T.SweepMade = SweepMade
+
 -- ---------- runner ----------
 local function Finish(errText)
     local c = cur
     if errText and errText ~= "__abort__" then Out("  FAIL error: " .. errText); c.total = c.total + 1 end
-    for _, g in ipairs(c.spawned) do if SM.Exists(g) then pcall(Osi.CharacterSetImmortal, g, 0) pcall(Osi.SetOnStage, g, 0) end end
+    for _, g in ipairs(c.spawned) do if SM.Exists(g) then Delete(g) end end
+    local swept = SweepMade(false)
+    if swept > 0 then Out("  .. test leftovers deleted: " .. swept) end
     Out(string.format("END %s %d/%d", c.name, c.passed, c.total))
     cur = nil
     if #queue > 0 then T.Run(table.remove(queue, 1)) end
@@ -222,7 +269,7 @@ function Ctx:ClearCombat()
     -- a dialog an earlier test left open (the army menu, a unique shadow's talk) blocks every new dialog
     local open = #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {})
     if open > 0 then
-        for _, d in ipairs({ "SM_ArmyMenu", "SM_Kael", "SM_Oddo", "SM_Korvin", "SM_KorvinYield", "SM_ShadowMerchant" }) do pcall(Osi.DialogRequestStopForDialog, d, h) end
+        for _, d in ipairs({ "SM_ArmyMenu", "SM_Kael", "SM_Oddo", "SM_Korvin", "SM_KorvinYield", "SM_ShadowMerchant", "SM_NestVoices" }) do pcall(Osi.DialogRequestStopForDialog, d, h) end
         local w = 0
         while #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) > 0 and w < 4000 do coroutine.yield(250); w = w + 250 end
         Out("  .. closed a dialog left by an earlier test (" .. #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) .. " still open)")
@@ -249,6 +296,7 @@ function T.Run(name)
     end
     local fn = T.tests[name]
     if fn == nil then return "no test " .. tostring(name) end
+    TrackCreations()
     cur = { name = name, lines = {}, passed = 0, total = 0, ev = {}, spawned = {}, heroTurn = false, strikes = 0, errors = 0, lastError = "", logs = {} }
     local ctx = setmetatable({}, Ctx)
     local keep = T.opts[name] and T.opts[name].keepFight
@@ -2367,6 +2415,107 @@ local function NestVoices(t, h, v)
     t:Check(v.VoiceNpc ~= nil and SM.Guid(Osi.GetTemplate(v.VoiceNpc) or "") == SM.NestVoiceTemplate and Osi.HasActiveStatus(v.VoiceNpc, "SM_SHADOW_ELITE") == 1, "the voices speak from an egg in the smoke, not a man")
     t:Shot("act2_voices")
 end
+
+-- The test save made clean (sh tools/cleansave.sh runs it, then quick saves): leftovers of old runs deleted – every
+-- nest creature on the map, and within CLEAN_DIST of the nest and of the hero everyone off stage, dead or hostile;
+-- the hero out of combat, level CLEAN_LEVEL, 25 m west of the nest; the army – ordinary shadows only (no Mothers, elites, uniques), at
+-- most CLEAN_ARMY; the nest marked done so a load spawns no eggs (the act 2 tests reset it). Not a regression test.
+local CLEAN_DIST = 45
+local CLEAN_ARMY = 6
+local CLEAN_LEVEL = 13   -- the level the full regression passed at on the clean save (demo fights leave 4 or 10)
+local NEST_ONLY = { "SM_NEST_EGG", "SM_NEST_QUEEN", "SM_NEST_LARVA", "SM_NEST_VOICE" }
+local function NestCount()
+    local n = 0
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        for _, tag in ipairs(NEST_ONLY) do if Osi.IsTagged(g, tag) == 1 then n = n + 1 break end end
+    end
+    return n
+end
+T.NestCount = NestCount
+
+T.Add("clean_save", function(t)
+    local h = t:Host()
+    local all0 = 0 for _ in pairs(Ext.GetAllCharacters()) do all0 = all0 + 1 end
+    local nest0 = NestCount()
+    t:Dismiss()
+    for _, g in pairs(Ext.GetAllCharacters()) do  -- stray shadows of old runs (summons: they go clean)
+        if Osi.IsTagged(g, "SM_SHADOW") == 1 then pcall(SM.Unsummon, g) end
+    end
+    local spot = SM.NestSpot(h)
+    local vars = SM.Vars()
+    -- the nest first: done without a choice (no eggs on a load, no gift; the act 2 tests clear it – NestReset). Else
+    -- the nest poll sees the Mother gone and calls up the voices (a new egg, the dialog) while the leftovers go.
+    if spot then
+        vars.Act2 = {}
+        vars.Act2Test = nil
+        for _, f in ipairs({ "SM_NestCrown", "SM_NestBurn", "SM_QA_SM_Nest" }) do Osi.GlobalClearFlag(f) end
+        Osi.GlobalSetFlag("SM_NestDone")
+        Osi.RemoveStatus(h, "SM_NEST_BURN")
+        pcall(Osi.DialogRequestStopForDialog, "SM_NestVoices", h)
+    end
+    local hx, hy, hz = Osi.GetPosition(h)
+    local function near(g, p)
+        local x, _, z = Osi.GetPosition(g)
+        return x ~= nil and math.sqrt((x - p[1]) ^ 2 + (z - p[3]) ^ 2) < CLEAN_DIST
+    end
+    local deleted = 0
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        g = SM.Guid(g)
+        local nest = false
+        for _, tag in ipairs(NEST_ONLY) do if Osi.IsTagged(g, tag) == 1 then nest = true break end end
+        local close = (spot and near(g, spot)) or near(g, { hx, hy, hz })
+        local junk = nest or (close and Osi.IsTagged(g, "SM_SHADOW") == 0
+            and (not SM.OnStage(g) or Osi.CharacterIsDead(g) == 1 or Osi.CharacterIsEnemy(h, g) == 1))
+        if junk and Delete(g) then deleted = deleted + 1 end
+    end
+    deleted = deleted + SweepMade(true)
+    t:Note("deleted " .. deleted .. " leftovers (nest creatures before: " .. nest0 .. ", characters: " .. all0 .. ")")
+    t:Wait(2000)
+    t:ClearCombat()
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 10000, "the hero is out of combat")
+    -- the army: ordinary shadows, the strongest first (SM.SortRoster), at most CLEAN_ARMY
+    local keep = {}
+    for _, r in ipairs(vars.Shadows[h] or {}) do
+        if not r.Elite and not r.Unique and r.Template ~= "187c09ee-edeb-4246-89bf-89aae0d77244" and (r.Name or "") ~= "" and #keep < CLEAN_ARMY then keep[#keep + 1] = r end
+    end
+    t:Note("army " .. #(vars.Shadows[h] or {}) .. " -> " .. #keep)
+    vars.Shadows[h] = keep
+    vars.Active[h] = {}
+    for g in pairs(vars.Stamps or {}) do if not SM.Exists(g) then vars.Stamps[g] = nil end end
+    for g in pairs(vars.Fails or {}) do if not SM.Exists(g) then vars.Fails[g] = nil end end
+    if spot then
+        vars.Act2 = {}  -- whatever the poll managed to write meanwhile
+        local fx, fy, fz = Osi.FindValidPosition(spot[1] - 25, spot[2], spot[3], 6.0, h)
+        Osi.TeleportToPosition(h, fx or spot[1] - 25, fy or spot[2], fz or spot[3], "", 0, 0)
+        t:Wait(1500)
+    end
+    t:LevelExact(CLEAN_LEVEL)
+    Osi.CharacterSetImmortal(h, 0)
+    Osi.CharacterSetHitpointsPercentage(h, 100)
+    pcall(Osi.CharacterSetFightMode, h, 0, 1)
+    t:Wait(2000)
+    local all1 = 0 for _ in pairs(Ext.GetAllCharacters()) do all1 = all1 + 1 end
+    t:Check(NestCount() == 0, "no nest creatures left (" .. NestCount() .. ", were " .. nest0 .. ")")
+    t:Check(Osi.CharacterIsInCombat(h) == 0, "the hero is out of combat")
+    t:Note("characters " .. all0 .. " -> " .. all1)
+end)
+
+-- After the clean save is loaded again: no fight, no nest creatures, a small army (keepFight: the runner must not
+-- clear a fight before the check).
+T.Add("clean_check", function(t)
+    local h = t:Host()
+    t:Wait(3000)
+    local fights = WhoFights(h)
+    for _, line in ipairs(fights) do t:Note("in combat: " .. line) end
+    t:Check(Osi.CharacterIsInCombat(h) == 0, "no fight after the load")
+    t:Check(NestCount() == 0, "no nest creatures (" .. NestCount() .. ")")
+    local army, strong = #(SM.Vars().Shadows[h] or {}), 0
+    for _, r in ipairs(SM.Vars().Shadows[h] or {}) do if r.Elite or r.Unique then strong = strong + 1 end end
+    t:Check(SM.Level(h) == CLEAN_LEVEL, "hero level " .. CLEAN_LEVEL .. " (" .. SM.Level(h) .. ")")
+    t:Check(army <= CLEAN_ARMY and strong == 0, "a small ordinary army (" .. army .. ", elite/unique " .. strong .. ")")
+    local made = 0 for _ in pairs(SM.Vars().TestMade or {}) do made = made + 1 end
+    t:Check(made == 0, "no test leftovers remembered (" .. made .. ")")
+end, { keepFight = true })
 
 -- The vanilla Voidwoken egg (NAT_Voideggs_Big_A) runs GEN_Voidegg.charScript: in a fight it hatches a vanilla voidling
 -- (RC_DW_WC_Creature_Voidling, faction RC_Voidwoken, hostile to all) on its 3rd turn, and joins any fight a player

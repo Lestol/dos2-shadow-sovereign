@@ -54,8 +54,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/camrot.ps1 -Dx 600   #
 Камера не приближается колесом, пока открыт диалог.
 
 ## 5. Английская версия игры
+**Всегда оба языка (решение пользователя 2026-10-23):** любой новый или изменённый видимый текст (подсказки, статусы,
+реплики, диалоги, журнал, окна) проверяется кадром в русской И в английской игре; «0 untranslated» в сборке – не проверка.
 Язык – `…/Divinity Original Sin 2/DefEd/Data/Localization/language.lsx` (Value Russian/English). Перед сменой – копия в
-`backups/`, после – вернуть Russian. Готовый пример: начало `tools/nexusshots.sh`.
+`backups/`, после – вернуть Russian. Готовый пример: начало `tools/nexusshots.sh`. Подсказки статусов (наведение на значок у портрета) – `SLOTS=172 sh tools/tipshots.sh <ru|en> СТАТУС...` → `shots/tip_<язык>_<СТАТУС>_172.png`.
 
 ## 6. Закрыть (всегда после проверки)
 ```bash

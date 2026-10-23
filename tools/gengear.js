@@ -359,7 +359,7 @@ const STAT_TEXT = {  // [ru, en] for a boost value v
   Summoning: (v) => [`+${v} Призывание`, `+${v} Summoning`], Leadership: (v) => [`+${v} Лидерство`, `+${v} Leadership`],
   Memory: (v) => [`+${v} Память`, `+${v} Memory`], Initiative: (v) => [`+${v} Инициатива`, `+${v} Initiative`],
   DamageBoost: (v) => [`урон +${v}%`, `damage +${v}%`], ArmorBoost: (v) => [`физическая броня +${v}%`, `Physical Armour +${v}%`],
-  LifeSteal: (v) => [`вампиризм +${v}%`, `Lifesteal +${v}%`], Movement: (v) => [`перемещение +${v / 100} м`, `movement +${v / 100}m`],
+  LifeSteal: (v) => [`вампиризм +${v}%`, `Lifesteal +${v}%`], Movement: (v) => [`перемещение +${v / 100} м`, `movement +${v / 100} m`],
   VitalityBoost: (v) => [`здоровье +${v}%`, `Vitality +${v}%`],
 };
 const HIT_TEXT = { SM_SHATTERED: ['раскалывают броню врага', 'shatter the enemy\'s armour'], POISONED: ['отравляют', 'poison'],
@@ -400,7 +400,7 @@ function bonusParts(s, tiers, withOwnStats, sep = ': ') {
 }
 const SET_STATUSES = [];  // { id, name: [ru, en], desc: [ru, en], boosts }
 const quote = (t, lang) => lang ? `“${t}”` : `«${t}»`;
-const hitPhrase = (hits, lang) => [`их удары `, `their hits `][lang] + hits.map((h, i) => [`с шансом ${h.chance}% ${HIT_TEXT[h.status][0]}`,
+const hitPhrase = (hits, lang, who = [`их удары `, `their hits `]) => who[lang] + hits.map((h, i) => [`с шансом ${h.chance}% ${HIT_TEXT[h.status][0]}`,
   `${i ? '' : 'have '}a ${h.chance}% chance to ${HIT_TEXT[h.status][1]}`][lang]).join([' и ', ' and '][lang]);
 for (const s of SETS) {
   const tiers = Object.keys(s.bonus).map(Number).sort((a, b) => a - b);
@@ -424,7 +424,7 @@ for (const s of SETS) {
     if (Object.keys(shadow).length || hits.length) {
       SET_STATUSES.push({ id: `SMSET_${s.key}_${c}_S`, boosts: shadow,
         name: [`Комплект хозяина «${s.name}»: ${c} из ${all}`, `Master's “${es.name}” set: ${c} of ${all}`],
-        desc: [0, 1].map((lang) => ['Сила комплекта хозяина.', "The power of the master's set."][lang] + (hits.length ? ' ' + ucFirst(hitPhrase(hits, lang)) + '.' : '')) });
+        desc: [0, 1].map((lang) => ['Сила комплекта хозяина.', "The power of the master's set."][lang] + (hits.length ? ' ' + ucFirst(hitPhrase(hits, lang, ['удары тени ', "the shadow's hits "])) + '.' : '')) });
     }
   }
 }

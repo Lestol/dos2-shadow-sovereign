@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- Brother Korvin and the Brood Mother strike the heir too: the lantern beam hits you every Korvin turn and its flare burns you up close; the Brood Mother lashes you with her tail or spits acid. Expect to lose a good part of your health.
+- No more stray fight after burning the nest: the nest eggs no longer hatch voidlings late in the fight.
 - Brother Korvin and the Brood Mother are real bosses now. Korvin's lantern burns nearby shadows when it flares and flares only once per his turn; his magisters fight with zeal (Fireball, Whirlwind, Crippling Blow). The Brood Mother is 2 levels above you, lashes nearby shadows, bites and swallows the weakest, hardens her shell after heavy damage; larvae burrow to corpses and eat them.
 - Story message boxes no longer open during combat (accepting one mid-fight could crash the game).
 - Brother Korvin's magisters are named "Magister" (were "New male human character"). With a full army, Oddo now appears when the lantern bursts (an ordinary shadow steps back).

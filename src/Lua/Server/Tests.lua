@@ -323,6 +323,9 @@ end)
 Ext.RegisterOsirisListener("CharacterStartAttackObject", 3, "after", function(target, owner, attacker)
     if cur then cur.ev[#cur.ev + 1] = { "attack", SM.Guid(attacker), SM.Guid(target) } end
 end)
+Ext.RegisterOsirisListener("ObjectEnteredCombat", 2, "after", function(obj, id)
+    if cur then cur.ev[#cur.ev + 1] = { "combat", SM.Guid(obj), id } end
+end)
 Ext.RegisterOsirisListener("DialogStarted", 2, "after", function(dialog, inst)
     if cur then cur.ev[#cur.ev + 1] = { "dialog", dialog, inst } end
 end)
@@ -2244,12 +2247,27 @@ local function WhoFights(h)
     end
     return out
 end
-local function NoFightAfter(t, what)
+local function Who(h, g)
+    local tags = {}
+    for _, tg in ipairs(NEST_TAGS) do if Osi.IsTagged(g, tg) == 1 then tags[#tags + 1] = tg end end
+    local sts = {}
+    pcall(function() for _, st in ipairs(Ext.GetCharacter(g):GetStatuses()) do sts[#sts + 1] = st end end)
+    local ok, n = pcall(SM.DisplayName, g)
+    return string.format("%s [%s] %s faction=%s enemy=%d dead=%d %.1fm tags=%s statuses=%s", tostring(ok and n), string.sub(g, 1, 8),
+        tostring(Osi.GetTemplate(g)), tostring(Osi.GetFaction(g)), Osi.CharacterIsEnemy(h, g), Osi.CharacterIsDead(g),
+        SM.PosDist(g, h) or -1, table.concat(tags, ","), table.concat(sts, ","))
+end
+-- mark: the index in cur.ev before the outcome – who entered combat after it, in order
+local function NoFightAfter(t, what, mark)
     local h = t:Host()
     local seen = {}
     for _ = 1, 10 do
         for _, line in ipairs(WhoFights(h)) do if not seen[line] then seen[line] = true t:Note("in combat after " .. what .. ": " .. line) end end
         t:Wait(500)
+    end
+    for i = (mark or #cur.ev) + 1, #cur.ev do
+        local e = cur.ev[i]
+        if e[1] == "combat" then t:Note("entered combat after " .. what .. " (combat " .. tostring(e[3]) .. "): " .. Who(h, e[2])) end
     end
     t:Check(Osi.CharacterIsInCombat(h) == 0, "no fight 5 s after " .. what)
 end
@@ -2347,6 +2365,68 @@ local function NestVoices(t, h, v)
     t:Shot("act2_voices")
 end
 
+-- The vanilla Voidwoken egg (NAT_Voideggs_Big_A) runs GEN_Voidegg.charScript: in a fight it hatches a vanilla voidling
+-- (RC_DW_WC_Creature_Voidling, faction RC_Voidwoken, hostile to all) on its 3rd turn, and joins any fight a player
+-- starts within 12 m. The nest's eggs were vanilla eggs: a voidling hatched late in the Mother's fight outlived her and
+-- started a new fight after the burn (2026-10-22). Our eggs and the voices' egg are clones without the script
+-- (build.js NEST_EGG_TEMPLATE); the vanilla egg is the control.
+T.Add("nest_egg_script", function(t)
+    local h = NestReset(t)
+    local function voidlings()
+        local s = {}
+        for _, c in pairs(Ext.GetAllCharacters()) do
+            local g = SM.Guid(c)
+            if g and string.find(tostring(Osi.GetTemplate(g)), "Voidling", 1, true) and Osi.CharacterIsDead(g) == 0 and SM.OnStage(g) then s[g] = true end
+        end
+        return s
+    end
+    local x, y, z = Osi.GetPosition(h)
+    local function probe(tpl, what, how)
+        local before = voidlings()
+        local px, py, pz = Osi.FindValidPosition(x + 6, y, z, 4.0, h)
+        local e = SM.Guid(Osi.CharacterCreateAtPosition(px or x + 6, py or y, pz or z, tpl, 0))
+        t:Need(e ~= nil, what .. " created")
+        Osi.CharacterDisableAllCrimes(e)
+        if how == "die" then Osi.CharacterDie(e, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        else
+            -- the egg in a fight with the hero for 4 rounds (GEN_Voidegg hatches on its 3rd turn in a fight)
+            Osi.SetFaction(e, "Evil NPC")
+            Osi.SetCanJoinCombat(e, 1)
+            Osi.EnterCombat(e, h)
+            t:Wait(1500)
+            local t0 = Ext.MonotonicTime()
+            for _ = 1, 4 do
+                local n0 = 0 for _ in pairs(voidlings()) do n0 = n0 + 1 end
+                cur.heroTurn = false
+                pcall(Osi.EndTurn, h)
+                t:Soon(function() return cur.heroTurn or Osi.CharacterIsInCombat(h) == 0 end, 25000)
+                local n1 = 0 for _ in pairs(voidlings()) do n1 = n1 + 1 end
+                if n1 > n0 or Osi.CharacterIsInCombat(h) == 0 then break end
+            end
+            t:Note(string.format("%s: %.1f s of rounds in a fight", what, (Ext.MonotonicTime() - t0) / 1000))
+        end
+        t:Wait(4500)
+        local new = 0
+        for g in pairs(voidlings()) do
+            if not before[g] then
+                new = new + 1
+                t:Note(string.format("voidling from %s (%s): %s faction=%s enemy=%d", what, how, string.sub(g, 1, 8), tostring(Osi.GetFaction(g)), Osi.CharacterIsEnemy(h, g)))
+                pcall(Osi.SetOnStage, g, 0)
+            end
+        end
+        pcall(Osi.SetOnStage, e, 0)
+        t:ClearCombat()
+        return new
+    end
+    -- the control: the vanilla egg does hatch (else the probe proves nothing)
+    t:Check(probe("67507ec5-97ee-4c90-a629-a751a8238bfb", "the vanilla egg", "fight") >= 1, "control: the vanilla egg hatches a voidling in a fight")
+    t:Check(probe(SM.NestVoiceTemplate, "the voices' egg", "fight") == 0, "the voices' egg hatches no voidling in a fight")
+    t:Need(SM.NestEggTemplate ~= nil, "the nest has an egg template of its own")
+    t:Check(probe(SM.NestEggTemplate, "a nest egg", "fight") == 0, "a nest egg hatches no voidling in a fight")
+    t:Check(probe(SM.NestEggTemplate, "a nest egg", "die") == 0, "a nest egg hatches no voidling when it dies")
+    t:Check(Osi.CharacterIsInCombat(h) == 0, "no fight after the eggs")
+end)
+
 T.Add("act2_nest", function(t)
     SM.Vars().Act2Test = nil
     local h, v, q = NestFight(t)
@@ -2390,9 +2470,12 @@ T.Add("act2_nest", function(t)
     local qx, qy, qz = Osi.GetPosition(q)
     Osi.TeleportToPosition(s1, qx + 2, qy, qz, "", 0, 0)
     t:Wait(800)
+    t:Note(string.format("the shadow by her: %.1f m by positions, %.1f m by GetDistanceTo", SM.PosDist(s1, q) or -1, Osi.GetDistanceTo(s1, q) or -1))
+    v.Fed = 0  -- she heals FEED_MAX times a fight: shadows of the running fight that fell by her may have used them up
     t:Check(SM.NestFeed(h, s1), "she devours the fallen shadow")
+    local healed = Ext.GetCharacter(q).Stats.CurrentVitality > before  -- the same tick: the army's next blow may land in a wait
     t:Wait(300)
-    t:Check(Ext.GetCharacter(q).Stats.CurrentVitality > before, "her wounds close")
+    t:Check(healed or Ext.GetCharacter(q).Stats.CurrentVitality > before, "her wounds close")
     -- her own blow: the tail lashes a shadow near her; a broken one is swallowed
     local s3
     for _, g in ipairs(SM.LiveShadows(h)) do if g ~= s1 and SM.IsAlive(g) then s3 = g end end
@@ -2428,11 +2511,14 @@ T.Add("act2_nest", function(t)
     local qs = Ext.GetCharacter(q).Stats
     local qp = math.floor(qs.CurrentVitality * 100 / qs.MaxVitality)
     t:Check(qp >= 59, "the shell holds: no more than 30% lost before her turn (" .. qp .. "%)")
-    -- her turn opens the shell (the kill below needs her mortal)
-    Osi.RemoveStatus(q, "SM_BROOD_SHELL") Osi.CharacterSetImmortal(q, 0) v.Shelled = false v.TurnHp = nil
-    t:Wait(800)
-    -- she dies: the eggs go dark, her corpse is an elite
-    Osi.CharacterDie(q, 0, "Physical", h)
+    -- her turn opens the shell (the kill below needs her mortal); the real fight runs on: the army's next blow may close
+    -- the shell again (immortal) before the kill lands – open it and kill in the same tick, again if it closed
+    for _ = 1, 3 do
+        SM.NestUnshell()
+        -- she dies: the eggs go dark, her corpse is an elite
+        Osi.CharacterDie(q, 0, "Physical", h)
+        if t:Soon(function() return v.Dead end, 2500) then break end
+    end
     t:Until(function() return v.Dead end, 5000, "the Brood Mother is dead")
     t:Until(function() return liveEggs() == 0 end, 4000, "the eggs died with her")
     t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Killed") == 1, "journal: the Mother killed")
@@ -2456,9 +2542,9 @@ T.Add("act2_nest", function(t)
     pcall(Osi.DialogRequestStopForDialog, "SM_NestVoices", h)
     t:Wait(800)
     -- the choice: burn
-    Osi.GlobalSetFlag("SM_NestBurn")
+    local mark = #cur.ev Osi.GlobalSetFlag("SM_NestBurn")
     t:Wait(3000)
-    NoFightAfter(t, "the burn")
+    NoFightAfter(t, "the burn", mark)
     t:Check(Osi.GlobalGetFlag("SM_NestDone") == 1, "the nest's fate decided")
     t:Check(Osi.HasActiveStatus(h, "SM_NEST_BURN") == 1, "the gift of the burned nest")
     t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Burn") == 1, "journal: nest burned, closed")
@@ -2509,9 +2595,9 @@ T.Add("act2_crown", function(t)
     for _, it in ipairs(Ext.GetCharacter(h):GetInventoryItems()) do if Ext.GetItem(it).StatsId == "ARM_SM_ChitinCrown" then pcall(Osi.CharacterUnequipItem, h, it) pcall(Osi.ItemRemove, it) end end
     t:Wait(500)
     t:Check(CrownCount(h) == 0, "no crown before the choice")
-    Osi.GlobalSetFlag("SM_NestCrown")
+    local mark = #cur.ev Osi.GlobalSetFlag("SM_NestCrown")
     t:Wait(3000)
-    NoFightAfter(t, "the crown")
+    NoFightAfter(t, "the crown", mark)
     t:Check(Osi.GlobalGetFlag("SM_NestDone") == 1, "the nest's fate decided")
     t:Check(Osi.GlobalGetFlag("SM_QS_SM_Nest_Crown") == 1, "journal: crown, closed")
     t:Check(CrownCount(h) == 1, "one Chitin Crown in the inventory (" .. CrownCount(h) .. ")")
@@ -3122,11 +3208,11 @@ T.Add("demo_nest", function(t)
     v.VoiceTalked = true
     if DialogsOpen() then pcall(Osi.DialogRequestStopForDialog, "SM_NestVoices", h) t:Wait(1000) end
     DemoDialog(t, "SM_NestVoices", voice, "demo_nest_voices", true)
-    Osi.GlobalSetFlag("SM_NestBurn")
+    local mark = #cur.ev Osi.GlobalSetFlag("SM_NestBurn")
     t:Wait(2500)
     t:Shot("demo_nest_burn")
     t:Check(Osi.HasActiveStatus(h, "SM_NEST_BURN") == 1, "the nest burned: its gift on the heir")
-    NoFightAfter(t, "the burn")
+    NoFightAfter(t, "the burn", mark)
     t:Note(string.format("SUMMARY nest: %d hero turns, shadows fallen %d, below 30%% %d, hero lowest %d%%, hero %s, larvae %d, eaten %d", rounds, fallen, cur.demoWounded or 0, cur.demoHeroLow or 100, HpLine(h), larvae, eaten))
     DemoEnd(t, died)
 end)

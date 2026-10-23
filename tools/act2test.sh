@@ -1,6 +1,6 @@
 #!/bin/sh
 # Act 2 tests at the real place (user 2026-10-21): the game up, the party on Reaper's Coast, then the nest tests there.
-# Order: act2_nest -> act2_crown -> act2_reload_a (fight left running) -> quick save (F5) + quick load (F8) -> act2_reload_b.
+# Order: nest_egg_script -> act2_nest -> act2_crown -> act2_reload_a (fight left running) -> quick save (F5) + quick load (F8) -> act2_reload_b.
 #   sh tools/act2test.sh            BUILD=1 – build first; CLOSE=1 – close the game after
 # Exit code: 1 if any test failed (the later ones still run), 2 if the game/build/load did not come up, 3 – a test stalled (no log line for 90 s).
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
@@ -22,7 +22,7 @@ mvsaves() {
 trap 'mvsaves; rm -f "$MARK"; [ -n "$CLOSE" ] && { taskkill //IM EoCApp.exe //F >/dev/null 2>&1; powershell -NoProfile -ExecutionPolicy Bypass -File tools/testenv.ps1 off >/dev/null; }' EXIT
 # A stalled test (intest.sh exit 3: no log line for STALL_SECS) ends the whole run: the frame and the evidence are already saved.
 it() { BUILD= CLOSE= sh tools/intest.sh "$1"; r=$?; [ $r -eq 3 ] && exit 3; [ $r -ne 0 ] && FAILED=1; return 0; }
-for T in act2_nest act2_crown; do
+for T in nest_egg_script act2_nest act2_crown; do
   it $T
 done
 it act2_reload_a

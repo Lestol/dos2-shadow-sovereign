@@ -11,7 +11,9 @@
 -- Flags (Global, kept in the save): SM_NestHint, SM_NestKael (Kael was in the army – his lines in the dialog),
 -- SM_NestCrown / SM_NestBurn (the choice), SM_NestDone.
 local QUEEN = "187c09ee-edeb-4246-89bf-89aae0d77244"  -- Creatures_Voidwoken_GiantInsect_Dominator_A
-local EGG = "67507ec5-97ee-4c90-a629-a751a8238bfb"    -- NAT_Voideggs_Big_A (a character: it can be hit)
+-- NAT_Voideggs_Big_A (a character: it can be hit) without its vanilla hatching script (build.js NEST_EGG_TEMPLATE):
+-- the vanilla egg hatches a vanilla voidling in a fight, one came up after the Mother's death and started a new fight
+local EGG = SM.NestEggTemplate or "67507ec5-97ee-4c90-a629-a751a8238bfb"
 local LARVA = "1c1ca5fc-19c1-4a52-af88-8ee346d72cfe"  -- Creatures_Voidwoken_Drillworm_A_Hatchling_ABC
 -- The southern tip of Reaper's Coast: a slope with ruins and slime by the sea, nobody within 50 m (scouted in game
 -- 2026-10-21, shots/act2). Other maps have no nest.
@@ -99,7 +101,7 @@ local function StartFight(owner)
     local v = V()
     local p = Spot(owner)
     if p == nil or v.Fight or v.Dead or Done() then return end
-    v.Fight, v.Larvae, v.Turn, v.Voice = true, {}, 0, 0
+    v.Fight, v.Larvae, v.Turn, v.Voice, v.Fed = true, {}, 0, 0, 0
     -- She is huge: the nest's centre among the eggs may have no room for her – try around it, then by the heir.
     local q
     local tries = { { 0, 0 }, { 0, 6 }, { 6, 0 }, { 0, -6 }, { -6, 0 } }
@@ -210,7 +212,8 @@ SM.NestEat = Eat
 local function Feed(owner, shadow)
     local v = V()
     local q = v.Queen
-    if not Alive(q) or Osi.GetDistanceTo(q, shadow) == nil or Osi.GetDistanceTo(q, shadow) > FEED_DIST then return false end
+    local d = SM.PosDist(q, shadow)  -- by positions: GetDistanceTo lags for a shadow just moved
+    if not Alive(q) or d == nil or d > FEED_DIST then return false end
     local ch = Ext.GetCharacter(q)
     v.Fed = (v.Fed or 0) + 1
     if ch and ch.Stats and ch.Stats.MaxVitality > 0 and v.Fed <= FEED_MAX then
@@ -326,9 +329,9 @@ local function QueenTurn(owner)
     if k and v.Turn == 2 then Bark(k, "kael_nest2") end
 end
 
--- The brood dies with her: vanilla voidlings of the Voidwoken that come up at the nest (a voidling at the nest's centre
--- started a new fight after the burn, 2026-10-22 – not one of ours, faction RC_Voidwoken, no tags) leave; at the
--- outcome the larvae too. Our army, the voices and the heir stay.
+-- The brood dies with her: at the outcome the larvae leave. Vanilla voidlings (faction RC_Voidwoken) at the nest leave
+-- too: the nest's eggs were vanilla eggs that hatch them in a fight (GEN_Voidegg, fixed by NEST_EGG_TEMPLATE), and a
+-- save made mid-fight before the fix still holds such eggs. Our army, the voices and the heir stay.
 local SWEEP_DIST = 18
 local function SweepBrood(owner, larvae)
     local p = Spot(owner)
@@ -456,7 +459,7 @@ local function Outcome(owner)
     end
     if v.VoiceNpc and SM.Exists(v.VoiceNpc) then Osi.PlayEffect(v.VoiceNpc, "SM_FX_Emerge", "") pcall(Osi.SetOnStage, v.VoiceNpc, 0) end
     pcall(SweepBrood, owner, true)
-    v.SweepAfter = 20  -- sweeps for 30 s more (the voidling came up a moment after the burn, trigger not isolated)
+    v.SweepAfter = 20  -- sweeps for 30 s more (an old save's vanilla egg may still be hatching)
     Osi.TimerLaunch(POLL, 1500)
     SM.Log("nest choice", Osi.GlobalGetFlag("SM_NestCrown") == 1 and "crown" or "burn")
 end

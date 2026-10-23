@@ -419,7 +419,17 @@ const KAEL_TEMPLATE = uuidFrom('kael:template');
 }
 
 // Act 1 NPCs with a dialog of their own (same recipe as Kael): brother Korvin and Oddo the Chronicler.
-const npcTemplate = (key, base, nameRu, dialog, icon) => {
+// The vanilla Voidwoken egg (NAT_Voideggs_Big_A) runs GEN_Voidegg.charScript: in a fight it hatches a vanilla voidling
+// (faction RC_Voidwoken) on its 2nd turn or when hit, and joins any fight a player starts within 12 m. Our eggs must not:
+// a voidling hatched after the Brood Mother's death started a new fight after the burn (2026-10-22, test nest_egg_script).
+const VOIDEGG_SCRIPT = 'd965e612-5ae9-4637-81e7-5e0f89b7b1a1';
+const dropScript = (n, uuid) => {
+  const at = n.indexOf(`value="${uuid}"`);
+  if (at < 0) throw new Error('script not in the template: ' + uuid);
+  const start = n.lastIndexOf('<node id="Script">', at);
+  return n.slice(0, start) + n.slice(start + cutNode(n.slice(start)).length);
+};
+const npcTemplate = (key, base, nameRu, dialog, icon, edit) => {
   const tpl = uuidFrom(key + ':template');
   const nameH = handleFrom(key + ':name');
   strings.push({ handle: nameH, text: nameRu, key: key + ':name' });
@@ -431,6 +441,7 @@ const npcTemplate = (key, base, nameRu, dialog, icon) => {
   n = n.replace(/<attribute id="DefaultDialog" type="22" value="[^"]*" \/>\n?/, '');
   n = n.replace(/(<attribute id="DisplayName" type="28"[^>]*\/>)/, `$1\n\t\t\t\t\t<attribute id="DefaultDialog" type="22" value="${dialog}" />`);
   if (icon) n = setAttr(n, 'Icon', icon);  // the portrait in the dialog window
+  if (edit) n = edit(n);
   for (const must of [nameH, dialog, tpl, icon || '']) if (!n.includes(must)) throw new Error(`${key} template: ${must} not set`);
   templates += n + '\n';
   return tpl;
@@ -439,7 +450,18 @@ const KORVIN_TEMPLATE = npcTemplate('korvin', '7212fd4c-a5ec-42ef-b637-9b1d72da5
 const ODDO_TEMPLATE = npcTemplate('oddo', MERCHANT_BASE, LORE.ACT1.ODDO.name[0], 'SM_Oddo');
 // Act 2: the voices of the eaten speak from the last egg of the dead nest (Act2.lua spawns it after the fight) – a man
 // model, even shadow-skinned, did not read as «voices from the chitin» (user 2026-10-21).
-const NEST_VOICE_TEMPLATE = npcTemplate('nestvoice', '67507ec5-97ee-4c90-a629-a751a8238bfb', LORE.ACT2.VOICES.name[0], 'SM_NestVoices', 'Portrait_Env_Egg_Spider_A');
+const NEST_VOICE_TEMPLATE = npcTemplate('nestvoice', '67507ec5-97ee-4c90-a629-a751a8238bfb', LORE.ACT2.VOICES.name[0], 'SM_NestVoices', 'Portrait_Env_Egg_Spider_A', (n) => dropScript(n, VOIDEGG_SCRIPT));
+// The nest's eggs (Act2.lua): the vanilla egg without its hatching script – only the Brood Mother's turn hatches them.
+const NEST_EGG_TEMPLATE = (() => {
+  const tpl = uuidFrom('nestegg:template');
+  let n = cutNode(vanillaNode('67507ec5-97ee-4c90-a629-a751a8238bfb'));
+  n = setAttr(n, 'MapKey', tpl);
+  n = setAttr(n, 'Name', 'SM_nestegg');
+  n = dropScript(n, VOIDEGG_SCRIPT);
+  if (!n.includes(tpl) || n.includes(VOIDEGG_SCRIPT)) throw new Error('nest egg template not made');
+  templates += n + '\n';
+  return tpl;
+})();
 
 // Own 3D weapon models (tools/weaponforge.js): textures, material and visual banks, and an item root template per
 // model – a clone of the vanilla weapon template with our visual. gengear.js points the item at it.
@@ -887,7 +909,7 @@ write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-
   `SM.ArmyMenu = { Dialog = "${ARMY_DIALOG}", Slots = { ${Array.from({ length: ARMY_SLOTS }, (_, i) => '"' + handleFrom('dlg:army_slot_' + (i + 1)) + '"').join(', ')} } }\n` +
   `SM.KaelTemplate = "${KAEL_TEMPLATE}"\n` +
   `SM.KorvinTemplate = "${KORVIN_TEMPLATE}"\nSM.OddoTemplate = "${ODDO_TEMPLATE}"\n` +
-  `SM.NestVoiceTemplate = "${NEST_VOICE_TEMPLATE}"\nSM.CrownHeal = ${LORE.ACT2.CROWN_HEAL}  -- Act2.lua\n` +
+  `SM.NestVoiceTemplate = "${NEST_VOICE_TEMPLATE}"\nSM.NestEggTemplate = "${NEST_EGG_TEMPLATE}"\nSM.CrownHeal = ${LORE.ACT2.CROWN_HEAL}  -- Act2.lua\n` +
   `SM.PageTemplates = { ${LORE.ACT1.PAGES.map((p) => '"' + uuidFrom('lore:Page' + p.n) + '"').join(', ')} }  -- act 1 quest items\n` +
   'SM.DlgHandles = {\n' + Object.entries(DLG_DYNAMIC).map(([k, h]) => `    ${k} = "${h}",`).join('\n') + '\n}\n' +
   // «Наследие» (Legacy.lua): its description handle and the gifts it lists (status, name and description handles).

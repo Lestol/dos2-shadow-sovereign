@@ -173,6 +173,7 @@ local function GivePage(owner, n)
     if Osi.GlobalGetFlag("SM_PageHave_" .. n) == 1 or Osi.GlobalGetFlag("SM_PageDone_" .. n) == 1 then return false end
     Osi.ItemTemplateAddTo(SM.PageTemplates[n], owner, 1, 1)
     Osi.GlobalSetFlag("SM_PageHave_" .. n)
+    SM.Quest("SM_Pages", "SM_Pages_Start")  -- the journal tells where the rest come from
     SM.Log("page found", n)
     return true
 end
@@ -347,17 +348,49 @@ end
 
 -- ---------- pages ----------
 -- A shadow rank-up (Ranks.lua) may bring back a page: pages 1–6 in order, at most two per act reached.
-function SM.OnRankUp(owner)
-    if Osi.GlobalGetFlag("SM_OddoJoined") == 0 then return end
+-- found/given count all 7 (the letter too); room = pages 1–6 the shadows may still remember in the lands reached.
+local function PageState()
     local act = 1
     for n = 1, 4 do if Osi.GlobalGetFlag("SM_LoreAct_" .. n) == 1 then act = n end end
-    local found = 0
-    for n = 1, 6 do if Osi.GlobalGetFlag("SM_PageHave_" .. n) == 1 or Osi.GlobalGetFlag("SM_PageDone_" .. n) == 1 then found = found + 1 end end
-    if found >= math.min(6, act * 2) then return end
+    local found, given, articles = 0, 0, 0
+    for n = 1, PAGES do
+        local done = Osi.GlobalGetFlag("SM_PageDone_" .. n) == 1
+        if done or Osi.GlobalGetFlag("SM_PageHave_" .. n) == 1 then
+            found = found + 1
+            if n <= 6 then articles = articles + 1 end
+        end
+        if done then given = given + 1 end
+    end
+    return found, given, math.max(0, math.min(6, act * 2) - articles), articles
+end
+SM.PageState = PageState
+
+-- «ещё N в этих землях» / «следующие – в новых землях» / «найдены все»
+local function PagesLeft()
+    local found, _, room, articles = PageState()
+    if found >= PAGES or articles >= 6 then return SM.T("pages_all") end
+    if room > 0 then return SM.T("pages_here", room) end
+    return SM.T("pages_later")
+end
+
+function SM.OnRankUp(owner)
+    if Osi.GlobalGetFlag("SM_OddoJoined") == 0 then return end
+    local _, _, room, articles = PageState()
+    if articles >= 6 then return end
+    if room <= 0 then SM.Notify(owner, SM.T("page_slip")) return end
     for n = 1, 6 do
-        if GivePage(owner, n) then SM.Notify(owner, SM.T("page_found")) return end
+        if GivePage(owner, n) then SM.Notify(owner, SM.T("page_found", (PageState()))) return end
     end
 end
+
+-- Oddo's answer «Где искать страницы?»: the rule (texts act1.js pages_where) and the count, rewritten before he speaks.
+local function PagesWhere()
+    local found, given = PageState()
+    local text = SM.T("pages_where") .. "<br><br>" .. SM.T("pages_tally", found, given, PagesLeft())
+    if SM.DlgHandles and SM.DlgHandles.od_a_where then pcall(Ext.L10N.CreateTranslatedStringHandle, SM.DlgHandles.od_a_where, text) end
+    return text
+end
+SM.PagesWhere = PagesWhere
 
 local function HandOverPage(owner, n)
     if Osi.GlobalGetFlag("SM_PageDone_" .. n) == 1 then return end
@@ -368,6 +401,7 @@ local function HandOverPage(owner, n)
     local done = 0
     for i = 1, PAGES do done = done + Osi.GlobalGetFlag("SM_PageDone_" .. i) end
     if done == PAGES then SM.Quest("SM_Pages", "SM_Pages_Done", true) end
+    SM.Notify(owner, SM.T("page_given", done))
     SM.LegacyRefreshSoon(owner)
     SM.Log("page handed over", n)
 end
@@ -405,6 +439,11 @@ Ext.RegisterOsirisListener("GlobalFlagSet", 1, "after", function(flag)
             Osi.TimerLaunch(OUTCOME, 1500)
         elseif flag == "SM_PagesQuest" then
             SM.Quest("SM_Pages", "SM_Pages_Start")
+        elseif flag == "SM_PagesWhere" then
+            Osi.GlobalClearFlag(flag)
+            SM.Quest("SM_Pages", "SM_Pages_Start")
+            local found, given = PageState()
+            SM.Notify(owner, SM.T("pages_count", found, given, PagesLeft()))
         else
             local n = tonumber(string.match(flag, "^SM_PageGive_(%d)$"))
             if n then Osi.GlobalClearFlag(flag) HandOverPage(owner, n) end
@@ -427,7 +466,7 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
         elseif timer == "SM_OddoFirstTalk" then
             local g = V().OddoTalk
             V().OddoTalk = nil
-            if g and Alive(g) then Chronicle(owner) Osi.Proc_StartDialog(0, "SM_Oddo", g, owner) end
+            if g and Alive(g) then Chronicle(owner) pcall(PagesWhere) Osi.Proc_StartDialog(0, "SM_Oddo", g, owner) end
         end
     end)
     if not ok then SM.Log("act1 error:", err) end
@@ -436,7 +475,7 @@ end)
 Ext.RegisterOsirisListener("DialogStarted", 2, "before", function(dialog, inst)
     if dialog ~= "SM_Oddo" then return end
     local owner = SM.Customer()
-    if owner then pcall(Chronicle, owner) end
+    if owner then pcall(Chronicle, owner) pcall(PagesWhere) end
 end)
 
 -- «Переписать начисто»: the heal is in the stats; the afflictions are erased here.

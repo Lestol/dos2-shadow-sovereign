@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- The torn pages of the Code are explained in the game (player question on Nexus): the journal says they are not on the map, your shadows remember them on rank-up (veteran 30 victories, named 60), at most two per land, the 7th is in the lantern, and that they are optional. Oddo has a new topic "Where do I find the pages?" with the count and how many are left in these lands; notifications show "found N of 7" and tell you when a rank-up brings no page.
 - Each class set now shows a single status icon (on you and on your shadows) instead of 3–4 identical ones; its tooltip lists everything the worn pieces give and the next bonus, without repeating the stats the game already shows.
 - Brother Korvin and the Brood Mother strike the heir too: the lantern beam hits you every Korvin turn and its flare burns you up close; the Brood Mother lashes you with her tail or spits acid. Expect to lose a good part of your health.
 - No more stray fight after burning the nest: the nest eggs no longer hatch voidlings late in the fight.

@@ -1565,6 +1565,121 @@ T.Add("korvin_wander", function(t)
 end)
 
 -- 1.5.5: Oddo holds his quill (gone with him, never loot); with him on the field every 4th victory counts double.
+-- Where are the torn pages? (Nexus question 2026-10-23: the game never said.) A rank-up brings a page with the count,
+-- a rank-up over the land's limit says the scrap slipped away, Oddo's topic «Где искать страницы?» tells the rule and
+-- the count. The story flags, the roster and the inventory are put back. PAGES_CLICK=1: wait for the player to pick
+-- the topic (intest.sh shoots pages_dlg_hub, a click on the line, then pages_dlg_answer).
+T.Add("pages_hint", function(t)
+    local h = t:Host()
+    local FLAGS = { "SM_OddoJoined", "SM_PagesQuest", "SM_QS_SM_Pages_Start", "SM_QA_SM_Pages", "SM_LoreAct_1", "SM_LoreAct_2", "SM_LoreAct_3", "SM_LoreAct_4" }
+    for n = 1, 7 do FLAGS[#FLAGS + 1] = "SM_PageHave_" .. n FLAGS[#FLAGS + 1] = "SM_PageDone_" .. n end
+    local saved = {}
+    for _, f in ipairs(FLAGS) do saved[f] = Osi.GlobalGetFlag(f) end
+    local roster = {}
+    for i, r in ipairs(SM.Vars().Shadows[h] or {}) do roster[i] = r end
+    local pages = {}
+    for n = 1, 7 do pages[n] = Osi.ItemTemplateIsInPartyInventory(h, SM.PageTemplates[n], 0) or 0 end
+    local notes = {}
+    local notify = SM.Notify
+    SM.Notify = function(c, text, kind) notes[#notes + 1] = text return notify(c, text, kind) end
+    local made, oddoAdded = {}, nil
+    local ok, err = pcall(function()
+        for _, d in ipairs({ "SM_Oddo", "SM_ArmyMenu" }) do pcall(Osi.DialogRequestStopForDialog, d, h) end
+        pcall(Osi.CharacterSetFightMode, h, 0, 1)
+        -- act 1 reached, Oddo with the army, the letter given, no article found yet
+        Osi.GlobalSetFlag("SM_OddoJoined")
+        for n = 1, 4 do Osi.GlobalClearFlag("SM_LoreAct_" .. n) end
+        Osi.GlobalSetFlag("SM_LoreAct_1")
+        for n = 1, 6 do Osi.GlobalClearFlag("SM_PageHave_" .. n) Osi.GlobalClearFlag("SM_PageDone_" .. n) end
+        Osi.GlobalClearFlag("SM_PageHave_7") Osi.GlobalSetFlag("SM_PageDone_7")
+        -- a fresh plain shadow to rank up
+        local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = SM.Level(h), dist = 4, angle = 150 })
+        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse")
+        local before = {}
+        for _, g in ipairs(SM.LiveShadows(h)) do before[g] = true end
+        SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0)
+        local g = t:Until(function() for _, x in ipairs(SM.LiveShadows(h)) do if not before[x] then return x end end end, 5000, "the new shadow")
+        made[#made + 1] = g
+        local _, rec = SM.RecOf(g)
+        t:Need(rec ~= nil and rec.Unique == nil, "a plain shadow of the army")
+        local function rankUp(rank)
+            local n0 = #notes
+            rec.Rank, rec.Kills = rank, SM.RANK_KILLS[rank + 1] - 1
+            SM.AddKill(g)
+            t:Wait(300)
+            local got = {}
+            for i = n0 + 1, #notes do got[#got + 1] = notes[i] end
+            return table.concat(got, " | ")
+        end
+        local s1 = rankUp(0)
+        t:Check(Osi.GlobalGetFlag("SM_PageHave_1") == 1, "veteran: page I remembered")
+        t:Check(string.find(s1, SM.T("page_found", 2), 1, true) ~= nil, "notification with the count: " .. s1)
+        t:Check(Osi.GlobalGetFlag("SM_QS_SM_Pages_Start") == 1, "the journal entry opens with the first page")
+        -- each notification is shown SM.NotifyRepeat times: the rank line first, the page after it
+        t:Wait(5000) t:Shot("pages_found") t:Wait(9000)
+        local s2 = rankUp(1)
+        t:Check(Osi.GlobalGetFlag("SM_PageHave_2") == 1, "named: page II remembered")
+        t:Check(string.find(s2, SM.T("page_found", 3), 1, true) ~= nil, "found 3 of 7: " .. s2)
+        t:Wait(18000)
+        local s3 = rankUp(0)
+        t:Check(Osi.GlobalGetFlag("SM_PageHave_3") == 0, "act 1 gives no third article")
+        t:Check(string.find(s3, SM.T("page_slip"), 1, true) ~= nil, "the scrap slipped away: " .. s3)
+        t:Wait(5000) t:Shot("pages_slip") t:Shot("pages_slip2")
+        -- Oddo's topic
+        local tally = SM.PagesWhere()
+        t:Check(string.find(tally, SM.T("pages_tally", 3, 1, SM.T("pages_later")), 1, true) ~= nil, "Oddo's answer counts 3 found, 1 given, the next in new lands")
+        Osi.GlobalSetFlag("SM_LoreAct_2")
+        t:Check(string.find(SM.PagesWhere(), SM.T("pages_here", 2), 1, true) ~= nil, "a new land: 2 more there")
+        local n0 = #notes
+        Osi.GlobalSetFlag("SM_PagesWhere") t:Wait(500)
+        t:Check(Osi.GlobalGetFlag("SM_PagesWhere") == 0, "the answer flag is taken back")
+        t:Check(notes[n0 + 1] == SM.T("pages_count", 3, 1, SM.T("pages_here", 2)), "the answer notifies the count: " .. tostring(notes[n0 + 1]))
+        local s4 = rankUp(0)
+        t:Check(Osi.GlobalGetFlag("SM_PageHave_3") == 1, "act 2: page III")
+        -- the dialog on screen
+        local oddo
+        for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "ODDO" then oddo = e end end
+        if oddo == nil then
+            oddoAdded = { Template = SM.OddoTemplate, Name = SM.T("oddo"), Level = SM.Level(h), Type = "NECRO", Elite = true, Unique = "ODDO" }
+            SM.AddToRoster(h, oddoAdded)
+            for _, e in ipairs(SM.ArmyList(h)) do if e.Rec == oddoAdded then oddo = e end end
+        end
+        if not oddo.Summon then SM.SummonOne(h, oddo.Rec) t:Wait(2000) for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "ODDO" then oddo = e end end end
+        t:Need(oddo.Summon ~= nil, "Oddo on the field")
+        local x, y, z = Osi.GetPosition(h)
+        Osi.TeleportToPosition(oddo.Summon, x + 1.8, y, z + 0.6, "", 0, 0)
+        Osi.GlobalSetFlag("SM_OddoMet")
+        t:Wait(800)
+        local d0 = t:Events("dialog")
+        Osi.Proc_StartDialog(0, "SM_Oddo", oddo.Summon, h)
+        t:Until(function() return t:Events("dialog") > d0 end, 5000, "Oddo's dialog opens")
+        t:Wait(1500)
+        t:Shot("pages_dlg_hub")
+        local okc, click = pcall(Ext.LoadFile, "ShadowSovereign_click.txt")
+        if okc and click ~= nil and click ~= "" then
+            local n1 = #notes
+            local picked = t:Soon(function() for i = n1 + 1, #notes do if string.find(notes[i], SM.T("pages_count", 4, 1, ""), 1, true) then return true end end end, 90000)
+            t:Check(picked, "the topic picked in the dialog notifies the count")
+            t:Wait(1200)
+            t:Shot("pages_dlg_answer")
+        end
+        pcall(Osi.DialogRequestStopForDialog, "SM_Oddo", h)
+        t:Wait(1000)
+    end)
+    SM.Notify = notify
+    for _, g in ipairs(made) do pcall(SM.DismissOne, h, g) end
+    if oddoAdded then for _, e in ipairs(SM.ArmyList(h)) do if e.Rec == oddoAdded and e.Summon then pcall(SM.DismissOne, h, e.Summon) end end end
+    t:Wait(800)
+    SM.Vars().Shadows[h] = roster
+    for n = 1, 7 do
+        local now = Osi.ItemTemplateIsInPartyInventory(h, SM.PageTemplates[n], 0) or 0
+        if now > pages[n] then pcall(Osi.ItemTemplateRemoveFrom, SM.PageTemplates[n], h, now - pages[n]) end
+    end
+    for f, v in pairs(saved) do if v == 1 then Osi.GlobalSetFlag(f) else Osi.GlobalClearFlag(f) end end
+    if not ok then error(err, 0) end
+end)
+
 T.Add("oddo_quill", function(t)
     local h = t:Host()
     local function oddo() for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "ODDO" then return e end end end
@@ -1686,7 +1801,7 @@ end)
 -- Messages stay long enough to read: a doubled notification, a story message box (look at the shots).
 T.Add("notify_look", function(t)
     local h = t:Host()
-    SM.Notify(h, SM.T("page_found"))
+    SM.Notify(h, SM.T("page_found", 3))
     t:Wait(3000) t:Shot("notify_3s")
     t:Wait(6000) t:Shot("notify_9s")
     t:Wait(6000) t:Shot("notify_15s")

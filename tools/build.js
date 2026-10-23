@@ -350,7 +350,6 @@ for (const [k, t] of Object.entries(LORE.ACT1.BARKS)) LUA_TEXT[k] = t[0];
 LUA_TEXT.oddo = LORE.ACT1.ODDO.name[0];
 Object.assign(LUA_TEXT, {
   lantern_note: 'Теневой торговец прислушивается: «Слышите? Скрип пера. У форта, на берегу, бродит магистр с фонарём. В фонаре – один из наших»',
-  page_found: 'Тень вспомнила обрывок чужой памяти: вырванную страницу Устава',
   unique_nobanish: '*%s не уйдёт: его история не окончена.*',
   chron_empty: 'Хроника войска, том первый. Пока пусто. Сноска: войско, которое ничего не совершило, – это просто толпа.',
   chron_head: 'Хроника войска. *Оддо листает страницы.* Записано:', chron_line: '%s – побед: %d',
@@ -816,7 +815,6 @@ for (const p of LORE.ACT1.PAGES) if (p.gift) { en['SM_PAGE_' + p.n + '_DisplayNa
 en['lua:oddo'] = LORE.ACT1.ODDO.name[1];
 Object.assign(en, {
   'lua:lantern_note': 'The shadow merchant listens: "Do you hear it? The scratch of a quill. A magister with a lantern wanders the shore by the fort. One of ours is inside"',
-  'lua:page_found': 'A shadow remembered a scrap of someone else\'s memory: a torn page of the Code',
   'lua:unique_nobanish': '*%s will not leave: his story is not over.*',
   'lua:chron_empty': 'Chronicle of the army, volume one. Empty so far. Footnote: an army that has done nothing is just a crowd.',
   'lua:chron_head': 'Chronicle of the army. *Oddo turns the pages.* Recorded:', 'lua:chron_line': '%s – victories: %d',

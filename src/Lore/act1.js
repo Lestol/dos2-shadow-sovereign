@@ -21,6 +21,17 @@ const BARKS = {
   lantern_beam: ['*Луч фонаря бьёт в наследника!*', '*The lantern beam strikes the heir!*'],
   korvin_beam: ['Свет дозора – на нарушителя! Пункт четыре!', 'The light of the Watch on the offender! Clause four!'],
   lantern_scorch: ['*Свет фонаря жжёт тень!*', '*The lantern light burns the shadow!*'],
+  // torn pages (Act1.lua): counts in the notifications and in Oddo's answer «Где искать страницы?»
+  page_found: ['Тень вспомнила обрывок чужой памяти: вырванную страницу Устава (найдено %d из 7)', 'A shadow remembered a scrap of someone else\'s memory: a torn page of the Code (found %d of 7)'],
+  page_slip: ['Тень что-то вспомнила, но обрывок ускользнул: в этих землях страниц Устава больше нет', 'A shadow remembered something, but the scrap slipped away: there are no more pages of the Code in these lands'],
+  page_given: ['Оддо подшил страницу в Устав (отдано %d из 7)', 'Oddo bound the page into the Code (given %d of 7)'],
+  pages_count: ['Страницы Устава: найдено %d из 7, отдано Оддо %d. %s', 'Pages of the Code: found %d of 7, given to Oddo %d. %s'],
+  pages_here: ['В этих землях тени вспомнят ещё %d.', 'In these lands the shadows will remember %d more.'],
+  pages_later: ['В этих землях больше нет: следующие – в новых землях.', 'No more in these lands: the next ones are in new lands.'],
+  pages_all: ['Найдены все.', 'All found.'],
+  pages_where: ['*Оддо возмущённо стучит пером по колену.* Не там. Не в земле, не в сундуках и не под камнями. Страницы вспоминают ваши тени, когда растут в ранге: ветеран – тридцать побед, тень с именем – шестьдесят. Сноска: память – не колодец, одна земля отдаёт не больше двух страниц. Остальные – дальше по дороге. Седьмая была со мной в фонаре. *Перелистывает.* И нет, это не обязанность. Это просьба. Каждая страница – пункт Устава на вас, а собранные откроют у теневого торговца вещи рати посерьёзнее.',
+    '*Oddo taps his quill on his knee, offended.* Not there. Not in the ground, not in chests and not under stones. Your shadows remember the pages when they rise in rank: a veteran at thirty victories, a named shadow at sixty. Footnote: memory is not a well, one land gives up no more than two pages. The rest are further down the road. The seventh was in the lantern with me. *He turns a page.* And no, this is not a duty. It is a request. Each page puts an article of the Code on you, and enough of them open the host\'s more serious gear at the shadow merchant.'],
+  pages_tally: ['*Сверяется с описью.* Найдено: %d из 7. Подшито в Устав: %d. %s', '*He checks the inventory.* Found: %d of 7. Bound into the Code: %d. %s'],
 };
 
 // Korvin: speaker 0. He meets the heir out of combat; «fight» answers set SM_KorvinFight (Lua starts the fight).
@@ -111,6 +122,9 @@ const ODDO = {
       od_a_pages: { s: 0, next: 'HUB', set: [['SM_PagesQuest', true]],
         t: ['Из моего Устава вырваны страницы. Семь. Я помню, что они были, но не помню, что на них. Странное чувство: будто читаешь собственную жизнь с дырками. Тени, что прожили долго, цепляются за обрывки. Когда ваши тени набираются опыта и вспоминают своё, вспоминают и чужое. Несите мне всё, что найдёте.',
             'Pages have been torn from my Code. Seven. I remember they were there, but not what was on them. A strange feeling: like reading your own life with holes in it. Shadows that have lived long cling to scraps. When your shadows grow seasoned and remember their own past, they remember other things too. Bring me everything you find.'] },
+      // Rewritten by Lua before the dialog opens (the count of pages, Act1.lua PagesWhere); the answer also notifies it.
+      od_q_where: { s: 1, next: ['od_a_where'], t: ['Где искать страницы?', 'Where do I find the pages?'] },
+      od_a_where: { s: 0, next: 'HUB', dynamic: true, set: [['SM_PagesQuest', true], ['SM_PagesWhere', true]], t: BARKS.pages_where },
       od_q_chronicle: { s: 1, next: ['od_a_chronicle'], t: ['Что пишешь о моём войске?', 'What are you writing about my army?'] },
       // Rewritten by Lua before the dialog opens (the army's veterans and named shadows, Act1.lua OddoChronicle).
       od_a_chronicle: { s: 0, next: 'HUB', dynamic: true,
@@ -170,7 +184,7 @@ const JOURNAL = {
   OBJECTIVES: {
     SM_Obj_FindLantern: ['Найдите магистра с фонарём: он бродит на берегу у форта.', 'Find the magister with the lantern: he wanders the shore by the fort.'],
     SM_Obj_FreeOddo: ['Отберите у брата Корвина фонарь с тенью летописца.', 'Take the lantern with the chronicler\'s shadow from Brother Korvin.'],
-    SM_Obj_FindPages: ['Ищите вырванные страницы Устава: их помнят тени, получившие ранг, и сильные враги.', 'Look for the torn pages of the Code: shadows that gain a rank remember them, and so do strong enemies.'],
+    SM_Obj_FindPages: ['Растите тени в ранге: ветеран (30 побед) или тень с именем (60) вспоминает вырванную страницу Устава, не больше двух в каждой новой земле.', 'Raise your shadows in rank: a veteran (30 victories) or a named shadow (60) remembers a torn page of the Code, no more than two in each new land.'],
     SM_Obj_BringPage: ['Отдайте страницу Оддо.', 'Give the page to Oddo.'],
   },
   QUESTS: [
@@ -193,8 +207,8 @@ const JOURNAL = {
     ] },
     { id: 'SM_Pages', title: ['Вырванные страницы', 'The Torn Pages'], states: [
       { id: 'SM_Pages_Start', objective: 'SM_Obj_FindPages',
-        text: ['Из Устава Безмолвной рати, подлинника Оддо, вырваны семь страниц. Тени, что набираются опыта, вспоминают обрывки чужой памяти. Оддо просит приносить ему всё.',
-               'Seven pages have been torn from the Code of the Silent Host, Oddo\'s original. Shadows that grow seasoned remember scraps of others\' memories. Oddo asks me to bring him everything.'] },
+        text: ['Из Устава Безмолвной рати, подлинника Оддо, вырваны семь страниц. Искать их на земле бесполезно: страницы вспоминают мои тени, когда получают ранг (ветеран – 30 побед, тень с именем – 60). В каждой новой земле тени вспомнят не больше двух страниц, остальные – дальше по пути. Седьмая была в фонаре вместе с Оддо. Страницы необязательны, но каждая, отданная Оддо, – дар в «Наследии», а собранные открывают вторую ступень реликвий у теневого торговца. Сколько найдено – знает Оддо.',
+               'Seven pages have been torn from the Code of the Silent Host, Oddo\'s original. There is no use searching the ground for them: my shadows remember the pages when they gain a rank (veteran – 30 victories, named shadow – 60). In each new land the shadows recall no more than two pages, the rest lie further down the road. The seventh was in the lantern with Oddo. The pages are optional, but each one given to Oddo is a gift in the “Legacy”, and enough of them open the second tier of relics at the shadow merchant. Oddo knows how many are found.'] },
       { id: 'SM_Pages_Letter', objective: 'SM_Obj_FindPages',
         text: ['В фонаре вместе с Оддо была страница, написанная чужой рукой: письмо Семерым о том, где и когда будет Даэрон. Подпись – «А.». Оддо хранил его тысячу лет, не прочитав.',
                'In the lantern, along with Oddo, there was a page in a stranger\'s hand: a letter to the Seven saying where and when Daeron would be. Signed "A.". Oddo kept it for a thousand years without reading it.'] },

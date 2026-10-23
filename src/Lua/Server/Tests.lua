@@ -725,6 +725,9 @@ T.Add("native_skills", function(t)
     local h = t:Host()
     t:Level(10)
     t:Dismiss()
+    -- An empty army: the roster is sorted by power and Shadow Army raises only the strongest up to the cap, so a
+    -- level-8 mage behind the shadows left by earlier tests and demos never came back (the old 4/5 FAIL).
+    SM.Vars().Shadows[h] = {}
     local mage = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 8, dist = 3, angle = 200 })
     Osi.CharacterAddSkill(mage, "Projectile_Fireball", 0)
     Osi.CharacterAddSkill(mage, "Shout_Teleportation_Netherswap", 0)  -- filtered out (teleport)

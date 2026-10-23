@@ -345,6 +345,90 @@ const EN_SETS = {
 const setTextEn = (s) => `“${EN_SETS[s.key].name}” set (5 pieces): ` +
   Object.keys(s.bonus).map((n) => `${n} – ${EN_SETS[s.key].bonus[n]}`).join('; ') + '.';
 
+// Set statuses (genstatus.js, SetBonuses.lua): ONE visible status per set on the wearer and one on each shadow
+// (user note 2026-10-23: three or four equal set icons in a row, texts said everything twice). SMSET_<KEY>_<c> holds
+// the boosts of every bonus reached with c pieces worn (c = first bonus .. all pieces); only the one for the current
+// count is kept. SMSET_<KEY>_<c>_S is the same for the shadows. The tooltip lists the status's own boosts by itself,
+// so the description tells only what the engine does not show: Lua effects, the shadows' share on the wearer, hits,
+// the aura and the next bonus.
+const BONUS_TITLE = {
+  DUSK: ['Пробуждение', 'Awakening'], CRIMSON: ['Клятва рыцаря', 'Knight\'s Oath'],
+  SWARM: ['Пожиратель', 'Devourer'], SOVEREIGN: ['Владыка тьмы', 'Lord of Darkness'],
+};
+const STAT_TEXT = {  // [ru, en] for a boost value v
+  Summoning: (v) => [`+${v} Призывание`, `+${v} Summoning`], Leadership: (v) => [`+${v} Лидерство`, `+${v} Leadership`],
+  Memory: (v) => [`+${v} Память`, `+${v} Memory`], Initiative: (v) => [`+${v} Инициатива`, `+${v} Initiative`],
+  DamageBoost: (v) => [`урон +${v}%`, `damage +${v}%`], ArmorBoost: (v) => [`физическая броня +${v}%`, `Physical Armour +${v}%`],
+  LifeSteal: (v) => [`вампиризм +${v}%`, `Lifesteal +${v}%`], Movement: (v) => [`перемещение +${v / 100} м`, `movement +${v / 100}m`],
+  VitalityBoost: (v) => [`здоровье +${v}%`, `Vitality +${v}%`],
+};
+const HIT_TEXT = { SM_SHATTERED: ['раскалывают броню врага', 'shatter the enemy\'s armour'], POISONED: ['отравляют', 'poison'],
+  BLEEDING: ['вызывают кровотечение', 'cause bleeding'] };
+const AURA_TEXT_EN = (s) => (EN_SETS[s.key].aura || [])[1];
+const lcFirst = (t) => t[0].toLowerCase() + t.slice(1);
+const ucFirst = (t) => t[0].toUpperCase() + t.slice(1);
+const addBoosts = (into, b) => { for (const [k, v] of Object.entries(b || {})) into[k] = (into[k] || 0) + v; return into; };
+const statList = (b, lang) => Object.entries(b).map(([k, v]) => {
+  if (!STAT_TEXT[k]) throw new Error('set bonus: no text for ' + k);
+  return STAT_TEXT[k](v)[lang];
+});
+// What a group of bonuses gives beyond the status's own boosts: [ru, en] sentence lists.
+function bonusParts(s, tiers, withOwnStats, sep = ': ') {
+  const parts = [[], []];
+  const own = {}, shadow = {}, hits = [];
+  let arise = 0, army = 0, aura = null;
+  for (const n of tiers) {
+    const b = s.bonus[n];
+    addBoosts(own, b.monarch); addBoosts(shadow, b.shadow);
+    arise += b.arise || 0; army += b.army || 0;
+    if (b.onHit) hits.push(...b.onHit);
+    if (b.aura) aura = b.aura;
+  }
+  for (const lang of [0, 1]) {
+    const first = [];
+    if (withOwnStats) first.push(...statList(own, lang));
+    if (arise) first.push([`шанс пленения тени +${arise}%`, `shadow binding chance +${arise}%`][lang]);
+    if (army) first.push([`+${army} тень в войске`, `+${army} shadow in the army`][lang]);
+    if (first.length) parts[lang].push(ucFirst(first.join(', ')));
+    const sh = statList(shadow, lang);
+    if (hits.length) sh.push(hitPhrase(hits, lang));
+    if (sh.length) parts[lang].push([`Тени`, `Shadows`][lang] + sep + sh.join(', '));
+    if (aura) parts[lang].push([`Враги в ${aura.radius} м${sep}${lcFirst(aura.text).replace(/\.$/, '')}`,
+      `Enemies within ${aura.radius}m${sep}${AURA_TEXT_EN(s).replace(/\.$/, '')}`][lang]);
+  }
+  return parts;
+}
+const SET_STATUSES = [];  // { id, name: [ru, en], desc: [ru, en], boosts }
+const quote = (t, lang) => lang ? `“${t}”` : `«${t}»`;
+const hitPhrase = (hits, lang) => [`их удары `, `their hits `][lang] + hits.map((h, i) => [`с шансом ${h.chance}% ${HIT_TEXT[h.status][0]}`,
+  `${i ? '' : 'have '}a ${h.chance}% chance to ${HIT_TEXT[h.status][1]}`][lang]).join([' и ', ' and '][lang]);
+for (const s of SETS) {
+  const tiers = Object.keys(s.bonus).map(Number).sort((a, b) => a - b);
+  const all = s.pieces.length, es = EN_SETS[s.key], top = tiers[tiers.length - 1];
+  for (let c = tiers[0]; c <= all; c++) {
+    const reached = tiers.filter((n) => n <= c), next = tiers.find((n) => n > c);
+    const own = {}, shadow = {}, hits = [];
+    for (const n of reached) { addBoosts(own, s.bonus[n].monarch); addBoosts(shadow, s.bonus[n].shadow); if (s.bonus[n].onHit) hits.push(...s.bonus[n].onHit); }
+    const now = bonusParts(s, reached, false), later = next && bonusParts(s, [next], true, ' – ');
+    const desc = [0, 1].map((lang) => {
+      let text = now[lang].map((p) => p + '.').join(' ');
+      if (c >= top && text) text = quote(BONUS_TITLE[s.key][lang], lang) + (/^[^.]*:/.test(text) ? '. ' + text : ': ' + lcFirst(text));
+      if (later) {
+        const head = [`С ${next} вещами`, `With ${next} pieces`][lang] + (next === top ? ', ' + quote(BONUS_TITLE[s.key][lang], lang) : '');
+        text += (text ? ' ' : '') + head + ': ' + later[lang].map(lcFirst).join('; ') + '.';
+      }
+      return text;
+    });
+    SET_STATUSES.push({ id: `SMSET_${s.key}_${c}`, boosts: own,
+      name: [`Комплект «${s.name}»: ${c} из ${all}`, `“${es.name}” set: ${c} of ${all}`], desc });
+    if (Object.keys(shadow).length || hits.length) {
+      SET_STATUSES.push({ id: `SMSET_${s.key}_${c}_S`, boosts: shadow,
+        name: [`Комплект хозяина «${s.name}»: ${c} из ${all}`, `Master's “${es.name}” set: ${c} of ${all}`],
+        desc: [0, 1].map((lang) => ['Сила комплекта хозяина.', "The power of the master's set."][lang] + (hits.length ? ' ' + ucFirst(hitPhrase(hits, lang)) + '.' : '')) });
+    }
+  }
+}
+
 const SET_OF = {};
 for (const s of SETS) for (const p of s.pieces) SET_OF[p] = s;
 const setText = (s) => `Комплект «${s.name}» (5 частей): ` +
@@ -390,6 +474,7 @@ console.log(`gear: ${ITEMS.length} items, ${SETS.length} sets`);
 // Not enumerable: GEAR is iterated by tier.
 Object.defineProperty(gear, 'TIER_LEVEL', { value: TIER_LEVEL });
 Object.defineProperty(gear, 'SETS', { value: SETS });
+Object.defineProperty(gear, 'SET_STATUSES', { value: SET_STATUSES });
 Object.defineProperty(gear, 'QUEST', { value: QUEST });
 // English strings for build.js, keyed like the Russian ones: item names/descriptions (build.js turns them into
 // SMItem_<id>_Name/Desc) and the set bonus statuses (genstatus.js: SMSET_<KEY>_<n>[_S|_AURA]).
@@ -407,11 +492,10 @@ for (const id of PREVIEW) {
 for (const s of SETS) {
   const es = EN_SETS[s.key];
   for (const [n, b] of Object.entries(s.bonus)) {
-    const id = `SMSET_${s.key}_${n}`, title = `“${es.name}” set (${n})`, text = es.bonus[n];
-    if (b.monarch || b.arise || b.army || b.aura) { EN[id + '_DisplayName'] = title; EN[id + '_Description'] = text[0].toUpperCase() + text.slice(1) + '.'; }
-    if (b.shadow) { EN[id + '_S_DisplayName'] = title; EN[id + '_S_Description'] = `Power of the master's set: ${text}.`; }
+    const id = `SMSET_${s.key}_${n}`;
     if (b.aura) { EN[id + '_AURA_DisplayName'] = es.aura[0]; EN[id + '_AURA_Description'] = es.aura[1]; }
   }
 }
+for (const st of SET_STATUSES) { EN[st.id + '_DisplayName'] = st.name[1]; EN[st.id + '_Description'] = st.desc[1]; }
 Object.defineProperty(gear, 'EN', { value: EN });
 module.exports = gear;

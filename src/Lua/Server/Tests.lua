@@ -1911,6 +1911,133 @@ T.Add("gift_flat", function(t)
     end
 end)
 
+-- Gear sets show ONE icon each (user note 2026-10-23: 3-4 equal set icons in a row, texts twice). For every set,
+-- with 2, 3 and 5 pieces: one visible SMSET_* status on the hero, one on the shadow, the same boosts as before the
+-- change (per-bonus statuses side by side), the look and the flame without icons; taken off – all gone. An old save's
+-- statuses side by side (SMSET_<KEY>_2 + _3) are cleaned to one by the refresh.
+local SET_EXPECT = {  -- the boosts the per-bonus statuses gave (gengear.js SETS), wearer / shadow, by pieces worn
+    DUSK = { [2] = { { Summoning = 1 }, {} }, [3] = { { Summoning = 1, Memory = 1, Initiative = 2 }, {} },
+        [5] = { { Summoning = 1, Memory = 1, Initiative = 2 }, { DamageBoost = 10 } } },
+    CRIMSON = { [2] = { { Leadership = 1 }, {} }, [3] = { { Leadership = 1 }, { ArmorBoost = 20 } },
+        [5] = { { Leadership = 1 }, { ArmorBoost = 20, DamageBoost = 15 } } },
+    SWARM = { [2] = { { Summoning = 1 }, {} }, [3] = { { Summoning = 1 }, { LifeSteal = 15 } },
+        [5] = { { Summoning = 1 }, { LifeSteal = 15, DamageBoost = 20, Movement = 100 } } },
+    SOVEREIGN = { [2] = { { Memory = 2 }, {} }, [3] = { { Memory = 2 }, {} },
+        [5] = { { Memory = 2, Summoning = 1 }, { DamageBoost = 25, VitalityBoost = 20 } } },
+}
+local SET_FIELDS = { "Summoning", "Leadership", "Memory", "Initiative", "DamageBoost", "ArmorBoost", "LifeSteal", "Movement", "VitalityBoost" }
+local ARMOUR_SLOTS = { "Helmet", "Breast", "Gloves", "Leggings", "Boots" }
+
+-- Visible set statuses (an icon) on g: list of names.
+local function SetIcons(g)
+    local out = {}
+    pcall(function()
+        for _, st in ipairs(Ext.GetCharacter(g):GetStatuses()) do
+            if string.find(st, "^SMSET_") and not string.find(st, "_AURA$") then
+                local s = Ext.GetStat(st)
+                if s ~= nil and (s.Icon or "") ~= "" then out[#out + 1] = st end
+            end
+        end
+    end)
+    table.sort(out)
+    return out
+end
+-- Sum of the Potion boosts of the statuses `names`.
+local function BoostSum(names)
+    local sum = {}
+    for _, st in ipairs(names) do
+        local s = Ext.GetStat(st)
+        local p = s and Ext.GetStat(s.StatsId)
+        for _, f in ipairs(SET_FIELDS) do
+            local v = p and tonumber(p[f]) or 0
+            if v ~= 0 then sum[f] = (sum[f] or 0) + v end
+        end
+    end
+    return sum
+end
+local function SameBoosts(a, b)
+    for _, f in ipairs(SET_FIELDS) do if (a[f] or 0) ~= (b[f] or 0) then return false end end
+    return true
+end
+local function BoostText(b)
+    local o = {}
+    for _, f in ipairs(SET_FIELDS) do if b[f] then o[#o + 1] = f .. "=" .. b[f] end end
+    return #o > 0 and table.concat(o, ",") or "-"
+end
+
+-- The hero's armour off (returns what it was, to put back).
+local function StripArmour(h)
+    local was = {}
+    for _, s in ipairs(ARMOUR_SLOTS) do
+        local it = Osi.CharacterGetEquippedItem(h, s)
+        if it ~= nil and not string.find(it, "NULL_", 1, true) then was[#was + 1] = it Osi.CharacterUnequipItem(h, it) end
+    end
+    return was
+end
+
+T.Add("set_one_icon", function(t)
+    local h = t:Host()
+    t:Level(13)
+    local was = StripArmour(h)
+    t:Wait(1500)
+    -- one shadow to carry the shadows' share
+    if #SM.LiveShadows(h) == 0 then
+        local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = SM.Level(h), dist = 3 })
+        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse")
+        SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0)
+        t:Until(function() return #SM.LiveShadows(h) > 0 end, 6000, "a shadow rose")
+    end
+    local g = SM.LiveShadows(h)[1]
+    local made = {}
+    local ok, err = pcall(function()
+        for _, set in ipairs(SM.Sets) do
+            local items = {}
+            for i, p in ipairs(set.Pieces) do items[i] = t:Gear(p) made[#made + 1] = items[i] end
+            local worn = 0
+            for _, n in ipairs({ 2, 3, 5 }) do
+                while worn < n do worn = worn + 1 t:Equip(items[worn]) end
+                t:Wait(2500)
+                local exp = SET_EXPECT[set.Key][n]
+                g = SM.LiveShadows(h)[1]
+                t:Need(g ~= nil, set.Key .. " " .. n .. ": the shadow is there")
+                local mine, theirs = SetIcons(h), SetIcons(g)
+                t:Check(#mine == 1 and mine[1] == "SMSET_" .. set.Key .. "_" .. n,
+                    set.Key .. " " .. n .. ": one set icon on the hero (" .. table.concat(mine, ",") .. ")")
+                local wantShadow = next(exp[2]) ~= nil
+                t:Check((wantShadow and #theirs == 1 and theirs[1] == "SMSET_" .. set.Key .. "_" .. n .. "_S") or (not wantShadow and #theirs == 0),
+                    set.Key .. " " .. n .. ": " .. (wantShadow and "one set icon" or "none") .. " on the shadow (" .. table.concat(theirs, ",") .. ")")
+                local bm, bs = BoostSum(mine), BoostSum(theirs)
+                t:Check(SameBoosts(bm, exp[1]) and SameBoosts(bs, exp[2]),
+                    set.Key .. " " .. n .. ": boosts as before, hero " .. BoostText(bm) .. ", shadow " .. BoostText(bs))
+                local look = Osi.HasActiveStatus(h, "SMSET_" .. set.Key .. "_LOOK") == 1
+                local full = Osi.HasActiveStatus(h, "SMSET_" .. set.Key .. "_FULL") == 1
+                t:Check(look and (full == (n == 5)), set.Key .. " " .. n .. ": look on, flame " .. tostring(full) .. " (both without icons)")
+                if n == 5 then t:Shot("set_" .. set.Key, 1200) end
+            end
+            -- an old save: the per-bonus statuses side by side – the refresh keeps one
+            Osi.ApplyStatus(h, "SMSET_" .. set.Key .. "_2", -1.0, 1, h)
+            Osi.ApplyStatus(h, "SMSET_" .. set.Key .. "_3", -1.0, 1, h)
+            t:Wait(800)
+            SM.RefreshSets(h, true)
+            t:Wait(1200)
+            local mine = SetIcons(h)
+            t:Check(#mine == 1 and mine[1] == "SMSET_" .. set.Key .. "_5", set.Key .. ": old statuses side by side cleaned to one (" .. table.concat(mine, ",") .. ")")
+            for _, it in ipairs(items) do Osi.CharacterUnequipItem(h, it) end
+            t:Wait(2000)
+            local left = {}
+            for _, st in ipairs(Ext.GetCharacter(h):GetStatuses()) do if string.find(st, "^SMSET_") then left[#left + 1] = st end end
+            for _, sg in ipairs(SM.LiveShadows(h)) do
+                for _, st in ipairs(Ext.GetCharacter(sg):GetStatuses()) do if string.find(st, "^SMSET_") then left[#left + 1] = st end end
+            end
+            t:Check(#left == 0, set.Key .. " off: no set status left (" .. table.concat(left, ",") .. ")")
+        end
+    end)
+    for _, it in ipairs(made) do pcall(Osi.ItemRemove, it) end
+    for _, it in ipairs(was) do pcall(Osi.CharacterEquipItem, h, it) end
+    t:Need(ok, tostring(err))
+end)
+
 -- Balance benchmark (not in regress): the hero at level 10 with Summoning 3 and three shadows (warrior, hunter,
 -- guardian) against four magisters of his level. The hero only ends turns – the army fights alone. Notes rounds, the
 -- shadows lost and the damage the army took, three times for an average.

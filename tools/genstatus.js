@@ -133,18 +133,19 @@ STATUSES.push(['SM_LEGACY', 'Наследие Первого Повелител�
 // Set bonuses (tools/gengear.js SETS): SMSET_<KEY>_<n> on the wearer, SMSET_<KEY>_<n>_S on each of his shadows,
 // SMSET_<KEY>_<n>_AURA on enemies near the wearer (SetBonuses.lua refreshes it; AuraEnemies on a scripted status
 // never fired, not even the vanilla BLINDING_RADIANCE).
+// One visible status per set and per count of pieces (gengear.js SET_STATUSES: the boosts of every bonus reached,
+// SetBonuses.lua keeps only the one for the current count – user note 2026-10-23, equal icons in a row).
+for (const st of require('./gengear.js').SET_STATUSES) {
+  STATUSES.push([st.id, st.name[0], st.desc[0], 'Skill_Summoning_ShadowInfusion', 'Green', st.boosts, {}]);
+}
 for (const s of require('./gengear.js').SETS) {
   for (const [n, b] of Object.entries(s.bonus)) {
-    const title = `Комплект «${s.name}» (${n})`;
-    if (b.monarch || b.arise || b.army || b.aura) STATUSES.push([`SMSET_${s.key}_${n}`, title, b.text[0].toUpperCase() + b.text.slice(1) + '.',
-      'Skill_Summoning_ShadowInfusion', 'Green', b.monarch || {}, {}]);
-    if (b.shadow) STATUSES.push([`SMSET_${s.key}_${n}_S`, title, 'Сила комплекта хозяина: ' + b.text + '.',
-      'Skill_Summoning_ShadowInfusion', 'Green', b.shadow, {}]);
     if (b.aura) STATUSES.push([`SMSET_${s.key}_${n}_AURA`, b.aura.name, b.aura.text, 'Skill_Summoning_ShadowInfusion', 'Red', b.aura.boosts, {}]);
   }
 }
 
-// Each set's look (SetBonuses.lua RefreshLook): an overlay material on the wearer's armour, no boosts.
+// Each set's look (SetBonuses.lua RefreshLook): an overlay material on the wearer's armour, no boosts. The look and the
+// full-set flame have no icon (like the shard gifts): the set shows one icon, SMSET_<KEY>_<count> (user note 2026-10-23).
 const LOOKS = {
   DUSK: ['SM_Mat_SetDusk', 'Броня окутана сумеречной дымкой.'],
   CRIMSON: ['SM_Mat_SetCrimson', 'Броня тлеет алым туманом.'],
@@ -158,8 +159,8 @@ for (const s of require('./gengear.js').SETS) {
   if (!look) continue;
   const aura = AURAS[s.key];
   if (aura) STATUSES.push([`SMSET_${s.key}_FULL`, `Полный комплект «${s.name}»`, `Владельца полного комплекта окутывает ${aura[1]}.`,
-    'Skill_Summoning_ShadowInfusion', 'Green', {}, { StatusEffect: aura[0] + ':Dummy_BodyFX' }]);
-  STATUSES.push([`SMSET_${s.key}_LOOK`, `Облик «${s.name}»`, look[1], 'Skill_Summoning_ShadowInfusion', 'Green', {},
+    '', 'Green', {}, { StatusEffect: aura[0] + ':Dummy_BodyFX' }]);
+  STATUSES.push([`SMSET_${s.key}_LOOK`, `Облик «${s.name}»`, look[1], '', 'Green', {},
     { MaterialType: 'Overlay', Material: MAT(look[0]), MaterialApplyBody: 'Yes', MaterialApplyArmor: 'Yes', MaterialApplyWeapon: 'No', MaterialApplyNormalMap: 'No' }]);
 }
 
@@ -175,7 +176,8 @@ for (const [id, name, desc, icon, color, boosts, extra] of STATUSES) {
     `data "StatsId" "${statsId}"\ndata "StackId" "Stack_${id}"\n\n`;
   // Permanent attribute gifts (shards, pages): the game scales a potion's attribute boost with the hero's level above
   // its "Act part" (Act part 0: Memory +1 became +2 from level 14 – checked in game). Vanilla permanent potions use 13.
-  const actPart = /^SM_(SHARD|PAGE)_/.test(id) ? GIFT_ACT_PART : 0;
+  // Set statuses too: «+1 Память» of a set must stay +1 at any level (test set_one_icon).
+  const actPart = /^SM_(SHARD|PAGE)_/.test(id) || /^SMSET_[A-Z]+_[0-9]+(_S)?$/.test(id) ? GIFT_ACT_PART : 0;
   potion += `new entry "${statsId}"\ntype "Potion"\ndata "Act" "1"\ndata "Act part" "${actPart}"\n` +
     Object.entries(boosts).map(([k, v]) => `data "${k}" "${v}"\n`).join('') + '\n';
 }

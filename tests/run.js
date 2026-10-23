@@ -143,9 +143,18 @@ check('class gear is not Unique', Object.entries(entries)
   const problems = [];
   for (const s of require(path.join(ROOT, 'tools', 'gengear.js')).SETS) {
     for (const p of s.pieces) if (!entries[p] || entries[p].type !== 'Armor') problems.push(`${s.key}: ${p} is not class armour`);
-    for (const [n, b] of Object.entries(s.bonus)) {
-      if ((b.monarch || b.arise || b.army) && !entries[`SMSET_${s.key}_${n}`]) problems.push(`no status SMSET_${s.key}_${n}`);
-      if (b.shadow && !entries[`SMSET_${s.key}_${n}_S`]) problems.push(`no status SMSET_${s.key}_${n}_S`);
+    // one status per count of pieces (SetBonuses.lua keeps only the current one): every count from the first bonus
+    // has a wearer status, every count from the first shadow bonus a shadow one; the look and the flame show no icon
+    const tiers = Object.keys(s.bonus).map(Number).sort((a, b) => a - b);
+    const shadowFrom = tiers.find((n) => s.bonus[n].shadow || s.bonus[n].onHit);
+    for (let c = tiers[0]; c <= s.pieces.length; c++) {
+      if (!entries[`SMSET_${s.key}_${c}`]) problems.push(`no status SMSET_${s.key}_${c}`);
+      if (shadowFrom && c >= shadowFrom && !entries[`SMSET_${s.key}_${c}_S`]) problems.push(`no status SMSET_${s.key}_${c}_S`);
+    }
+    for (const n of tiers) if (!s.bonus[n].shadow && !s.bonus[n].onHit && n < (shadowFrom || 99) && entries[`SMSET_${s.key}_${n}_S`]) problems.push(`extra SMSET_${s.key}_${n}_S`);
+    for (const x of ['LOOK', 'FULL']) {
+      const e = entries[`SMSET_${s.key}_${x}`];
+      if (e && e.fields.Icon) problems.push(`SMSET_${s.key}_${x} shows an icon (one set icon only)`);
     }
   }
   for (const [n, e] of Object.entries(entries)) {

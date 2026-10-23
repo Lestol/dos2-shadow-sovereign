@@ -1,5 +1,7 @@
 -- Gear set bonuses. Count the equipped pieces of every set (SM.Sets from Generated.lua, defined in tools/gengear.js)
--- and keep the matching statuses: SMSET_<KEY>_<n> on the wearer, SMSET_<KEY>_<n>_S on each of his live shadows.
+-- and keep ONE status per set: SMSET_<KEY>_<count> on the wearer, SMSET_<KEY>_<count>_S on each of his live shadows
+-- (each holds the boosts of every bonus reached with that many pieces, tools/gengear.js SET_STATUSES). Equal icons in
+-- a row were the user's note 2026-10-23: lower counts, the look and the flame (no icon now) never show beside it.
 -- Lua-only effects are read by Shadows.lua: SM.SetArise (extraction chance) and SM.SetArmy (army limit).
 
 local SLOTS = { "Helmet", "Breast", "Gloves", "Leggings", "Boots", "Belt", "Amulet", "Ring", "Ring2", "Weapon", "Shield" }
@@ -114,18 +116,49 @@ function SM.WatchCreationLook()
     end
 end
 
-function SM.RefreshSets(char)
+-- Pieces of each set the character wears: { [key] = count }.
+local function Counts(char)
+    local have = Worn(char)
+    local out = {}
+    for _, set in ipairs(SM.Sets or {}) do
+        local count = 0
+        for _, p in ipairs(set.Pieces) do
+            if have[p] then count = count + 1 end
+        end
+        out[set.Key] = count
+    end
+    return out
+end
+
+-- The set status (wearer or "_S" shadow) the target carries now: its piece count, or nil.
+local function HeldCount(target, set, suffix)
+    for c = (suffix == "_S" and set.ShadowFrom or set.From), #set.Pieces do
+        if Osi.HasActiveStatus(target, "SMSET_" .. set.Key .. "_" .. c .. suffix) == 1 then return c end
+    end
+    return nil
+end
+
+-- Keeps only SMSET_<KEY>_<count><suffix> (none below the first count). force: apply the kept one again (load).
+local function KeepOne(target, set, suffix, count, source, force)
+    local from = suffix == "_S" and set.ShadowFrom or set.From
+    for c = from, #set.Pieces do
+        local id = "SMSET_" .. set.Key .. "_" .. c .. suffix
+        if force and c == count then Osi.ApplyStatus(target, id, -1.0, 1, source) else Keep(target, id, c == count, source) end
+    end
+end
+
+function SM.RefreshSets(char, force)
     if not SM.Exists(char) then return end
     RefreshLook(char)
     local shadows = SM.LiveShadows and SM.LiveShadows(char) or {}
-    for _, r in ipairs(Reached(char)) do
-        local id = "SMSET_" .. r.Set.Key .. "_" .. r.N
-        if r.Bonus.Monarch then Keep(char, id, r.On, char) end
-        if r.Bonus.Shadow then
-            for _, g in ipairs(shadows) do Keep(g, id .. "_S", r.On, char) end
-        end
+    local counts = Counts(char)
+    for _, set in ipairs(SM.Sets or {}) do
+        local n = counts[set.Key]
+        KeepOne(char, set, "", n, char, force)
+        for _, g in ipairs(shadows) do KeepOne(g, set, "_S", n, char, force) end
     end
 end
+function SM.SetCounts(char) return Counts(char) end  -- dev: pieces worn per set
 
 local function Sum(char, field)
     local total = 0
@@ -138,8 +171,8 @@ end
 function SM.SetArise(char) return Sum(char, "Arise") end
 function SM.SetArmy(char) return Sum(char, "Army") end
 
-local function Guarded(char)
-    local ok, err = pcall(SM.RefreshSets, SM.Guid(char))
+local function Guarded(char, force)
+    local ok, err = pcall(SM.RefreshSets, SM.Guid(char), force)
     if not ok then SM.Log("set bonus error:", err) end
 end
 
@@ -186,7 +219,8 @@ local function OnHit(target, attacker, causeType, withWeapon)
     end
     for _, set in ipairs(SM.Sets or {}) do
         for n, b in pairs(set.Bonus) do
-            if #b.OnHit > 0 and Osi.HasActiveStatus(attacker, "SMSET_" .. set.Key .. "_" .. n .. "_S") == 1 then
+            local held = #b.OnHit > 0 and HeldCount(attacker, set, "_S")
+            if held and held >= n then
                 for _, h in ipairs(b.OnHit) do
                     if math.random(1, 100) <= h.Chance then pending[#pending + 1] = { target, h.Status, h.Seconds, attacker } end
                 end
@@ -231,9 +265,12 @@ local function PulseAuras()
         if ch ~= nil and ch.IsPlayer then
             local g = SM.Guid(c)
             for _, set in ipairs(SM.Sets or {}) do
+                local held = nil
                 for n, b in pairs(set.Bonus) do
-                    local id = "SMSET_" .. set.Key .. "_" .. n
-                    if b.Aura > 0 and Osi.HasActiveStatus(g, id) == 1 then wearers[#wearers + 1] = { g, id .. "_AURA", b.Aura } end
+                    if b.Aura > 0 then
+                        held = held or HeldCount(g, set, "") or 0
+                        if held >= n then wearers[#wearers + 1] = { g, "SMSET_" .. set.Key .. "_" .. n .. "_AURA", b.Aura } end
+                    end
                 end
             end
         end
@@ -290,6 +327,8 @@ end)
 Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
     for _, g in pairs(Ext.GetAllCharacters()) do
         local ch = Ext.GetCharacter(g)
-        if ch ~= nil and ch.IsPlayer then Guarded(g) end
+        -- force: old saves carried SMSET_<KEY>_2/_3/_5 side by side (one per bonus); KeepOne drops the extra ones and
+        -- puts the current one back so it takes the new data.
+        if ch ~= nil and ch.IsPlayer then Guarded(g, true) end
     end
 end)

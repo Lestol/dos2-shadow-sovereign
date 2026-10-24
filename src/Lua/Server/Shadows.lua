@@ -381,6 +381,7 @@ local function Dress(summon, owner, rec)
     if SM.OrderMode and SM.OrderMode(owner) == "HOLD" then Osi.ApplyStatus(summon, "SM_HOLD", -1.0, 1, owner) end
     if SM.ApplyRank then SM.ApplyRank(summon, rec) end  -- veteran / named (Ranks.lua)
     pcall(Osi.CharacterSetCustomName, summon, SM.ShadowTitle(rec))
+    if rec.Manual and SM.CleanBarSoon then SM.CleanBarSoon(summon) end  -- the staff's pin and others the body brought
 end
 
 -- The statuses a risen shadow always carries (Dress above); Keep.lua puts back what something stripped.
@@ -869,11 +870,56 @@ Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
     end
 end)
 
+-- A shadow the player steers keeps only its own skills on the bar (user report 1.5.8: Oddo showed the staff shot of
+-- the scribe's body – the engine pins the body's skills, the staff's among them, when the summon becomes the player's,
+-- and taking the staff off leaves the pin). Pins of skills it does not have are cleared: on rising, a moment later
+-- (the engine fills the bar after the summon), on its turn and on a load (saves made before 1.5.8).
+local BAR_SLOTS = 145
+local BAR_TIMER = "SM_BarClean"
+local barLater = {}
+function SM.CleanBar(g)
+    local ch = Ext.GetCharacter(g)
+    if ch == nil or not ch.IsPlayer then return 0 end
+    local known = {}
+    local ok, list = pcall(function() return ch:GetSkills() end)
+    if not ok or type(list) ~= "table" then return 0 end
+    for _, s in ipairs(list) do known[s] = true end
+    local n, names = 0, {}
+    for slot = 0, BAR_SLOTS - 1 do
+        local okq, s = pcall(Osi.NRD_SkillBarGetSkill, g, slot)
+        if okq and type(s) == "string" and s ~= "" and not known[s] then
+            pcall(Osi.NRD_SkillBarClear, g, slot)
+            n = n + 1
+            names[#names + 1] = s
+        end
+    end
+    if n > 0 then SM.Log("bar: cleared", table.concat(names, ","), "of", string.sub(g, 1, 8)) end
+    return n
+end
+local function CleanBarSoon(g)
+    barLater[g] = true
+    Osi.TimerCancel(BAR_TIMER)
+    Osi.TimerLaunch(BAR_TIMER, 1500)
+end
+SM.CleanBarSoon = CleanBarSoon
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer ~= BAR_TIMER then return end
+    for g in pairs(barLater) do if SM.Exists(g) then pcall(SM.CleanBar, g) end end
+    barLater = {}
+end)
+Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        g = SM.Guid(g)
+        if Osi.IsTagged(g, "SM_SHADOW") == 1 then pcall(SM.CleanBar, g) end
+    end
+end)
+
 -- A shadow's turn: make sure it is still free to act and walk (the flag may come back after a reload).
 Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "before", function(obj)
     local g = SM.Guid(obj)
     if Osi.IsTagged(g, "SM_SHADOW") == 1 then
         Free(g)
+        pcall(SM.CleanBar, g)
         local n = SM.Hush(g)  -- a fear cry another mod handed it when the fight began
         if n > 0 then SM.Log("hushed", n, "fear cries of", string.sub(g, 1, 8)) end
     end

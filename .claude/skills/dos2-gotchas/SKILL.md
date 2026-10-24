@@ -168,3 +168,12 @@ description: Шпаргалка граблей DOS2 + Script Extender v60 + Osir
   копии с каждой загрузкой. Перед запуском – `Osi.TimerCancel` (Keep.lua; дебаунс снятий – cancel+launch, тест keep_quiet).
 - Две сборки сразу (intest BUILD=1 рядом с ручной) стирают друг другу build/ – Divine.exe convert-resource падал на
   эффектах. build.js держит `.build.lock` (вторая сборка выходит с кодом 2).
+- **Войско в сейве – то, что оставил последний тест**: тесты обнуляют `Shadows[h]`, clean_save лишь урезает до 6, и
+  чистый сейв 1.5.8 вышел с одной тенью – act2_nest/crown/reload_a падали «army up» (не код вызова). Тест, которому
+  нужно войско, поднимает его сам (NestFight: добор до 3 из своих трупов). Строй/расстояния мерить на открытом месте
+  (formation_spread: пляж у гнезда, на палубе корабля FindValidPosition сводил теней на 0.9 м).
+- **После нашей команды ход тени доигрывает ИИ игры**: оставшиеся ОД он тратит сам и уводил воина ближнего боя к
+  свободному врагу (melee_hold 1.5.8). Держать на месте – SM_HOLD после удара (SkillCast/AttackedByObject), снять в
+  ObjectTurnEnded (ShadowAI rootAfter). Корень ДО удара нельзя: врагу на краю досягаемости нужен шаг.
+- **Панель навыков призыва под управлением игрока** держит закрепы навыков тела, которых у него уже нет (посох Оддо:
+  Projectile_StaffOfMagus, в GetSkills его нет). Чистить NRD_SkillBarGetSkill/NRD_SkillBarClear (SM.CleanBar).

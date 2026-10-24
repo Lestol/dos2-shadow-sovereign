@@ -1855,6 +1855,14 @@ T.Add("formation_spread", function(t)
     local h = t:Host()
     t:Level(10)
     t:Dismiss()
+    -- Open ground: a rank does not fit where an earlier test leaves the hero (regress 1.5.8: the ship's deck by the
+    -- merchant, FindValidPosition pulled two shadows 0.9 m apart). On Reaper's Coast – the clean save's beach.
+    local spot = SM.NestSpot and SM.NestSpot(h)
+    if spot then
+        local fx, fy, fz = Osi.FindValidPosition(spot[1] - 25, spot[2], spot[3], 6.0, h)
+        Osi.TeleportToPosition(h, fx or spot[1] - 25, fy or spot[2], fz or spot[3], "", 0, 0)
+        t:Wait(1500)
+    end
     SM.Vars().Shadows[h] = {}
     for i = 1, 4 do
         local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 3, angle = i * 70 })
@@ -1914,6 +1922,89 @@ T.Add("shooter_ranged", function(t)
     local hx, _, hz = Osi.GetPosition(h)
     t:Note(string.format("enemy spawned %.1f m from the shooter; the shooter walked %.1f m", math.sqrt((sx - ex) ^ 2 + (sz - ez) ^ 2), walked))
     t:Check(walked < 4, string.format("it does not walk into melee (walked %.1f m)", walked))
+end)
+
+-- 1.5.8 (user): Oddo steered by the player still had the staff shot of the scribe's body on his skill bar.
+local function SkillNames(g)
+    local ok, list = pcall(function() return Ext.GetCharacter(g):GetSkills() end)
+    return ok and type(list) == "table" and list or {}
+end
+-- Skills pinned on the bar that the character does not have (the staff shot was one: not learned, only pinned).
+local function ForeignPins(g)
+    local known, out = {}, {}
+    for _, s in ipairs(SkillNames(g)) do known[s] = true end
+    for slot = 0, 144 do
+        local ok, s = pcall(Osi.NRD_SkillBarGetSkill, g, slot)
+        if ok and type(s) == "string" and s ~= "" and not known[s] then out[#out + 1] = slot .. ":" .. s end
+    end
+    return out
+end
+local function Pins(g)
+    local out = {}
+    for slot = 0, 29 do
+        local ok, s = pcall(Osi.NRD_SkillBarGetSkill, g, slot)
+        if ok and type(s) == "string" and s ~= "" then out[#out + 1] = slot .. ":" .. s end
+    end
+    return out
+end
+T.Add("oddo_staff", function(t)
+    local h = t:Host()
+    t:Dismiss() t:Wait(800)
+    local e
+    for _, x in ipairs(SM.ArmyList(h)) do if x.Rec.Unique == "ODDO" then e = x end end
+    local added
+    if e == nil then
+        added = { Template = SM.OddoTemplate, Name = SM.T("oddo"), Level = SM.Level(h), Type = "NECRO", Elite = true, Unique = "ODDO" }
+        SM.AddToRoster(h, added)
+        for _, x in ipairs(SM.ArmyList(h)) do if x.Rec == added then e = x end end
+    end
+    t:Need(e ~= nil, "Oddo in the army")
+    local rec = e.Rec
+    rec.Manual = true
+    local ok, err = pcall(function()
+        SM.SummonOne(h, rec) t:Wait(2500)
+        local g
+        for _, x in ipairs(SM.ArmyList(h)) do if x.Rec == rec then g = x.Summon end end
+        t:Need(g ~= nil, "Oddo rises (steered by the player)")
+        t:Note("skills: " .. table.concat(SkillNames(g), ","))
+        t:Note("bar: " .. table.concat(Pins(g), ","))
+        t:Check(#ForeignPins(g) == 0, "no staff shot (no skill he lacks) on his bar (" .. table.concat(ForeignPins(g), ",") .. ")")
+        local own = 0
+        for _, s in ipairs({ "Target_SMS_OddoRewrite", "Target_SMS_OddoFootnote" }) do
+            if pcall(Osi.NRD_SkillBarFindSkill, g, s) and Osi.NRD_SkillBarFindSkill(g, s) ~= nil then own = own + 1 end
+        end
+        t:Check(own == 2, "his own skills stay on the bar (" .. own .. "/2)")
+        -- a save made before the fix: the staff shot pinned on a living Oddo goes on his next turn
+        Osi.NRD_SkillBarSetSkill(g, 9, "Projectile_StaffOfMagus")
+        t:Wait(300)
+        local foe = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = SM.Level(h) + 6, dist = 7, angle = 0, faction = "Evil NPC" })
+        local seen = #cur.ev
+        for _ = 1, 3 do
+            Osi.EnterCombat(foe, h) pcall(Osi.EnterCombat, h, foe)
+            if t:Soon(function() return Osi.CharacterIsInCombat(h) == 1 end, 5000) then break end
+        end
+        t:Need(Osi.CharacterIsInCombat(h) == 1, "combat started")
+        local its = false
+        t:Until(function()
+            for i = seen + 1, #cur.ev do if cur.ev[i][1] == "turn" and cur.ev[i][2] == g then its = true end end
+            if cur.heroTurn then cur.heroTurn = false pcall(Osi.EndTurn, h) end
+            return its
+        end, 90000, "Oddo's own turn")
+        t:Wait(2500)
+        t:Shot("oddo_bar")
+        t:Check(#ForeignPins(g) == 0, "an old save's staff shot is gone on his turn (" .. table.concat(ForeignPins(g), ",") .. ")")
+        pcall(Osi.EndTurn, g)
+        pcall(Osi.SetOnStage, foe, 0)
+        t:Wait(1500)
+        SM.DismissOne(h, g) t:Wait(800)
+    end)
+    rec.Manual = nil
+    if added then
+        local keep = {}
+        for _, r in ipairs(SM.Vars().Shadows[h] or {}) do if r ~= added then keep[#keep + 1] = r end end
+        SM.Vars().Shadows[h] = keep
+    end
+    if not ok then error(err, 0) end
 end)
 
 -- 1.5.5: a story shadow can be steered by the player («Смотр войска» → «Управлять самому») and handed back.
@@ -2793,7 +2884,10 @@ T.Add("melee_hold", function(t)
     RaiseKinds(t, { PROBE_KINDS[1], PROBE_KINDS[1] }, 10)
     local w = SM.LiveShadows(h)
     t:Need(#w == 2, "two warriors (" .. #w .. ")")
-    local a = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 7, angle = 90, faction = "Evil NPC", immortal = true })
+    -- The held enemy is of the hero's level and healed every round (a real fight, not one at 1 HP). Regress 1.5.8:
+    -- after its Cleave the game's own AI spent the AP left and walked a warrior to the free enemy (6.5 -> 2.6 m from
+    -- it); now a warrior held in melee is rooted after its blow (ShadowAI rootAfter).
+    local a = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = math.max(10, SM.Level(h)), dist = 7, angle = 90, faction = "Evil NPC", immortal = true })
     local b = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 7, angle = 135, faction = "Evil NPC", immortal = true })
     for _, e in ipairs({ a, b }) do Osi.ApplyStatus(e, "SM_HOLD", -1.0, 1, e) end
     t:Wait(800)
@@ -2817,18 +2911,32 @@ T.Add("melee_hold", function(t)
     -- (control run 2026-10-24 with the old rule: both warriors walked off to the free enemy in 2 turns – "AI SPREAD")
     local away, turns = 0, 0
     t.turnWait = 120000
+    local mark, rootLeft = #cur.ev, 0
     t:Fight(a, 2, function(t)
         turns = turns + 1
+        local what = {}  -- what happened since the last look (casts, statuses on the warriors)
+        for i = mark + 1, #cur.ev do
+            local ev = cur.ev[i]
+            if ev[1] == "cast" then what[#what + 1] = string.sub(ev[2], 1, 8) .. " cast " .. tostring(ev[3]) end
+            if ev[1] == "status" and (ev[2] == w[1] or ev[2] == w[2]) then what[#what + 1] = string.sub(ev[2], 1, 8) .. " got " .. tostring(ev[3]) end
+        end
+        mark = #cur.ev
+        Osi.CharacterSetHitpointsPercentage(a, 100)
+        if #what > 0 then t:Note("since: " .. table.concat(what, "; ")) end
         for i, g in ipairs(w) do
             if SM.IsAlive(g) then
                 local d = D(g)
-                t:Note("turn " .. turns .. " warrior " .. i .. " at " .. string.format("%.1f", d) .. " m from its enemy")
+                local bx, _, bz = Osi.GetPosition(b) local gx, _, gz = Osi.GetPosition(g)
+                t:Note("turn " .. turns .. " warrior " .. i .. " at " .. string.format("%.1f", d) .. " m from its enemy, "
+                    .. string.format("%.1f", math.sqrt((gx - bx) ^ 2 + (gz - bz) ^ 2)) .. " m from the free one")
                 if d > 2.8 then away = away + 1 end
             end
         end
         if turns == 2 then t:Shot("melee_hold") end
+        for _, g in ipairs(w) do if SM.IsAlive(g) and Osi.HasActiveStatus(g, "SM_HOLD") == 1 then rootLeft = rootLeft + 1 end end
     end)
     t:Check(turns == 2, "turns played (" .. turns .. ")")
+    t:Check(rootLeft == 0, "the one-turn root is off once its turn ends (" .. rootLeft .. " left on)")
     t:Check(away == 0, "the warriors stayed at the enemy they fought (" .. away .. " times away)")
     t:Check(Walks() == 0, "no warrior walked off to spread out (" .. Walks() .. ")")
 end)
@@ -3104,6 +3212,17 @@ local function NestFight(t)
     local spot = SM.NestSpot(h)
     -- an army of three at least (the demo fights leave the hero with the Summoning of their own story point)
     if SM.ArmyMax(h) < 3 then Osi.CharacterAddAbility(h, "Summoning", 3 - SM.ArmyMax(h)) t:Wait(800) end
+    -- ...and three shadows in the army: the save's roster is what the last regress test left (1.5.8: one shadow, the
+    -- call raised it alone and «army up» timed out). Raised here, from corpses of its own.
+    local usable = 0
+    for _, r in ipairs(SM.Vars().Shadows[h] or {}) do if not r.Lantern then usable = usable + 1 end end
+    for i = usable + 1, 3 do
+        local c = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = math.max(1, SM.Level(h) - 1), dist = 3, angle = i * 100 })
+        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse " .. i)
+        SM.DebugArise(h, c) pcall(Osi.SetOnStage, c, 0) t:Wait(800)
+    end
+    if usable < 3 then t:Note("army topped up: " .. usable .. " -> 3") end
     Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
     t:Until(function() return #SM.LiveShadows(h) >= 2 end, 8000, "army up")
     -- the hint and the nest

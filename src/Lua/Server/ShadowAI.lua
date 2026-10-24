@@ -69,6 +69,38 @@ end
 -- The Monarch's current target: the last enemy he hit. The army finishes it first.
 local focus = {}  -- [owner] = enemy guid
 local lastHold = {}  -- [shadow] = the foe it was last logged holding (AI HOLD is logged on a change only)
+local rooted = {}    -- [shadow] = true: SM_HOLD put on for one turn (held in melee), taken off when the turn ends
+local rootAfter = {} -- [shadow] = true: held in melee this turn, rooted after its blow
+local function Root(g)
+    if not rootAfter[g] then return end
+    rootAfter[g] = nil
+    if Osi.HasActiveStatus(g, "SM_HOLD") == 0 and Osi.CharacterIsInCombat(g) == 1 then
+        Osi.ApplyStatus(g, "SM_HOLD", -1.0, 1, g)
+        rooted[g] = true
+    end
+end
+Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
+    local g = SM.Guid(char)
+    if rootAfter[g] then pcall(Root, g) end
+end)
+Ext.RegisterOsirisListener("AttackedByObject", 5, "after", function(defender, attackerOwner, attacker)
+    local g = SM.Guid(attacker)
+    if g ~= nil and rootAfter[g] then pcall(Root, g) end
+end)
+local function Unroot(g)
+    rooted[g] = nil
+    local owner = SM.ShadowRole(g) and SM.ShadowRole(g).Owner
+    if owner == nil or SM.OrderMode(owner) ~= "HOLD" then pcall(Osi.RemoveStatus, g, "SM_HOLD") end
+end
+Ext.RegisterOsirisListener("ObjectTurnEnded", 1, "after", function(obj)
+    local g = SM.Guid(obj)
+    rootAfter[g] = nil
+    if rooted[g] then Unroot(g) end
+end)
+Ext.RegisterOsirisListener("ObjectLeftCombat", 2, "after", function(obj)
+    local g = SM.Guid(obj)
+    if rooted[g] then Unroot(g) end
+end)
 
 local function IsFocus(g, owner)
     return owner ~= nil and focus[owner] == g
@@ -538,6 +570,10 @@ Act = function(shadow, moved)
             SM.Log("AI HOLD", role, string.sub(shadow, 1, 8), "fights", said, "in reach:", #engaged)
         end
         lastHold[shadow] = said
+        -- ...nor after its blow: the game's own AI spends the AP left and walked it to the free enemy (regress 1.5.8,
+        -- melee_hold: 6.5 -> 2.6 m from it after a Cleave). Once the blow is struck (skill cast or hit), it is rooted
+        -- for the rest of this turn (the HOLD order's status); not before – a foe at the edge of reach needs a step.
+        if SM.OrderMode(owner) ~= "HOLD" then rootAfter[shadow] = true end
     else
         lastHold[shadow] = nil
     end
@@ -639,6 +675,10 @@ end)
 Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "after", function(obj)
     local g = SM.Guid(obj)
     if Osi.IsTagged(g, "SM_SHADOW") ~= 1 then return end
+    if Osi.HasActiveStatus(g, "SM_HOLD") == 1 then  -- a one-turn root left by a load or a missed turn end
+        local key = SM.ShadowRole(g)
+        if key == nil or SM.OrderMode(key.Owner) ~= "HOLD" then pcall(Unroot, g) end
+    end
     local ok, err = pcall(Act, g)
     if not ok then SM.Log("AI error:", err) end
 end)

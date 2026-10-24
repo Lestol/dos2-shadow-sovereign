@@ -561,3 +561,55 @@
   первый миг дают старое место ~206 м – это не прыжок.)
 - Нужно от игрока: в бою или вне, где (карта/место), видео или скрин; сколько теней; другие моды.
 - Улики вылета: tools/savecrash.sh (зовут intest/act2test при пропаже EoCApp) копирует логи/dmp в logs/crash_*; файловый лог SE: `DefEd/bin/ScriptExtenderSettings.json` = {"EnableLogging": true, "LogCompilation": false, "LogRuntime": true} (игровая папка, не коммитить). act2test.sh вложенные вызовы гонит с `BUILD= CLOSE=`, иначе они наследуют и закрывают игру.
+
+## 2026-10-24: репорт Nexus 1.5.7 «после арены Форта Радость слетели Наследие (+1 Память) и Повелитель Теней»
+- Причина: ванильная очистка арены (Shared/Story/RawFiles/Goals/GLO_Arena.txt, PROC Proc_Arena_Win_TeleportOut) –
+  CharacterRemoveSummons + **RemoveHarmfulStatuses** каждому бойцу, CharacterResurrectCustom павшим; нелетальная арена –
+  Proc_CharacterFullRestore (_Greevers_Little_Helpers.txt: CharacterResurrect + RemoveHarmfulStatuses). Тест keep_gifts
+  до правки: RemoveHarmfulStatuses, FullRestore, смерть и RemoveStatus сразу снимают SM_MONARCH, SM_SHARD_1, SM_LEGACY,
+  Память 14 -> 13, назад ничего не возвращалось (2/10).
+- Исправление: src/Lua/Server/Keep.lua – SM.KeepPermanent: Повелитель (по навыку Пленения), дары из SM.Legacy.Gifts по
+  флагам (SM_ShardDone_n, SM_PageDone_n, SM_NestBurn+SM_NestDone; на SM.Customer(), если в отряде ни у кого нет), Наследие,
+  комплекты (SM.RefreshSets), значок приказа (SM.ORDER_STATUS), у теней облик/тип/ранг (SM.ShadowStatuses в Shadows.lua).
+  Поводы: CharacterStatusRemoved статуса SM_/SMT_/SMSET_ у героя или тени (таймер 0,7 с, сбрасывается), CharacterResurrected,
+  GameStarted (2,5 с), обход каждые 20 с. В создании персонажа не работает (аура комплекта перезапускалась бы).
+- Тесты: keep_gifts 10/10 (все 4 способа снятия, Память вернулась), sh tools/reloadtest.sh keep_reload_a keep_reload_b
+  (снято при выключенном Keep -> F5 -> F8 -> всё вернулось, 4/4 и 3/3), set_one_icon 130/130, listeners_once 1/1.
+  gift_flat, probe_memory и замер в shard_quest ставят SM.KeepPaused (иначе дар возвращался бы во время замера);
+  tipshots.sh тоже (снимает статусы комплектов).
+
+## 2026-10-24: репорты Nexus 1.5.7 (игрок с Conflux и другими модами): крик страха, уход из ближнего боя, лужи, выбор теней
+- **A. Крик страха каждый ход.** Проба shout_probe (6 ванильных типов теней, 3 хода, лог навыков и FEAR): в ваниле ни одна
+  тень страх не кастует, волк без воя (навыков в шаблоне нет). Источник – чужие моды: распаковка Odinblade (стоят в
+  SMTest) – OdinCore OdinCORE_EnemySkill_Method.txt при ObjectEnteredCombat не-призыву добавляет пары навыков
+  (DB_OBCORE_EnemySkill_Pair), Necromancer Overhaul: Cone_EnemySilencingStare -> Shout_OdinNECRO_Enemy_HorrificScream
+  (FEAR 6 м, крик, перезарядка 5). Навык остаётся на трупе, NativeSkills (до 4 навыков) переносил его тени, ИИ движка
+  кастовал при готовности; у армии из 6-10 таких теней крик почти каждый ход. Conflux не распакован (у нас его нет) –
+  механизм тот же для любого мода, дающего врагам крик. Исправление: SM.LoudFear (крик/конус/площадь с FEAR в
+  SkillProperties или в снаряде, либо имя Fear/Terrif/Scream/Shriek/Howl/Roar/Dread/Horrif; свои _SM_/_SMS_ не трогает,
+  одиночный Target_Terrify оставлен) – фильтр в NativeSkills, чистка rec.Skills и SM.Hush в Dress, SM.Hush в начале хода
+  тени. Тест native_fear 12/12 (ваниль: вой волка, Shout_CauseFear; Odin: HorrificScream на трупе; старая запись войска).
+- **B. Уход из ближнего боя.** Контрольный прогон со старым правилом (временный переключатель, удалён): два воина у одного
+  врага без таланта AoO, свободный враг в 5 м – оба «AI SPREAD» за 2 хода. Новое правило – ShadowAI Adjacent: любой живой
+  враг в 2,6 м держит тень ближнего боя (бьёт его, без SPREAD, без шага стража к Повелителю). melee_hold 3/3.
+- **C. Лужи при отзыве.** dismiss_clean: ванильные тени Пустоты (воидлинг, свежеватель, солдат) уходят чисто; тень с
+  Temporary = false – RemoveTemporaryCharacter не берёт, запасной CharacterDie -> 9 клеток Blood. SM.Unsummon: Temporary =
+  true перед удалением, запасной путь – SetOnStage 0 + повтор таймером, без смерти. 14/14.
+- **D. Выбор теней.** SM.ShadowPower + floor(побед/10); SM.CallOrder (авангард по силе, затем остальные); «Войско теней»
+  при полном поле убирает самую слабую обычную тень ради авангарда (уникальные не трогает); обрезка войска (16) не
+  выкидывает авангард; AddKill пересортировывает. «Смотр войска»: «сила N, побед M» вместо уровня врага (тени и так
+  бьются на уровне Повелителя). army_pick 13/13, кадры ru/en.
+
+## 2026-10-24: правки по ss-qa (Keep.lua, LoudFear, лог AI HOLD, сборка)
+- Keep.lua: обход SM_KeepSweep и SM_KeepTimer – TimerCancel перед каждым запуском (таймеры Osiris в сейве, копились с
+  загрузками); снятия статусов – дебаунс одного таймера; снятия внутри своего прохода (устаревшие статусы комплекта)
+  проход не перезапускают; SM.KeepRuns считает проходы (без обхода). Под приказом HOLD тени снова получают SM_HOLD.
+- Earned(): условия как при выдаче – осколки 1–4, страницы 1–6 (7-я – письмо, статуса нет), гнездо: NestDone и NestBurn
+  и НЕ NestCrown (в Act2 Outcome корона побеждает). То же условие в Act2 GameStarted. Тест keep_quiet.
+- LoudFear: признак – площадь + наложение FEAR (сам навык, его ProjectileSkill/SpawnSkill, статус типа FEAR под другим
+  именем); имя (Howl/Roar…) засчитывается только с площадью и статусом контроля. SkillProperties у навыка с `using` в
+  Ext.GetStat пуст – идём по Using (иначе Shout_EnemyFear_Wolf и крик OdinCore не ловились). Кеш по имени навыка.
+- ShadowAI: «AI HOLD» пишется при смене противника (каждый ход – только при SM.AIDebug).
+- Сборка: падения Divine.exe на эффектах воспроизвести при закрытой игре не удалось (две сборки подряд чистые) –
+  причина вероятно параллельные сборки (build/ стирается в начале). Добавлен .build.lock; строка «english: N strings
+  untranslated» теперь печатается всегда (и при 0).

@@ -178,6 +178,103 @@ local KIN_SKILLS = {
     { "ShamblingMound", { "Projectile_EnemyAcidSpores", "Cone_EnemyGroundSmash", "Target_EnemyCripplingBlow_Shambling", "Target_EnemyFortify_Shambling" } },
     { "Boar", { "Rush_BullRush" } },
 }
+-- A scream of terror over an area (Nexus bug 1.5.7: "every shadow shrieks a fear at the start of its turn"): other
+-- mods hand enemies such shouts (OdinCore gives an enemy with Cone_EnemySilencingStare Odinblade's «Horrific Scream»,
+-- fear 6 m), the corpse kept it and every summon of the shadow got it back; the engine's AI cast it whenever it was
+-- ready. A shadow keeps no fear cry of its past life: a shout, cone or area skill that applies FEAR (itself, through
+-- the projectile/skill it fires, or a status of the FEAR type under another name). The name (scream, howl, roar...)
+-- counts only together with the area and a status of control (charm, knock-down, stun...), never alone: "Roar" or
+-- "Dread" in a harmless buff's name is no cry. Results are cached per skill (Hush runs every turn of every shadow).
+local LOUD_WORDS = { "Fear", "Terrif", "Terror", "Scream", "Shriek", "Howl", "Roar", "Dread", "Horrif" }
+local CONTROL_TYPES = { FEAR = true, CHARMED = true, KNOCKED_DOWN = true, INCAPACITATED = true, MUTED = true }
+local CONTROL_NAMES = { "FEAR", "TERRIF", "HORRIF", "MADNESS", "CHARMED", "STUNNED", "KNOCKED_DOWN", "PETRIFIED", "FROZEN", "SLEEPING" }
+local loudCache = {}
+
+-- Status names a skill applies (SkillProperties "Status" actions). Ext.GetStat gives SkillProperties of the entry
+-- itself only: an entry "using" a base (Shout_EnemyFear_Wolf using Shout_CauseFear) shows nil – follow Using.
+local function Applied(stat)
+    local out = {}
+    local p
+    for _ = 1, 6 do
+        if stat == nil then break end
+        local ok, v = pcall(function() return stat.SkillProperties end)
+        if ok and type(v) == "table" then p = v break end
+        local ok2, base = pcall(function() return stat.Using end)
+        stat = (ok2 and type(base) == "string" and base ~= "") and Ext.GetStat(base) or nil
+    end
+    if type(p) ~= "table" then return out end
+    local function walk(t, depth)
+        if depth > 4 or type(t) ~= "table" then return end
+        for k, v in pairs(t) do
+            if (k == "Action" or k == "StatusId" or k == "Status") and type(v) == "string" then out[#out + 1] = v
+            elseif type(v) == "table" then walk(v, depth + 1) end
+        end
+    end
+    walk(p, 0)
+    return out
+end
+
+local function StatusType(name)
+    local ok, st = pcall(Ext.GetStat, name)
+    if not ok or st == nil then return nil end
+    local ok2, ty = pcall(function() return st.StatusType end)
+    return ok2 and ty or nil
+end
+
+local function IsFear(status)
+    if string.find(status, "LESS", 1, true) or string.find(status, "IMMUN", 1, true) then return false end  -- FEARLESS, immunity
+    return string.find(status, "FEAR", 1, true) ~= nil or StatusType(status) == "FEAR"
+end
+
+local function IsControl(status)
+    if IsFear(status) or CONTROL_TYPES[StatusType(status) or ""] then return true end
+    for _, w in ipairs(CONTROL_NAMES) do if string.find(status, w, 1, true) then return true end end
+    return false
+end
+
+local function LoudFearRaw(s)
+    local st = Ext.GetStat(s)
+    if st == nil then return false end
+    local kind = s:match("^(%a+)_") or ""
+    local area = kind == "Shout" or kind == "Cone" or kind == "Quake" or kind == "Storm" or kind == "Zone"
+        or (tonumber(st.AreaRadius) or 0) > 0 or (tonumber(st.ExplodeRadius) or 0) > 0
+    if not area then return false end
+    local statuses = Applied(st)
+    local sub = tostring(st.ProjectileSkill or st.SpawnSkill or "")
+    if sub ~= "" and sub ~= s then
+        local sst = Ext.GetStat(sub)
+        if sst ~= nil then for _, x in ipairs(Applied(sst)) do statuses[#statuses + 1] = x end end
+    end
+    for _, x in ipairs(statuses) do if IsFear(x) then return true end end
+    local named = false
+    for _, w in ipairs(LOUD_WORDS) do if string.find(s, w, 1, true) then named = true break end end
+    if not named then return false end
+    for _, x in ipairs(statuses) do if IsControl(x) then return true end end
+    return false
+end
+
+local function LoudFear(s)
+    if type(s) ~= "string" or string.find(s, "_SM_", 1, true) or string.find(s, "_SMS_", 1, true) then return false end
+    local hit = loudCache[s]
+    if hit == nil then
+        local ok, res = pcall(LoudFearRaw, s)
+        hit = ok and res == true
+        loudCache[s] = hit
+    end
+    return hit
+end
+SM.LoudFear = LoudFear
+-- Takes such cries off a risen shadow (its template's own, an old roster entry's, or one another mod just added).
+function SM.Hush(g)
+    local ok, list = pcall(function() return Ext.GetCharacter(g):GetSkills() end)
+    if not ok or type(list) ~= "table" then return 0 end
+    local n = 0
+    for _, s in ipairs(list) do
+        if LoudFear(s) then pcall(Osi.CharacterRemoveSkill, g, s) n = n + 1 end
+    end
+    return n
+end
+
 local function NativeSkills(corpse)
     local ch = Ext.GetCharacter(corpse)
     local ok, list = pcall(function() return ch:GetSkills() end)
@@ -187,6 +284,7 @@ local function NativeSkills(corpse)
         for _, s in ipairs(from) do
             local keep = type(s) == "string" and s:match("^(%a+)_") ~= nil
             for _, bad in ipairs(NATIVE_SKIP) do if keep and string.find(s, bad, 1, true) then keep = false end end
+            if keep and LoudFear(s) then keep = false end
             if keep and Ext.GetStat(s) ~= nil and #out < NATIVE_MAX then out[#out + 1] = s end
         end
         return out
@@ -248,9 +346,15 @@ end
 
 local function Dress(summon, owner, rec)
     if not rec.Manual then Osi.CharacterMakeNPC(summon) end  -- a summon is the player's until made an NPC
+    if rec.Skills then  -- roster entries bound before 1.5.8 may still carry a fear cry
+        local keep = {}
+        for _, s in ipairs(rec.Skills) do if not LoudFear(s) then keep[#keep + 1] = s end end
+        rec.Skills = #keep > 0 and keep or nil
+    end
     for _, s in ipairs(rec.Skills or {}) do
         if Osi.CharacterHasSkill(summon, s) == 0 then pcall(Osi.CharacterAddSkill, summon, s, 0) end
     end
+    SM.Hush(summon)
     Bind(summon, owner)
     Osi.SetTag(summon, "SM_SHADOW")
     if rec.Unique == "ODDO" then
@@ -277,6 +381,17 @@ local function Dress(summon, owner, rec)
     if SM.OrderMode and SM.OrderMode(owner) == "HOLD" then Osi.ApplyStatus(summon, "SM_HOLD", -1.0, 1, owner) end
     if SM.ApplyRank then SM.ApplyRank(summon, rec) end  -- veteran / named (Ranks.lua)
     pcall(Osi.CharacterSetCustomName, summon, SM.ShadowTitle(rec))
+end
+
+-- The statuses a risen shadow always carries (Dress above); Keep.lua puts back what something stripped.
+local RANK_STATUS = { "SM_RANK_VETERAN", "SM_RANK_NAMED" }
+function SM.ShadowStatuses(rec)
+    local o
+    if rec.Unique == "ODDO" then o = { "SM_ODDO", "SM_ODDO_LOOK" }
+    elseif rec.Unique == "KAEL" then o = { "SM_KAEL", "SMSET_CRIMSON_LOOK" }
+    else o = { rec.Elite and "SM_SHADOW_ELITE" or "SM_SHADOW", TYPE_STATUS[rec.Type or "KNIGHT"] or "SMT_KNIGHT" } end
+    if RANK_STATUS[rec.Rank or 0] then o[#o + 1] = RANK_STATUS[rec.Rank] end
+    return o
 end
 
 -- The engine scales a summon by its owner's level and Summoning only when it is created, so every shadow remembers
@@ -326,13 +441,27 @@ local function Summon(owner, rec, x, y, z, fx)
 end
 
 -- A shadow's strength for the call order and for who leaves a full army: the enemy's level, +5 for an elite, +3 for a
--- veteran and +6 for a named one (user decision 2026-10-20: seasoned shadows were lost behind fresh ones).
+-- veteran and +6 for a named one (user decision 2026-10-20: seasoned shadows were lost behind fresh ones), +1 for
+-- every 10 victories (Nexus request 1.5.7: the shadows with more victories should be called). Shown in «Смотр войска».
 local RANK_POWER = { 3, 6 }
+local KILLS_PER_POWER = 10
 function SM.ShadowPower(rec)
-    return (rec.Level or 0) + (rec.Elite and 5 or 0) + (RANK_POWER[rec.Rank or 0] or 0)
+    return (rec.Level or 0) + (rec.Elite and 5 or 0) + (RANK_POWER[rec.Rank or 0] or 0) + math.floor((rec.Kills or 0) / KILLS_PER_POWER)
 end
 function SM.SortRoster(roster)
     table.sort(roster, function(a, b) return SM.ShadowPower(a) > SM.ShadowPower(b) end)
+end
+-- The order «Войско теней» calls the army in: the vanguard (marked in «Смотр войска») always first, the strongest of
+-- it first, then the rest by power. A new list; the roster stays as it is.
+function SM.CallOrder(roster)
+    local van, rest = {}, {}
+    for _, rec in ipairs(roster) do
+        if rec.Vanguard then van[#van + 1] = rec else rest[#rest + 1] = rec end
+    end
+    SM.SortRoster(van)
+    SM.SortRoster(rest)
+    for _, rec in ipairs(rest) do van[#van + 1] = rec end
+    return van
 end
 
 local function AddToRoster(owner, rec)
@@ -342,7 +471,10 @@ local function AddToRoster(owner, rec)
     roster[#roster + 1] = rec
     SM.SortRoster(roster)
     while #roster > MAX_ROSTER do
-        table.remove(roster)  -- the weakest leaves the army
+        -- the weakest leaves the army – one of the vanguard only when the whole army is vanguard
+        local out = #roster
+        for i = #roster, 1, -1 do if not roster[i].Vanguard then out = i break end end
+        table.remove(roster, out)
     end
     vars.Shadows[owner] = roster
 end
@@ -442,10 +574,7 @@ local function SummonFromRoster(caster, count, x, y, z)
     for g, key in pairs(ActiveMap(caster)) do onField[key] = true end
     local placed = 0
     -- The vanguard (marked in «Смотр войска») rises first, then the strongest of the rest.
-    local order = {}
-    for _, rec in ipairs(roster) do if rec.Vanguard then order[#order + 1] = rec end end
-    for _, rec in ipairs(roster) do if not rec.Vanguard then order[#order + 1] = rec end end
-    for _, rec in ipairs(order) do
+    for _, rec in ipairs(SM.CallOrder(roster)) do
         if placed >= count then break end
         if not onField[RecKey(rec)] and not rec.Lantern then  -- rec.Lantern: held in Korvin's lantern (Act1.lua)
             local angle = (placed / math.max(count, 1)) * 2 * math.pi
@@ -482,6 +611,28 @@ local function OnArmy(caster)
         return
     end
     local moved = GatherStragglers(caster)
+    -- The vanguard always fights (Nexus request 1.5.7): with the field full, the weakest ordinary shadows on it make
+    -- room for the vanguard ones still in the shadow.
+    local map = ActiveMap(caster)
+    local onField = {}
+    for g, key in pairs(map) do if SM.IsAlive(g) then onField[key] = g end end
+    local waiting = 0
+    for _, rec in ipairs(roster) do
+        if rec.Vanguard and not rec.Lantern and onField[RecKey(rec)] == nil then waiting = waiting + 1 end
+    end
+    local over = waiting - (ArmyCap(caster) - #LiveShadows(caster))
+    if over > 0 then
+        local order = SM.CallOrder(roster)
+        for i = #order, 1, -1 do
+            local rec = order[i]
+            local g = onField[RecKey(rec)]
+            if over > 0 and g ~= nil and not rec.Vanguard and rec.Unique == nil then
+                SM.DismissOne(caster, g)
+                over = over - 1
+                SM.Log("army: makes room for the vanguard", rec.Name)
+            end
+        end
+    end
     local free = ArmyCap(caster) - #LiveShadows(caster)
     local x, y, z = Osi.GetPosition(caster)
     local placed = SummonFromRoster(caster, free, x, y, z)
@@ -490,14 +641,39 @@ end
 
 -- A shadow leaves the field. Never with the Sovereign as the killer: the engine then pays him experience for it
 -- (Nexus bug, 1.5.0: ~850 XP per dismissed shadow).
-local NO_KILLER = "NULL_00000000-0000-0000-0000-000000000000"
+local UNSUMMON_TIMER = "SM_UnsummonLater"
+local unsummonLater = {}  -- [summon] = tries: summons the engine did not remove at once
 function SM.Unsummon(g)
     SM.DisarmKael(g)  -- a shadow's own gear (Kael's arms, Oddo's quill) never becomes loot
     -- Removed, not killed: any death leaves a pool of blood – "Physical", "None", "Lifetime", even off stage (measured
-    -- on the AI grid 2026-10-20, user report). A summon is a temporary character: it goes away clean.
-    if pcall(Osi.RemoveTemporaryCharacter, g) and not (SM.Exists(g) and Osi.ObjectIsOnStage(g) == 1) then return end
-    Osi.CharacterDie(g, 0, "None", NO_KILLER)
+    -- on the AI grid 2026-10-20, user report). A summon is a temporary character and goes away clean – but not every
+    -- one stays temporary (Nexus bug 1.5.7: pools of blood and acid on recall; a summon with Temporary = false was
+    -- ignored by RemoveTemporaryCharacter and the old fallback killed it), so it is marked temporary first.
+    pcall(function() Ext.GetCharacter(g).Temporary = true end)
+    pcall(Osi.RemoveTemporaryCharacter, g)
+    if not (SM.Exists(g) and Osi.ObjectIsOnStage(g) == 1) then return end
+    -- Still here: off the stage at once and removed again a moment later. Never killed (blood, acid).
+    SM.Log("unsummon: not removed at once", string.sub(g, 1, 8))
+    pcall(Osi.SetOnStage, g, 0)
+    unsummonLater[g] = 0
+    Osi.TimerLaunch(UNSUMMON_TIMER, 1000)
 end
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+    if timer ~= UNSUMMON_TIMER then return end
+    local again = false
+    for g, tries in pairs(unsummonLater) do
+        pcall(function() Ext.GetCharacter(g).Temporary = true end)
+        pcall(Osi.RemoveTemporaryCharacter, g)
+        if not SM.Exists(g) or tries >= 5 then
+            unsummonLater[g] = nil
+            if SM.Exists(g) then SM.Log("unsummon: left off stage", string.sub(g, 1, 8)) end
+        else
+            unsummonLater[g] = tries + 1
+            again = true
+        end
+    end
+    if again then Osi.TimerLaunch(UNSUMMON_TIMER, 1000) end
+end)
 
 -- No blood from a shadow's wounds either (the hit flag the game reads before making the surface).
 Ext.RegisterListener("BeforeCharacterApplyDamage", function(target, attacker, hit, causeType)
@@ -696,7 +872,11 @@ end)
 -- A shadow's turn: make sure it is still free to act and walk (the flag may come back after a reload).
 Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "before", function(obj)
     local g = SM.Guid(obj)
-    if Osi.IsTagged(g, "SM_SHADOW") == 1 then Free(g) end
+    if Osi.IsTagged(g, "SM_SHADOW") == 1 then
+        Free(g)
+        local n = SM.Hush(g)  -- a fear cry another mod handed it when the fight began
+        if n > 0 then SM.Log("hushed", n, "fear cries of", string.sub(g, 1, 8)) end
+    end
 end)
 
 Ext.RegisterOsirisListener("CharacterLearnedSkill", 2, "after", function(char, skill)
@@ -816,6 +996,7 @@ end)
 -- Monarch; under HOLD every shadow carries SM_HOLD (no movement), the AI reads the mode (ShadowAI.lua).
 local ORDERS = { "ATTACK", "DEFEND", "HOLD" }
 local ORDER_STATUS = { DEFEND = "SM_ORDER_DEFEND", HOLD = "SM_ORDER_HOLD" }
+SM.ORDER_STATUS = ORDER_STATUS  -- the order's icon on the Sovereign (Keep.lua)
 
 function SM.OrderMode(owner)
     local vars = SM.Vars()

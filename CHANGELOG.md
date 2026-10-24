@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+### Исправлено
+- После арены Форта Радость (и любого другого снятия статусов: смерть и воскрешение, полное восстановление сюжетом)
+  больше не пропадают «Повелитель Теней», «Наследие Первого Повелителя» с дарами осколков, страниц и гнезда (вместе
+  с их Памятью), бонусы комплектов, значок приказа и облик и ранги теней – они возвращаются сами через секунду.
+  Сейв, где они уже пропали, чинится простой загрузкой (баг Nexus 1.5.7).
+- Тени больше не кричат страхом по площади в каждый свой ход: другие моды дают врагам крики ужаса (OdinCore –
+  «Horrific Scream» Odinblade врагу с «Безмолвным взглядом»), тень брала его из трупа. Теперь тень не берёт из
+  прошлой жизни ни одного крика страха по площади (вой, вопль, ужас), снимает его с уже пленённых теней при вызове
+  и в начале своего хода (баг Nexus 1.5.7).
+- Тени ближнего боя, уже стоящие вплотную к врагу, не уходят к другим врагам «разойтись» и не подставляются под
+  удары по возможности – бьют тех, кто рядом (баг Nexus 1.5.7).
+- Отзыв тени больше не оставляет лужу крови или кислоты: призыв, который игра перестала считать временным, раньше
+  умирал при отзыве, теперь уходит без смерти (баг Nexus 1.5.7).
+### Изменено
+- «Войско теней»: тени авангарда встают всегда – если поле занято, место уступает самая слабая обычная тень; затем
+  сильнейшие. Победы добавляют силу (+1 за каждые 10). В «Смотре войска» вместо уровня врага видна сила тени
+  (по ней идёт выбор) и число побед (просьба игрока Nexus 1.5.7).
+
 ## [1.5.7] – 2026-10-23
 - The torn pages of the Code are explained in the game (player question on Nexus): the journal says they are not on the map, your shadows remember them on rank-up (veteran 30 victories, named 60), at most two per land, the 7th is in the lantern, and that they are optional. Oddo has a new topic "Where do I find the pages?" with the count and how many are left in these lands; notifications show "found N of 7" and tell you when a rank-up brings no page.
 - Each class set now shows a single status icon (on you and on your shadows) instead of 3–4 identical ones; its tooltip lists everything the worn pieces give and the next bonus, without repeating the stats the game already shows.

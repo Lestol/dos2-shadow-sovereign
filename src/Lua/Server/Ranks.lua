@@ -32,6 +32,7 @@ function SM.AddKill(g, extra)
     local owner, rec = SM.RecOf(g)
     if rec == nil or rec.Unique ~= nil then return nil end
     rec.Kills = (rec.Kills or 0) + (extra or 0) + 1
+    SM.SortRoster(SM.Vars().Shadows[owner] or {})  -- victories add power (SM.ShadowPower)
     local rank = rec.Rank or 0
     if rank < 2 and rec.Kills >= SM.RANK_KILLS[rank + 1] then
         local was = SM.ShadowTitle(rec)  -- «X – теперь ветеран», not «X-ветеран – теперь ветеран»

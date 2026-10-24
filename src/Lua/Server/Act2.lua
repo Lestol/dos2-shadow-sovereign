@@ -565,7 +565,8 @@ end
 Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
     local owner = SM.Customer()
     if owner == nil then return end
-    if Osi.GlobalGetFlag("SM_NestBurn") == 1 and Osi.HasActiveStatus(owner, "SM_NEST_BURN") == 0 then
+    if Done() and Osi.GlobalGetFlag("SM_NestBurn") == 1 and Osi.GlobalGetFlag("SM_NestCrown") == 0  -- as Outcome gives it
+        and Osi.HasActiveStatus(owner, "SM_NEST_BURN") == 0 then
         Osi.ApplyStatus(owner, "SM_NEST_BURN", -1.0, 1, owner)
         SM.LegacyRefreshSoon(owner)
     end

@@ -68,6 +68,7 @@ end
 
 -- The Monarch's current target: the last enemy he hit. The army finishes it first.
 local focus = {}  -- [owner] = enemy guid
+local lastHold = {}  -- [shadow] = the foe it was last logged holding (AI HOLD is logged on a change only)
 
 local function IsFocus(g, owner)
     return owner ~= nil and focus[owner] == g
@@ -361,6 +362,20 @@ local function Engaged(shadow)
     end
     return out
 end
+-- Every living enemy within reach (Nexus bug 1.5.7: melee shadows already fighting walked off to spread out and took
+-- attacks of opportunity – from enemies the talent check missed, modded ones among them). A melee shadow with
+-- anyone in reach keeps fighting there: no spreading, no walk to a farther target, no guard step.
+local function Adjacent(shadow)
+    local out = {}
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        if g ~= shadow and Osi.CharacterIsDead(g) == 0 and Dist(shadow, g) <= AOO_REACH and Osi.CharacterIsEnemy(shadow, g) == 1
+            and SM.Hurtable(g) and SM.OnStage(g) then
+            out[#out + 1] = g
+        end
+    end
+    return out
+end
+SM.AIAdjacent = Adjacent
 local function CanDisengage(shadow)
     for _, s in ipairs(MOVE_SKILLS) do if SkillReady(shadow, s) then return true end end
     return false
@@ -434,7 +449,7 @@ local function Position(shadow, role, owner)
     elseif GUARDS[role] and owner ~= nil and SM.IsAlive(owner) then
         -- Guards step between the Monarch and an enemy at his side, then strike it.
         local threat = Nearest(owner, Around(owner, 3, true))
-        if threat ~= nil and Dist(shadow, threat) > 2.5 and Dist(shadow, owner) < 15 and not InHazard(threat) then
+        if threat ~= nil and Dist(shadow, threat) > 2.5 and Dist(shadow, owner) < 15 and not InHazard(threat) and #Adjacent(shadow) == 0 then
             local x, y, z = Away(threat, owner, -1.5)  -- 1.5 m from the enemy, on the Monarch's side
             if MoveThen(shadow, x, y, z) then
                 pending["SM_AI_" .. string.sub(shadow, 1, 8)] = { shadow = shadow, attack = threat }
@@ -512,12 +527,19 @@ Act = function(shadow, moved)
     local target = ChooseTarget(shadow, role, skill, owner)
     -- Held in melee (attacks of opportunity): a melee shadow strikes one of those holding it, not someone further off
     -- (walking there would give each of them a free hit), and does not spread out.
-    local engaged = Engaged(shadow)
+    local engaged = MELEE[role] and Adjacent(shadow) or Engaged(shadow)
     if #engaged > 0 and MELEE[role] and not CanDisengage(shadow) then
         local held = false
         for _, g in ipairs(engaged) do if g == target then held = true end end
         if not held then target = Pick(engaged, function(g) return Value(g, owner) end) or target end
         moved = true  -- no SPREAD walk below
+        local said = target and string.sub(target, 1, 8) or "-"
+        if SM.AIDebug or lastHold[shadow] ~= said then  -- once per new foe, not every turn (SM.AIDebug: every turn)
+            SM.Log("AI HOLD", role, string.sub(shadow, 1, 8), "fights", said, "in reach:", #engaged)
+        end
+        lastHold[shadow] = said
+    else
+        lastHold[shadow] = nil
     end
     -- Spread out: a melee shadow whose target is already taken by another shadow (or that has none in reach) walks to
     -- a free enemy within 8 m instead of queueing behind its allies, then acts there.

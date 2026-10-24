@@ -148,6 +148,21 @@ const MODS = `Mods/${MOD.folder}`;
 const strings = []; // { handle, text } for the localization XML
 
 // ---------- start ----------
+// One build at a time: build/ is wiped below, so a second build running meanwhile (an intest BUILD=1 next to a manual
+// build) lost its stage and Divine.exe convert-resource failed on the effects (SM_FX_Cast_Root.lsx, SM_FX_Domain.res.lsx).
+const LOCK = path.join(ROOT, '.build.lock');
+(() => {
+  try {
+    const pid = Number(fs.readFileSync(LOCK, 'utf8'));
+    if (pid && pid !== process.pid) {
+      let alive = false;
+      try { process.kill(pid, 0); alive = true; } catch (e) { alive = e.code === 'EPERM'; }
+      if (alive) { console.error(`build: another build is running (pid ${pid}); wait for it or delete ${LOCK}`); process.exit(2); }
+    }
+  } catch (e) { /* no lock */ }
+  fs.writeFileSync(LOCK, String(process.pid));
+  process.on('exit', () => { try { if (fs.readFileSync(LOCK, 'utf8') === String(process.pid)) fs.rmSync(LOCK); } catch (e) { /* gone */ } });
+})();
 execFileSync(process.execPath, [path.join(__dirname, 'genstatus.js')], { stdio: 'inherit' });
 lintStats();
 execFileSync(process.execPath, [path.join(ROOT, 'tests', 'run.js')], { stdio: 'inherit' });
@@ -368,7 +383,7 @@ for (const s of LORE.RELICS.SETS) for (const k of ['hint1', 'hint2', 'open1', 'o
 // Ranks of shadows (Ranks.lua): fixed texts + the name pools from lore.js (rn_m_<i>, rn_f_<i>, rn_c_<i>, re_m_<i>, re_f_<i>).
 Object.assign(LUA_TEXT, {
   rank_vet: '%s-ветеран', rank_named: '%s, %s', rank_vet_up: '%s – теперь ветеран войска',
-  rank_named_up: 'Тень вспомнила имя из прошлой жизни: %s', army_kills: 'побед: %d', legacy_head: 'Собрано из наследия Даэрона:',
+  rank_named_up: 'Тень вспомнила имя из прошлой жизни: %s', army_kills: 'побед: %d', army_power: 'сила %d', legacy_head: 'Собрано из наследия Даэрона:',
 });
 {
   const R = LORE.RANKS;
@@ -555,7 +570,7 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
               node('army_menu', 'TagGreeting', 0, '*Тени войска ждут приказа.* Кого призвать, кого отпустить?',
                 slots.map((_, i) => 'army_slot_' + (i + 1)).concat(['army_all', 'army_none', 'army_close'])),
               ...slots,
-              node('army_all', 'TagQuestion', 0, '*Призвать сильнейших, сколько вместит войско.*', [], true, false, { check: [['Global', 'SM_ArmyMain', true]], set: [['Global', 'SM_ArmyPick_All', true]] }),
+              node('army_all', 'TagQuestion', 0, '*Призвать войско: авангард и сильнейших, сколько вместит.*', [], true, false, { check: [['Global', 'SM_ArmyMain', true]], set: [['Global', 'SM_ArmyPick_All', true]] }),
               node('army_none', 'TagQuestion', 0, '*Отпустить всех в тень.*', [], true, false, { check: [['Global', 'SM_ArmyMain', true]], set: [['Global', 'SM_ArmyPick_None', true]] }),
               node('army_close', 'TagQuestion', 0, '*Закрыть.*', [], true),
             ],
@@ -888,7 +903,7 @@ for (const lang of ['French', 'German', 'Italian', 'Spanish', 'Amlatspanish', 'P
 }
 const missing = strings.filter((s) => s.key && !en[s.key]).map((s) => s.key);
 fs.writeFileSync(path.join(ROOT, 'build', 'strings_ru.json'), JSON.stringify(Object.fromEntries(strings.filter((s) => s.key).map((s) => [s.key, s.text])), null, 1));
-if (missing.length) console.log(`english: ${missing.length} strings untranslated (see build/strings_ru.json)`);
+console.log(`english: ${missing.length} strings untranslated` + (missing.length ? ' (see build/strings_ru.json)' : ''));
 
 // 7. Class preset, Script Extender config, Lua.
 write(`${MODS}/CharacterCreation/ClassPresets/ShadowSovereign.lsx`, presetLsx);

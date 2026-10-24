@@ -21,6 +21,7 @@ sh tools/intest.sh <тест> [тест...]        # без имени – вс�
 BUILD=1 sh tools/intest.sh <тест>           # закрыть игру, собрать, запустить, прогнать
 CLOSE=1 sh tools/intest.sh <тест>           # закрыть игру и вернуть настройки после
 Бои и места сюжета – тест на настоящей карте, пример `tools/act2test.sh` (BUILD=1, CLOSE=1 как у intest.sh).
+sh tools/reloadtest.sh <A> <B>              # тест через загрузку: A → F5 → F8 → B → F5 (keep_reload_a keep_reload_b)
 sh tools/regress.sh                         # ПОЛНАЯ проверка: 20 тестов в правильном порядке, свежая игра, сводка FAIL
                                             # и ошибок Lua из лога. Перед каждым коммитом готовой фичи и перед релизом.
 ```

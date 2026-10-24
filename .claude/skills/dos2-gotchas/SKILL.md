@@ -30,6 +30,11 @@ description: Шпаргалка граблей DOS2 + Script Extender v60 + Osir
   SET_STATUSES, накопительный, Act part 13), облик и пламя – `Icon ""`. Смена Призывания вещью переподнимает тени –
   в тесте брать тень заново (`SM.LiveShadows(h)[1]`) после каждой надетой вещи (тест set_one_icon).
 
+- **`RemoveHarmfulStatuses` снимает и наши CONSUME-статусы** (Повелитель, дары, Наследие, комплекты): его зовёт арена
+  (Shared GLO_Arena.txt Proc_Arena_Win_TeleportOut) и Proc_CharacterFullRestore; смерть тоже снимает всё. Постоянные
+  статусы держит Keep.lua (снятие/воскрешение/загрузка/обход 20 с, по флагам сюжета); тест, снимающий дар руками для
+  замера, ставит `SM.KeepPaused = true` (сбрасывается в конце теста). Тесты keep_gifts, reloadtest.sh keep_reload_a/b.
+
 ## Создание персонажа
 - Бонусы вещей предпросмотра (PreviewEquipmentSet) засчитываются в очки распределения → в предпросмотре только копии
   `<id>_Preview` без бонусов (gengear PREVIEW); статусы бонусов комплектов там тоже не давать.
@@ -115,6 +120,17 @@ description: Шпаргалка граблей DOS2 + Script Extender v60 + Osir
   призыв без смерти: `Osi.RemoveTemporaryCharacter(g)` – 0 крови (SM.Unsummon). Мерить кровь – AI-сетка:
   `Ext.GetAiGrid():GetCellInfo(x, z).AiFlags` содержит "Blood" (`Ext.GetCellInfo` в SE v60 НЕТ; GetSurfaceGroundAt
   по одной точке под героем промахивался – тест no_blood «проходил», а кровь была).
+- **Призыв бывает не Temporary** (баг Nexus 1.5.7, лужи при отзыве): RemoveTemporaryCharacter его молча не берёт,
+  старый запасной CharacterDie давал кровь/кислоту. SM.Unsummon: `Ext.GetCharacter(g).Temporary = true` перед
+  удалением, иначе SetOnStage 0 и повтор таймером – никогда не убивать (тест dismiss_clean).
+- **Чужие моды дают врагам навыки, тень берёт их из трупа**: OdinCore (DB_OBCORE_EnemySkill_Pair, при входе в бой
+  НЕ-призыву) – врагу с Cone_EnemySilencingStare «Shout_OdinNECRO_Enemy_HorrificScream» (страх 6 м). Крики страха по
+  площади режет SM.LoudFear (NativeSkills, Dress, начало хода тени) – тест native_fear. Распаковать чужой pak:
+  `tools/lslib/Packed/Tools/Divine.exe -a extract-package -g dos2de -s <pak> -d <папка>`, смотреть Story/RawFiles/Goals.
+- Тень ближнего боя «расходилась» (SPREAD) от врага без таланта AttackOfOpportunity и ловила удары: держит теперь
+  любой враг в 2,6 м (ShadowAI Adjacent). GetDistanceTo у свежей тени врёт – в тестах расстояние по GetPosition.
+- Враг Evil NPC, созданный в поле зрения героя, сам начинает бой до t:Fight – ход героя уже начался, событие прошло;
+  FightOnce теперь смотрит последнее событие хода (зависал melee_hold 120 с).
 - `Osi.OpenMessageBox(char, "любой текст")` показывает окно с кнопкой «Принять» и сырым текстом (не только ключом) –
   для сюжетных сообщений (SM.Notify(..., "story")). ShowNotification гаснет за ~3 с. **Окно, открытое до боя и
   принятое во время боя, роняет игру** (гнездо акта 2, 2026-10-21) – там, где рядом может начаться бой, только
@@ -145,3 +161,10 @@ description: Шпаргалка граблей DOS2 + Script Extender v60 + Osir
 - **Сейвы, вынесенные из профиля, возвращает Steam Cloud** при следующем запуске игры (SMTest, 2026-10-23): «убрать
   грязный сейв в backups» не работает. Чистый сейв держать НОВЕЙШИМ: act2test.sh и demofights.sh в конце зовут
   cleansave.sh (clean_save + F5). `mv` папки сейва в backups падал «Directory not empty» (номера QuickSave_N повторяются).
+- **`Ext.GetStat(s).SkillProperties` – только своё поле записи**: у навыка с `using` (Shout_EnemyFear_Wolf using
+  Shout_CauseFear) оно nil – идти по `st.Using` до базы (Shadows.lua Applied). Имя навыка («Howl», «Roar») – не признак
+  страха: Shout_WolfHowl – бафф союзников (тест native_fear).
+- **Таймеры Osiris живут в сейве**: цепочка «TimerFinished → TimerLaunch тот же» плюс запуск на GameStarted копила
+  копии с каждой загрузкой. Перед запуском – `Osi.TimerCancel` (Keep.lua; дебаунс снятий – cancel+launch, тест keep_quiet).
+- Две сборки сразу (intest BUILD=1 рядом с ручной) стирают друг другу build/ – Divine.exe convert-resource падал на
+  эффектах. build.js держит `.build.lock` (вторая сборка выходит с кодом 2).

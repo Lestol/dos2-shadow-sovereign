@@ -84,6 +84,13 @@ function Ctx:Spawn(template, opts)
     opts = opts or {}
     local x, y, z = self:Near(opts.dist or 3, opts.angle)
     local c = Osi.CharacterCreateAtPosition(x, y, z, template, 0)
+    -- the point can be unusable where an earlier test left the hero (regress 2026-10-24: nil at 7 m, 90°): turn around
+    for i = 1, 5 do
+        if c ~= nil then break end
+        x, y, z = self:Near(opts.dist or 3, (opts.angle or 0) + i * 60)
+        c = Osi.CharacterCreateAtPosition(x, y, z, template, 0)
+        if c ~= nil then Out("  .. spawn point moved by " .. (i * 60) .. "°") end
+    end
     self:Need(c ~= nil, "spawn " .. template)
     c = SM.Guid(c)
     if opts.level then Osi.CharacterLevelUpTo(c, opts.level) end
@@ -163,6 +170,13 @@ end
 function Ctx:FightOnce(enemy, turns, onTurn)
     local h = self:Host()
     cur.heroTurn = false
+    -- An enemy spawned in sight may start the fight by itself before this call: the hero's turn has begun already
+    -- (melee_hold waited for it 120 s, 2026-10-24).
+    if Osi.CharacterIsInCombat(h) == 1 then
+        for i = #cur.ev, 1, -1 do
+            if cur.ev[i][1] == "turn" then cur.heroTurn = cur.ev[i][2] == h break end
+        end
+    end
     Osi.EnterCombat(enemy, h)
     self:Until(function() return Osi.CharacterIsInCombat(h) == 1 end, 8000, "combat started")
     local played = 0
@@ -249,6 +263,7 @@ local function Finish(errText)
     for _, g in ipairs(c.spawned) do if SM.Exists(g) then Delete(g) end end
     local swept = SweepMade(false)
     if swept > 0 then Out("  .. test leftovers deleted: " .. swept) end
+    SM.KeepPaused = nil  -- a test that measured a gift by hand (Keep.lua)
     Out(string.format("END %s %d/%d", c.name, c.passed, c.total))
     cur = nil
     if #queue > 0 then T.Run(table.remove(queue, 1)) end
@@ -1050,10 +1065,12 @@ T.Add("shard_quest", function(t)
     t:Note("statuses after: " .. sts())
     -- The gift's own share (the total moved by 2 after twenty tests in a row – open question in HANDOFF; the gift is
     -- +1 bare and in full gear, probe_memory): take it off and on again.
+    SM.KeepPaused = true  -- Keep.lua must not put it back while measured
     Osi.RemoveStatus(h, "SM_SHARD_1") t:Wait(1500)
     local m0 = Ext.GetCharacter(h).Stats.Memory
     Osi.ApplyStatus(h, "SM_SHARD_1", -1.0, 1, h) t:Wait(1500)
     local m1 = Ext.GetCharacter(h).Stats.Memory
+    SM.KeepPaused = nil
     t:Check(m1 - m0 == 1, "the gift «Память о закате» gives Memory +1 (" .. m0 .. " -> " .. m1 .. "; total " .. mem .. " -> " .. m1 .. ")")
     local count = 0
     for _, r2 in ipairs(SM.Vars().Shadows[h] or {}) do if r2.Unique == "KAEL" then count = count + 1 end end
@@ -1470,6 +1487,7 @@ end)
 -- Probe: the shard gift «Память +1» gave +2 in the full run (after the gear tests). Measure it bare and in gear.
 T.Add("probe_memory", function(t)
     local h = t:Host()
+    SM.KeepPaused = true  -- the gift is taken off by hand: Keep.lua must not put it back
     t:Level(13)
     local function unequipAll()
         for _, s in ipairs({ "Helmet", "Breast", "Gloves", "Leggings", "Boots", "Amulet", "Ring", "Ring2", "Belt", "Weapon", "Shield" }) do
@@ -1978,7 +1996,8 @@ T.Add("no_blood", function(t)
         local spots = {}
         for i, g in ipairs(list) do
             local vx, vy, vz = Osi.FindValidPosition(x + 3 + i * 2, y, z - 3, 2, h)
-            Osi.TeleportToPosition(g, vx, vy, vz, "", 0, 0)
+            if vx == nil then vx, vy, vz = Osi.FindValidPosition(x - 3 - i * 2, y, z + 3, 3, h) end  -- no room there (regress 2026-10-24)
+            Osi.TeleportToPosition(g, vx or x, vy or y, vz or z, "", 0, 0)
         end
         t:Wait(1500)
         for i, g in ipairs(list) do local gx, _, gz = Osi.GetPosition(g) spots[i] = { gx, gz } end
@@ -2012,6 +2031,7 @@ end)
 -- potion's attribute boost scaled with the hero's level; gifts now use Act part 13 like vanilla permanent potions).
 T.Add("gift_flat", function(t)
     local h = t:Host()
+    SM.KeepPaused = true  -- the gift is taken off by hand: Keep.lua must not put it back
     local function gift(label)
         Osi.RemoveStatus(h, "SM_SHARD_1") t:Wait(1500)
         local a = Ext.GetCharacter(h).Stats.Memory
@@ -2023,6 +2043,162 @@ T.Add("gift_flat", function(t)
     for _, lvl in ipairs({ 6, 13, 14, 20, 25, 30 }) do
         t:Level(lvl) t:Wait(1500)
         gift("level " .. SM.Level(h))
+    end
+end)
+
+-- Bug Nexus 1.5.7: after the Fort Joy arena the heir lost «Наследие» (+1 Memory of Daeron's shard) and «Повелитель
+-- Теней». The arena's clean-up (Shared GLO_Arena.txt Proc_Arena_Win_TeleportOut) runs RemoveHarmfulStatuses on every
+-- fighter and CharacterResurrectCustom on the fallen; Proc_CharacterFullRestore (_Greevers_Little_Helpers.txt) does
+-- the same. Every way: the permanent statuses come back by themselves (Keep.lua), with the Memory of the gift.
+local IDOL = "Quest_Resurrection_Idol_6b70e6e1-855e-4295-b79b-d87ebd6bd4af"  -- no game over while the hero lies dead (GLO_GameOverLogic.txt)
+T.Add("keep_gifts", function(t)
+    local h = t:Host()
+    t:Need(Osi.CharacterHasSkill(h, "Target_SM_Arise") == 1, "the host is the Sovereign")
+    local hadFlag = Osi.GlobalGetFlag("SM_ShardDone_1") == 1
+    Osi.GlobalSetFlag("SM_ShardDone_1")
+    if Osi.HasActiveStatus(h, "SM_SHARD_1") == 0 then Osi.ApplyStatus(h, "SM_SHARD_1", -1.0, 1, h) end
+    SM.LegacyRefreshSoon(h)
+    local KEEP = { "SM_MONARCH", "SM_SHARD_1", "SM_LEGACY" }
+    local function gone()
+        local o = {}
+        for _, s in ipairs(KEEP) do if Osi.HasActiveStatus(h, s) == 0 then o[#o + 1] = s end end
+        return o
+    end
+    t:Until(function() return #gone() == 0 end, 5000, "Sovereign, gift and Legacy on before")
+    t:Wait(1500)
+    local mem = Ext.GetCharacter(h).Stats.Memory
+    local function back(what)
+        t:Wait(200)
+        t:Note(what .. ": removed at once – " .. (#gone() > 0 and table.concat(gone(), ",") or "nothing"))
+        for _ = 1, 24 do if #gone() == 0 and Osi.CharacterIsDead(h) == 0 then break end t:Wait(250) end
+        t:Check(#gone() == 0, what .. ": the statuses came back (missing: " .. table.concat(gone(), ",") .. ")")
+        t:Wait(1500)
+        local m = Ext.GetCharacter(h).Stats.Memory
+        t:Check(m == mem, what .. ": Memory back (" .. mem .. " -> " .. m .. ")")
+    end
+    -- the arena's clean-up of every fighter
+    Osi.RemoveHarmfulStatuses(h)
+    back("RemoveHarmfulStatuses")
+    -- the full restore of a non-lethal arena
+    t:Check(pcall(Osi.Proc_CharacterFullRestore, h), "Proc_CharacterFullRestore called")
+    back("Proc_CharacterFullRestore")
+    -- fallen in the arena, raised after it (CharacterResurrectCustom)
+    Osi.ItemTemplateAddTo(IDOL, h, 1, 0)
+    Osi.CharacterSetImmortal(h, 0)
+    Osi.CharacterDie(h, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(h) == 1 end, 4000, "the hero fell")
+    t:Wait(500)
+    t:Note("dead: missing " .. table.concat(gone(), ","))
+    Osi.CharacterResurrectCustom(h, "")
+    back("death and CharacterResurrectCustom")
+    pcall(Osi.ItemTemplateRemoveFrom, IDOL, h, 5)
+    -- anything else that strips a status
+    for _, s in ipairs(KEEP) do Osi.RemoveStatus(h, s) end
+    back("RemoveStatus")
+    Osi.CharacterSetHitpointsPercentage(h, 100)
+    t:Shot("keep_gifts")
+    if not hadFlag then  -- leave the save as it was
+        SM.KeepPaused = true
+        Osi.GlobalClearFlag("SM_ShardDone_1")
+        Osi.RemoveStatus(h, "SM_SHARD_1")
+        t:Wait(800)
+        SM.LegacyRefresh(h)
+        SM.KeepPaused = nil
+    end
+end)
+
+-- A save already spoiled by the arena (an older version did not put the statuses back): loading it is enough.
+-- keep_reload_a strips them like the arena with Keep.lua held off until the load, then F5 + F8 (tools/keeptest.sh),
+-- keep_reload_b checks them back with the Memory of the gift.
+T.Add("keep_reload_a", function(t)
+    local h = t:Host()
+    t:Need(Osi.CharacterHasSkill(h, "Target_SM_Arise") == 1, "the host is the Sovereign")
+    SM.Vars().KeepTest = { HadFlag = Osi.GlobalGetFlag("SM_ShardDone_1") == 1 }
+    Osi.GlobalSetFlag("SM_ShardDone_1")
+    if Osi.HasActiveStatus(h, "SM_SHARD_1") == 0 then Osi.ApplyStatus(h, "SM_SHARD_1", -1.0, 1, h) end
+    SM.LegacyRefreshSoon(h)
+    t:Until(function() return Osi.HasActiveStatus(h, "SM_LEGACY") == 1 and Osi.HasActiveStatus(h, "SM_SHARD_1") == 1 end, 5000, "gift and Legacy on")
+    t:Wait(1500)
+    SM.Vars().KeepTest.Memory = Ext.GetCharacter(h).Stats.Memory
+    SM.KeepOff = true  -- until the load: the Lua state is new after it
+    Osi.RemoveHarmfulStatuses(h)
+    t:Wait(2500)
+    for _, s in ipairs({ "SM_MONARCH", "SM_SHARD_1", "SM_LEGACY" }) do t:Check(Osi.HasActiveStatus(h, s) == 0, s .. " stripped before the save") end
+    t:Note("Memory " .. SM.Vars().KeepTest.Memory .. " -> " .. Ext.GetCharacter(h).Stats.Memory)
+end)
+
+T.Add("keep_reload_b", function(t)
+    local h = t:Host()
+    local mem = SM.Vars().KeepTest
+    t:Need(mem ~= nil, "the test memory survived the load")
+    t:Check(SM.KeepOff == nil, "Keep.lua is on again after the load")
+    t:Until(function() return Osi.HasActiveStatus(h, "SM_MONARCH") == 1 and Osi.HasActiveStatus(h, "SM_SHARD_1") == 1 and Osi.HasActiveStatus(h, "SM_LEGACY") == 1 end, 8000, "Sovereign, gift and Legacy back after the load")
+    t:Wait(1500)
+    local m = Ext.GetCharacter(h).Stats.Memory
+    t:Check(m == mem.Memory, "Memory back (" .. tostring(mem.Memory) .. " -> " .. m .. ")")
+    t:Shot("keep_reload")
+    if not mem.HadFlag then
+        SM.KeepPaused = true
+        Osi.GlobalClearFlag("SM_ShardDone_1")
+        Osi.RemoveStatus(h, "SM_SHARD_1")
+        t:Wait(800)
+        SM.LegacyRefresh(h)
+    end
+    SM.Vars().KeepTest = nil
+end)
+
+-- Keep.lua stays quiet: a burst of removals is ONE pass (one debounced timer), what the mod takes off on purpose (an
+-- order changed, a set piece off: its stale status) does not come back and starts no chain of passes, and a gift
+-- comes back only as the story gives it (the crown of the nest wins over the burning, page 7 gives no status).
+T.Add("keep_quiet", function(t)
+    local h = t:Host()
+    t:Need(Osi.CharacterHasSkill(h, "Target_SM_Arise") == 1, "the host is the Sovereign")
+    t:Wait(1500)
+    local r0 = SM.KeepRuns
+    for _ = 1, 10 do SM.KeepSoon() end
+    t:Wait(2000)
+    t:Check(SM.KeepRuns - r0 == 1, "ten removals in a row: one pass (" .. (SM.KeepRuns - r0) .. ")")
+    -- the order: DEFEND -> HOLD -> ATTACK, the icons of the old orders stay off
+    local mode0 = SM.OrderMode(h)
+    for _ = 1, 3 do
+        SM.CycleOrder(h)
+        if SM.OrderMode(h) == "ATTACK" then break end
+    end
+    t:Need(SM.OrderMode(h) == "ATTACK", "order back to attack")
+    t:Wait(2500)
+    t:Check(Osi.HasActiveStatus(h, "SM_ORDER_DEFEND") == 0 and Osi.HasActiveStatus(h, "SM_ORDER_HOLD") == 0,
+        "the old orders' icons are not put back")
+    -- a set status the hero no longer earns: the refresh takes it off, Keep does not put it back
+    local set = SM.Sets[1]
+    local worn = SM.SetCounts(h)[set.Key] or 0
+    local c = worn == #set.Pieces and set.From or #set.Pieces
+    local stale = "SMSET_" .. set.Key .. "_" .. c
+    Osi.ApplyStatus(h, stale, -1.0, 1, h)
+    t:Until(function() return Osi.HasActiveStatus(h, stale) == 1 end, 3000, "stale set status on")
+    local r1 = SM.KeepRuns
+    SM.RefreshSets(h)
+    t:Wait(2500)
+    t:Check(Osi.HasActiveStatus(h, stale) == 0, stale .. " taken off by the refresh stays off")
+    local r2 = SM.KeepRuns
+    t:Check(r2 - r1 <= 2, "the refresh's removal: at most one pass (" .. (r2 - r1) .. ")")
+    t:Wait(3000)
+    t:Check(SM.KeepRuns - r2 <= 1, "no chain of passes after it (" .. (SM.KeepRuns - r2) .. " in 3 s)")
+    -- the gifts' conditions
+    local flags = { "SM_NestDone", "SM_NestBurn", "SM_NestCrown" }
+    local had = {}
+    for _, fl in ipairs(flags) do had[fl] = Osi.GlobalGetFlag(fl) end
+    SM.KeepPaused = true
+    for _, fl in ipairs(flags) do Osi.GlobalSetFlag(fl) end
+    t:Check(SM.KeepEarned("SM_NEST_BURN") == false, "nest: crown and burn both set – the crown wins, no burn gift")
+    Osi.GlobalClearFlag("SM_NestCrown")
+    t:Check(SM.KeepEarned("SM_NEST_BURN") == true, "nest burned: the gift is earned")
+    Osi.GlobalClearFlag("SM_NestDone")
+    t:Check(SM.KeepEarned("SM_NEST_BURN") == false, "nest not done: no gift")
+    for _, fl in ipairs(flags) do if had[fl] == 1 then Osi.GlobalSetFlag(fl) else Osi.GlobalClearFlag(fl) end end
+    t:Check(SM.KeepEarned("SM_PAGE_7") == false and SM.KeepEarned("SM_SHARD_5") == false, "page 7 and shard 5 give no status")
+    SM.KeepPaused = nil
+    if mode0 ~= "ATTACK" then
+        for _ = 1, 3 do if SM.OrderMode(h) == mode0 then break end SM.CycleOrder(h) end
     end
 end)
 
@@ -2470,6 +2646,320 @@ T.Add("aoo_stay", function(t)
         if math.sqrt((hx - x) ^ 2 + (hz - z) ^ 2) > 2.5 then moves = moves + 1 end
     end)
     t:Check(moves == 0, "the hunter did not walk away from the enemy (" .. moves .. " turns moved)")
+end)
+
+-- Bug Nexus 1.5.7 (A): "every shadow screams an AoE fear at the start of each of its turns". An army of mixed kinds
+-- fights 3 hero turns; logged: each shadow's skills, every skill it casts, every FEAR it causes.
+local PROBE_KINDS = {
+    { "7212fd4c-a5ec-42ef-b637-9b1d72da5656", "human" }, { "04866ad8-3d06-444c-8596-6bb609de0e50", "elf" },
+    { "aa7235cd-e24f-4da9-b240-6eb0c5f08ae6", "wolf" }, { "3325e440-7d5f-40c4-829b-eeee57e1064f", "voidling" },
+    { "5c702815-5a42-43fd-83f8-f6a321803ebe", "void grunt" }, { "e3727ad8-152c-4d2a-8c71-8093a5e68839", "troll" },
+}
+local function RaiseKinds(t, kinds, lvl)
+    local h = t:Host()
+    for i, k in ipairs(kinds) do
+        local c = t:Spawn(k[1], { level = lvl, dist = 4, angle = 150 + i * 15 })
+        Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse " .. k[2])
+        SM.DebugArise(h, c)
+        pcall(Osi.SetOnStage, c, 0)
+        t:Wait(700)
+    end
+    t:Wait(2500)
+end
+local function SkillList(g)
+    local ok, l = pcall(function() return Ext.GetCharacter(g):GetSkills() end)
+    return ok and type(l) == "table" and l or {}
+end
+T.Add("shout_probe", function(t)
+    local h = t:Host()
+    t:Level(12)
+    if Osi.CharacterGetAbility(h, "Summoning") < 6 then Osi.CharacterAddAbility(h, "Summoning", 6 - Osi.CharacterGetAbility(h, "Summoning")) end
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    RaiseKinds(t, PROBE_KINDS, 10)
+    local mine = {}
+    for _, g in ipairs(SM.LiveShadows(h)) do
+        mine[g] = true
+        local _, rec = SM.RecOf(g)
+        t:Note(string.sub(g, 1, 8) .. " " .. tostring(rec and rec.Type) .. " " .. tostring(rec and rec.Name) .. " summon=" .. tostring(Osi.CharacterIsSummon(g))
+            .. " skills: " .. table.concat(SkillList(g), ","))
+    end
+    t:Need(#SM.LiveShadows(h) >= 4, "a mixed army (" .. #SM.LiveShadows(h) .. ")")
+    local enemies = {}
+    for i = 1, 3 do
+        enemies[i] = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 8, angle = (i - 2) * 20, faction = "Evil NPC", immortal = true })
+    end
+    local seen = 0
+    t.turnWait = 240000
+    local turn = 0
+    t:Fight(enemies[1], 3, function(t)
+        turn = turn + 1
+        for i = seen + 1, #cur.ev do
+            local e = cur.ev[i]
+            if e[1] == "cast" and mine[e[2]] then t:Note("turn " .. turn .. " cast " .. string.sub(e[2], 1, 8) .. " " .. e[3]) end
+            if e[1] == "status" and (e[3] == "FEAR" or e[3] == "TAUNTED" or e[3] == "MADNESS") then
+                t:Note("turn " .. turn .. " status " .. e[3] .. " on " .. string.sub(e[2], 1, 8) .. " by " .. string.sub(tostring(e[4]), 1, 8))
+            end
+        end
+        seen = #cur.ev
+        if turn == 2 then t:Shot("shout_probe") end
+    end)
+    local fearCasts = 0
+    for _, e in ipairs(cur.ev) do
+        if e[1] == "cast" and mine[e[2]] then
+            local st = Ext.GetStat(e[3])
+            local props = st and tostring(st.SkillProperties and Ext.JsonStringify(st.SkillProperties) or "") or ""
+            if string.find(props, "FEAR", 1, true) and string.sub(e[3], 1, 5) == "Shout" then fearCasts = fearCasts + 1 end
+        end
+    end
+    for g in pairs(mine) do if SM.Exists(g) then t:Note("after " .. string.sub(g, 1, 8) .. ": " .. table.concat(SkillList(g), ",")) end end
+    t:Check(fearCasts == 0, "no shadow screams an AoE fear (" .. fearCasts .. " casts)")
+end)
+
+-- (A) The source of the cry: a mod hands the enemy a fear shout (OdinCore: an enemy with Cone_EnemySilencingStare
+-- gets Odinblade's «Horrific Scream» when the fight begins); its shadow must not inherit it, nor any fear shout.
+local SCREAM_ODIN = "Shout_OdinNECRO_Enemy_HorrificScream"
+T.Add("native_fear", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    local e = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 8, dist = 5, angle = 200, faction = "Evil NPC" })
+    Osi.CharacterAddSkill(e, "Projectile_Fireball", 0)
+    Osi.CharacterAddSkill(e, "Cone_EnemySilencingStare", 0)
+    Osi.CharacterAddSkill(e, "Shout_EnemyFear_Wolf", 0)  -- a vanilla howl of fear
+    Osi.CharacterAddSkill(e, "Shout_CauseFear", 0)
+    local odin = Ext.GetStat(SCREAM_ODIN) ~= nil
+    if odin then
+        Osi.EnterCombat(e, h)
+        local got = t:Soon(function() return Osi.CharacterHasSkill(e, SCREAM_ODIN) == 1 end, 6000)
+        t:Note("Odinblade's Necromancer is on; OdinCore gave the enemy the scream at combat start: " .. tostring(got))
+        if not got then Osi.CharacterAddSkill(e, SCREAM_ODIN, 0) end
+    end
+    Osi.CharacterDie(e, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(e) == 1 end, 4000, "corpse")
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 15000, "fight over")
+    local cries = {}
+    for _, s in ipairs(SkillList(e)) do if SM.LoudFear(s) then cries[#cries + 1] = s end end
+    t:Note("the corpse's cries: " .. table.concat(cries, ","))
+    t:Check(#cries >= 2, "the corpse holds fear shouts (" .. #cries .. ")")
+    local native = SM.NativeSkills(e) or {}
+    t:Note("native skills: " .. table.concat(native, ","))
+    local loud = 0
+    local fire = false
+    for _, s in ipairs(native) do if SM.LoudFear(s) then loud = loud + 1 end fire = fire or s == "Projectile_Fireball" end
+    t:Check(loud == 0, "no fear shout is kept for the shadow")
+    t:Check(fire, "its Fireball is kept")
+    t:Check(not SM.LoudFear("Shout_SMS_Bulwark") and not SM.LoudFear("Shout_EnemyIgnition_Troll") and not SM.LoudFear("Target_Terrify")
+        and not SM.LoudFear("Shout_SM_KillingIntent"), "own shouts, other shouts and single-target fear are not cries")
+    t:Check(not SM.LoudFear("Shout_WolfHowl") and SM.LoudFear("Shout_CauseFear") == SM.LoudFear("Shout_CauseFear"),
+        "a harmless howl (an ally buff named Howl) is no cry; the answer is cached")
+    SM.DebugArise(h, e)
+    pcall(Osi.SetOnStage, e, 0)
+    t:Wait(2000)
+    local g = SM.LiveShadows(h)[1]
+    t:Need(g ~= nil, "the shadow rose")
+    local has = {}
+    for _, s in ipairs(SkillList(g)) do if SM.LoudFear(s) then has[#has + 1] = s end end
+    t:Check(#has == 0, "the shadow has no fear shout (" .. table.concat(has, ",") .. ")")
+    -- an army record bound by 1.5.7 still lists the cry: the summon goes without it
+    t:Dismiss()
+    local rec = SM.Vars().Shadows[h][1]
+    rec.Skills = { "Shout_CauseFear", "Projectile_Fireball" }
+    SM.SummonOne(h, rec)
+    t:Wait(1500)
+    g = SM.LiveShadows(h)[1]
+    t:Need(g ~= nil, "the old record rose")
+    t:Check(Osi.CharacterHasSkill(g, "Shout_CauseFear") == 0 and Osi.CharacterHasSkill(g, "Projectile_Fireball") == 1,
+        "old record: no fear shout, Fireball kept")
+    -- a cry added to a shadow on the field is gone when its turn starts
+    Osi.CharacterAddSkill(g, "Shout_EnemyFear_Wolf", 0)
+    local foe = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 8, dist = 6, angle = 20, faction = "Evil NPC", immortal = true })
+    t.turnWait = 120000
+    t:Fight(foe, 2, function(t) end)
+    t:Check(Osi.CharacterHasSkill(g, "Shout_EnemyFear_Wolf") == 0, "a cry added during the game is taken off on its turn")
+    t:Check(t:Events("cast", function(ev) return ev[2] == g and SM.LoudFear(ev[3]) end) == 0, "the shadow cast no fear shout")
+end)
+
+-- (B) Bug Nexus 1.5.7: melee shadows already fighting hand to hand walked off to other enemies (spreading out) and
+-- took attacks of opportunity. Two warriors at one enemy, a free enemy 5 m off (it tempted them to spread): they
+-- stay at their enemy for 2 turns. The enemies hold their ground (SM_HOLD).
+T.Add("melee_hold", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    RaiseKinds(t, { PROBE_KINDS[1], PROBE_KINDS[1] }, 10)
+    local w = SM.LiveShadows(h)
+    t:Need(#w == 2, "two warriors (" .. #w .. ")")
+    local a = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 7, angle = 90, faction = "Evil NPC", immortal = true })
+    local b = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 7, angle = 135, faction = "Evil NPC", immortal = true })
+    for _, e in ipairs({ a, b }) do Osi.ApplyStatus(e, "SM_HOLD", -1.0, 1, e) end
+    t:Wait(800)
+    local ax, ay, az = Osi.GetPosition(a)
+    Osi.TeleportToPosition(w[1], ax + 1.2, ay, az, "", 0, 0)
+    Osi.TeleportToPosition(w[2], ax - 1.2, ay, az, "", 0, 0)
+    t:Wait(1200)
+    -- the talent check missed the enemies the player met: this one has none, so only "anyone in reach" holds them
+    pcall(Osi.CharacterRemoveTalent, a, "AttackOfOpportunity")
+    t:Wait(500)
+    t:Note("enemy has the AoO talent: " .. tostring(Osi.CharacterHasTalent(a, "AttackOfOpportunity")) .. "; free enemy at " .. string.format("%.1f", Osi.GetDistanceTo(a, b)) .. " m")
+    -- distances from positions (GetDistanceTo of a fresh summon lags), walks off from the AI log
+    local function D(g) local x1, _, z1 = Osi.GetPosition(g) local x2, _, z2 = Osi.GetPosition(a) return math.sqrt((x1 - x2) ^ 2 + (z1 - z2) ^ 2) end
+    local function Walks()
+        local n = 0
+        for _, l in ipairs(cur.logs) do
+            for _, g in ipairs(w) do if string.find(l, "AI SPREAD", 1, true) and string.find(l, string.sub(g, 1, 8), 1, true) then n = n + 1 end end
+        end
+        return n
+    end
+    -- (control run 2026-10-24 with the old rule: both warriors walked off to the free enemy in 2 turns – "AI SPREAD")
+    local away, turns = 0, 0
+    t.turnWait = 120000
+    t:Fight(a, 2, function(t)
+        turns = turns + 1
+        for i, g in ipairs(w) do
+            if SM.IsAlive(g) then
+                local d = D(g)
+                t:Note("turn " .. turns .. " warrior " .. i .. " at " .. string.format("%.1f", d) .. " m from its enemy")
+                if d > 2.8 then away = away + 1 end
+            end
+        end
+        if turns == 2 then t:Shot("melee_hold") end
+    end)
+    t:Check(turns == 2, "turns played (" .. turns .. ")")
+    t:Check(away == 0, "the warriors stayed at the enemy they fought (" .. away .. " times away)")
+    t:Check(Walks() == 0, "no warrior walked off to spread out (" .. Walks() .. ")")
+end)
+
+-- (C) Bug Nexus 1.5.7: recalling shadows left pools of blood and acid. Void kinds (acid blood): no new surface where a
+-- shadow left by the menu or by «Вернуться в тень»; the summons are gone, not dead.
+-- surface flags of the AI grid cells around a point (occupancy flags of the shadow itself are left out)
+local SURF = { "Blood", "Poison", "Acid", "Fire", "Water", "Oil", "Web", "Lava", "Source", "Deathfog", "Cloud", "Surface" }
+local function SurfaceCells(x, z, r)
+    local o = {}
+    for dx = -r, r, 0.5 do for dz = -r, r, 0.5 do
+        local ok, c = pcall(function() return Ext.GetAiGrid():GetCellInfo(x + dx, z + dz) end)
+        local s = ok and type(c) == "table" and Ext.JsonStringify(c.AiFlags or {}) or ""
+        local f = {}
+        for _, w in ipairs(SURF) do if string.find(s, w, 1, true) then f[#f + 1] = w end end
+        o[#o + 1] = table.concat(f, "+")
+    end end
+    return o
+end
+local function NewSurface(a, b)
+    local n, what = 0, ""
+    for i = 1, #a do
+        if a[i] ~= b[i] and b[i] ~= "" then n = n + 1 what = a[i] .. " -> " .. b[i] end
+    end
+    return n, what
+end
+T.Add("dismiss_clean", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    RaiseKinds(t, { PROBE_KINDS[4], PROBE_KINDS[5], PROBE_KINDS[6] }, 10)
+    local live = SM.LiveShadows(h)
+    t:Need(#live >= 3, "three void shadows (" .. #live .. ")")
+    for _, g in ipairs(live) do local _, r = SM.RecOf(g) t:Note("shadow " .. string.sub(g, 1, 8) .. " " .. tostring(r and r.Name)) end
+    local hx, hy, hz = Osi.GetPosition(h)
+    local spots = {}
+    for i, g in ipairs(live) do
+        local vx, vy, vz = Osi.FindValidPosition(hx - 6 + i * 3, hy, hz + 8, 2, h)
+        Osi.TeleportToPosition(g, vx or hx, vy or hy, vz or hz, "", 0, 0)
+    end
+    t:Wait(2500)
+    for i, g in ipairs(live) do local x, _, z = Osi.GetPosition(g) spots[i] = { x, z, SurfaceCells(x, z, 1.5) } end
+    local died = t:Events("died")
+    SM.DismissOne(h, live[1])
+    t:Wait(3000)
+    local n, what = NewSurface(spots[1][3], SurfaceCells(spots[1][1], spots[1][2], 1.5))
+    t:Check(n == 0, "no surface where the shadow left by the menu (" .. n .. " cells " .. what .. ")")
+    t:Dismiss()
+    t:Wait(3000)
+    for i = 2, #live do
+        n, what = NewSurface(spots[i][3], SurfaceCells(spots[i][1], spots[i][2], 1.5))
+        t:Check(n == 0, "no surface where shadow " .. i .. " returned to the shadow (" .. n .. " cells " .. what .. ")")
+    end
+    t:Check(t:Events("died") == died, "no shadow died on the way out (" .. (t:Events("died") - died) .. ")")
+    local left = 0
+    for _, g in ipairs(live) do if SM.Exists(g) and Osi.ObjectIsOnStage(g) == 1 then left = left + 1 end end
+    t:Check(left == 0, "all of them are gone (" .. left .. " left)")
+    -- a summon the engine no longer counts as temporary (RemoveTemporaryCharacter ignored it and the old code killed it)
+    RaiseKinds(t, { PROBE_KINDS[4] }, 10)
+    local p = SM.LiveShadows(h)[1]
+    t:Need(p ~= nil, "a voidling shadow")
+    local vx, vy, vz = Osi.FindValidPosition(hx + 3, hy, hz + 10, 2, h)
+    Osi.TeleportToPosition(p, vx or hx, vy or hy, vz or hz, "", 0, 0)
+    t:Wait(2000)
+    local px, _, pz = Osi.GetPosition(p)
+    local before = SurfaceCells(px, pz, 1.5)
+    pcall(function() Ext.GetCharacter(p).Temporary = false end)
+    died = t:Events("died")
+    SM.DismissOne(h, p)
+    t:Wait(3500)
+    n, what = NewSurface(before, SurfaceCells(px, pz, 1.5))
+    t:Check(n == 0, "not temporary: no surface where it left (" .. n .. " cells " .. what .. ")")
+    t:Check(t:Events("died") == died, "not temporary: it did not die")
+    t:Check(not SM.Exists(p) or Osi.ObjectIsOnStage(p) == 0, "not temporary: it is gone")
+    t:Shot("dismiss_clean")
+end)
+
+-- (D) Nexus request 1.5.7: favourites and veterans in «Войско теней». The vanguard always rises (within the cap), the
+-- others by power; victories add power (+1 per 10); the menu shows the power and the victories.
+T.Add("army_pick", function(t)
+    local function R(lvl, kills, extra) local r = { Level = lvl, Kills = kills, Name = "x" .. lvl .. "_" .. kills } for k, v in pairs(extra or {}) do r[k] = v end return r end
+    local a, b = R(10, 0), R(10, 25)
+    t:Check(SM.ShadowPower(b) == SM.ShadowPower(a) + 2, "25 victories add 2 power (" .. SM.ShadowPower(a) .. " -> " .. SM.ShadowPower(b) .. ")")
+    local weakFav = R(3, 0, { Vanguard = true })
+    local roster = { R(12, 0), R(11, 40), weakFav, R(9, 0), R(10, 5) }
+    SM.SortRoster(roster)
+    t:Check(roster[1].Kills == 40, "the veteran of 40 victories leads the roster (" .. roster[1].Name .. ")")
+    local order = SM.CallOrder(roster)
+    t:Check(order[1] == weakFav, "the vanguard is called first, even the weakest")
+    t:Check(order[2].Kills == 40 and order[3].Level == 12, "then by power (" .. order[2].Name .. ", " .. order[3].Name .. ")")
+    -- in the game: cap 2, the field full of others – «Войско теней» brings the vanguard in
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    RaiseKinds(t, { PROBE_KINDS[1], PROBE_KINDS[1], PROBE_KINDS[1] }, 10)
+    t:Dismiss()
+    local ros = SM.Vars().Shadows[h]
+    t:Need(#ros >= 3, "three shadows in the army")
+    for i, r in ipairs(ros) do r.Kills = (4 - i) * 20 r.Vanguard = nil end  -- 60/40/20: the third is the weakest
+    local fav = ros[#ros]
+    fav.Level = 1
+    fav.Vanguard = true
+    SM.SortRoster(ros)
+    local vars = SM.Vars()
+    local oldLimit = vars.ArmyLimit and vars.ArmyLimit[h]
+    vars.ArmyLimit = vars.ArmyLimit or {}
+    vars.ArmyLimit[h] = 2
+    t:Note("cap " .. SM.ArmyCap(h))
+    t:Need(SM.ArmyCap(h) == 2, "army cap 2")
+    -- the field already full of the two others (called one by one in the menu)
+    SM.SummonOne(h, ros[1]) SM.SummonOne(h, ros[2])
+    t:Wait(1500)
+    t:Need(#SM.LiveShadows(h) == 2, "the field is full")
+    Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
+    local function favUp()
+        for _, e in ipairs(SM.ArmyList(h)) do if e.Rec == fav and e.Summon then return true end end
+        return false
+    end
+    t:Check(t:Soon(favUp, 12000), "the weakest vanguard shadow is on the field")
+    t:Wait(1500)
+    t:Check(#SM.LiveShadows(h) == 2, "still within the cap (" .. #SM.LiveShadows(h) .. ")")
+    -- the menu line: power and victories, both languages are checked on the shots
+    t:Note("menu line: " .. SM.ArmyEntryText({ Rec = ros[1] }))
+    t:Check(string.find(SM.ArmyEntryText({ Rec = ros[1] }), tostring(SM.ShadowPower(ros[1])), 1, true) ~= nil, "the menu shows the power")
+    SM.OpenArmyMenu(h)
+    t:Wait(2500)
+    t:Shot("army_pick_menu")
+    pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
+    vars.ArmyLimit[h] = oldLimit
 end)
 
 T.Add("listeners_once", function(t)

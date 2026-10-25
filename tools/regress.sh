@@ -4,7 +4,7 @@
 #   sh tools/regress.sh          → summary: each test's END line and every FAIL; exit 1 on a failure
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
 TESTS="listeners_once dismiss_no_xp merchants_no_sovereign untouchable_targets native_skills void_survey skills skill_hints
-weapons first_blade aoo_stay finish_engaged monk_melee shooter_ranged army_menu_options shadow_ranks shard_quest kael_fight kael_guard kael_arms kael_release
+weapons first_blade aoo_stay finish_engaged monk_melee shooter_ranged shooter_hill army_menu_options shadow_ranks shard_quest kael_fight kael_guard kael_arms kael_release
 act1_lantern oddo_quill korvin_wander manual_control oddo_staff no_blood shadow_power formation_spread merchant_single relics_gate relic_rest_note dismiss_clean native_fear melee_hold hill_fight hill_bench army_pick keep_gifts keep_quiet gift_flat"
 taskkill //IM EoCApp.exe //F >/dev/null 2>&1; sleep 3
 OUT="${TEMP:-/tmp}/regress.log"

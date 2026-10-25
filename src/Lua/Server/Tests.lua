@@ -1933,8 +1933,14 @@ T.Add("formation_spread", function(t)
 end)
 
 -- A melee kind holding a crossbow (a magister's shadow) shoots from a distance instead of walking into melee.
-T.Add("shooter_ranged", function(t)
+-- spot: where the hero stands first (nil: where he is); returns whether the shooter climbed to high ground
+local function ShooterFight(t, spot)
     local h = t:Host()
+    if spot then
+        local hx, hy, hz = Osi.FindValidPosition(spot[1], spot[2], spot[3], 4.0, h)
+        Osi.TeleportToPosition(h, hx or spot[1], hy or spot[2], hz or spot[3], "", 0, 0)
+        t:Wait(2000)
+    end
     t:Level(10)
     t:Dismiss()
     SM.Vars().Shadows[h] = {}
@@ -1963,8 +1969,14 @@ T.Add("shooter_ranged", function(t)
     local walked = math.sqrt((gx - sx) ^ 2 + (gz - sz) ^ 2)
     local hx, _, hz = Osi.GetPosition(h)
     t:Note(string.format("enemy spawned %.1f m from the shooter; the shooter walked %.1f m", math.sqrt((sx - ex) ^ 2 + (sz - ez) ^ 2), walked))
-    t:Check(walked < 4, string.format("it does not walk into melee (walked %.1f m)", walked))
-end)
+    -- a hunter climbs to high ground once per fight (4 m away, longer up a slope): that walk is allowed
+    local climbed = false
+    for _, l in ipairs(cur.logs) do if string.find(l, "AI HIGH %u+ " .. string.sub(g, 1, 8)) then climbed = true end end
+    t:Check(walked < (climbed and 7 or 4), string.format("it does not walk into melee (walked %.1f m%s)", walked, climbed and ", climbed to high ground" or ""))
+    pcall(Osi.SetOnStage, e, 0)
+    return climbed
+end
+T.Add("shooter_ranged", function(t) ShooterFight(t) end)
 
 -- 1.5.8 (user): Oddo steered by the player still had the staff shot of the scribe's body on his skill bar.
 local function SkillNames(g)
@@ -3098,6 +3110,14 @@ T.Add("hill_bench", function(t)
     if oldLimit then SM.Vars().ArmyLimit[h] = oldLimit end
     t:Dismiss()
     t:Check(ok, "no error (" .. tostring(err) .. ")")
+end)
+
+-- regress 1.5.8: on the hillside the shooter climbed first and the shot, ordered 2.5 s later mid-climb, was lost
+-- (0 hits). Now it acts once it stands: the climb and then the shot.
+T.Add("shooter_hill", function(t)
+    t:Need(Osi.GetRegion(t:Host()) == "RC_Main", "on Reaper's Coast")
+    local climbed = ShooterFight(t, HILL.hero)
+    t:Check(climbed, "it climbed to high ground first (the case of the bug)")
 end)
 
 T.Add("hill_fight", function(t)

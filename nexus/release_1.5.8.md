@@ -11,6 +11,7 @@ Fix: the Fort Joy arena (and anything else that strips statuses: death and resur
 Fix: shadows no longer scream fear around them every turn. Some mods give enemies area fear screams and shadows copied them from their past life; area fear screams are no longer kept, and already bound shadows lose them.
 Fix: melee shadows already next to an enemy stay and fight it instead of walking off and taking attacks of opportunity.
 Fix: dismissing a shadow no longer leaves a pool of blood or acid.
+Fix: a shadow with a bow or crossbow that first climbs to high ground no longer loses its shot – it shoots once it gets there.
 Change: Shadow Army always calls your vanguard (set it in Muster the Army), then the strongest. Every 10 victories add power, and Muster shows "power N, kills M" instead of the enemy's old level.
 ```
 

@@ -264,7 +264,7 @@ local function HasRangedWeapon(g)
 end
 SM.AIHasRangedWeapon = HasRangedWeapon
 local GUARDS = { GUARDIAN = true, KNIGHT = true }
-local pending = {}  -- [timer] = shadow: act again after a move
+local pending = {}  -- [timer] = { shadow, again } act again after a move / { shadow, attack } a deferred blow
 
 -- Creatures that travel by their own skill rather than on foot (the drillworm burrows, the Alan bird dives).
 local MOVE_SKILLS = { "Jump_EnemyDrillwormBurrow", "Jump_EnemyCurseDive_Alan" }
@@ -286,7 +286,9 @@ local function MoveThen(shadow, x, y, z)
     end
     if not moved then Osi.CharacterMoveToPosition(shadow, vx, vy, vz, 1, "") end
     local timer = "SM_AI_" .. string.sub(shadow, 1, 8)
-    pending[timer] = shadow
+    -- it acts again once it stands (a climb up a slope takes longer than 2.5 s: the shot ordered mid-walk was lost,
+    -- regress 1.5.8 shooter_ranged on the Reaper's Coast hillside)
+    pending[timer] = { shadow = shadow, again = true, looks = 0 }
     Osi.TimerLaunch(timer, 2500)
     return true
 end
@@ -990,7 +992,18 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     if p == nil then return end
     pending[timer] = nil
     local ok, err = pcall(function()
-        if type(p) == "table" then
+        if type(p) == "table" and p.again then
+            if Osi.CharacterIsInCombat(p.shadow) ~= 1 then return end
+            local x, _, z = Osi.GetPosition(p.shadow)
+            local walking = p.x ~= nil and x ~= nil and (x - p.x) ^ 2 + (z - p.z) ^ 2 >= 0.04
+            if (p.x == nil or walking) and p.looks < 8 then  -- still walking: look again in 0.5 s (at most 4 s more)
+                p.x, p.z, p.looks = x, z, p.looks + 1
+                pending[timer] = p
+                Osi.TimerLaunch(timer, 500)
+                return
+            end
+            Act(p.shadow, true)
+        elseif type(p) == "table" then
             if SM.IsAlive(p.attack) and Osi.CharacterIsInCombat(p.shadow) == 1 then Osi.CharacterAttack(p.shadow, p.attack) end
         elseif Osi.CharacterIsInCombat(p) == 1 then
             Act(p, true)

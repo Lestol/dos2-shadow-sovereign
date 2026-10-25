@@ -128,6 +128,7 @@ The Divinity Engine 2\DivinityEngine2.exe` (Steam appid 664400). До 2026-10-14
 - **ss-orchestrator** (opus, medium) – главный агент сессии: планирует, раздаёт работу остальным, собирает итог. Запуск: `claude --agent ss-orchestrator` или «работай как ss-orchestrator».
 - **ss-scout** (haiku, только чтение) – где что лежит и как устроено; ищет через map.js, statquery.js, rtquery.js.
 - **ss-dev** (opus) – правки Lua, навыков, i18n, генераторов; со «стендом» сам гоняет тесты в игре и смотрит кадры.
+- **ss-ideas** (sonnet, high) – придумывает идеи, оценивает реализуемость, по просьбе записывает в `docs/IDEAS.md`; ничего не реализует.
 - **ss-lore** (opus) – тексты, диалоги, книги, lore, ru/en.
 - **ss-qa** (sonnet, только чтение) – проверка diff по правилам проекта и быстрые тесты перед коммитом.
 Порядок для новой фичи: ss-scout → ss-dev со стендом (параллельно ss-lore для текстов) → ss-qa → коммит.

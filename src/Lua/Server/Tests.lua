@@ -2997,7 +2997,7 @@ local function HillFight(t, turns, onTurn, hold)
     local hx, hy, hz = Osi.FindValidPosition(HILL.hero[1], HILL.hero[2], HILL.hero[3], 4.0, h)
     Osi.TeleportToPosition(h, hx or HILL.hero[1], hy or HILL.hero[2], hz or HILL.hero[3], "", 0, 0)
     t:Wait(2000)
-    RaiseKinds(t, { PROBE_KINDS[1], PROBE_KINDS[1], PROBE_KINDS[1], PROBE_KINDS[2], PROBE_KINDS[2] }, 10)
+    RaiseKinds(t, HILL.kinds or { PROBE_KINDS[1], PROBE_KINDS[1], PROBE_KINDS[1], PROBE_KINDS[2], PROBE_KINDS[2] }, 10)
     t:Wait(3000)  -- shadows raised below the hero's power rise again at once (new GUIDs)
     local army = SM.LiveShadows(h)
     t:Need(#army >= 4, "an army of warriors and hunters (" .. #army .. ")")
@@ -3038,6 +3038,66 @@ T.Add("hill_probe", function(t)
     local army, foes, per = HillFight(t, 3, function() end, true)
     for _, g in ipairs(army) do for _, l in ipairs((per[string.sub(g, 1, 8)] or {}).traces or {}) do t:Note(l) end end
     for _, e in ipairs(foes) do pcall(Osi.SetOnStage, e, 0) end
+end)
+
+-- The cost of the walking distances (ss-qa 2026-10-25): ten shadows of mixed kinds (warriors, a wolf with its pounce,
+-- monks, hunters, a voidling, a troll) against six enemies on the hillside, two of them across the water gully (no
+-- path). Each melee turn logs "AI PATHS ... N ms": every one under 100 ms; no Lua error; every shadow acts.
+T.Add("hill_bench", function(t)
+    local h = t:Host()
+    local ch = Ext.GetCharacter(h)
+    local add = math.max(0, 10 - (ch.Stats.Summoning or 0))
+    if add > 0 then Osi.CharacterAddAbility(h, "Summoning", add) end
+    local oldLimit = SM.Vars().ArmyLimit and SM.Vars().ArmyLimit[h]
+    if SM.Vars().ArmyLimit then SM.Vars().ArmyLimit[h] = nil end
+    t:Wait(1500)
+    local ok, err = pcall(function()
+        local saveFoes = HILL.foes
+        HILL.foes = { { 471, 9.5, 37 }, { 467, 9, 32 }, { 473, 8, 26 }, { 465, 8, 22 }, { 499, 9, 44 }, { 503, 9, 40 } }
+        local kinds = {}
+        for _, i in ipairs({ 1, 1, 1, 3, 2, 2, 4, 6, 1, 3 }) do kinds[#kinds + 1] = PROBE_KINDS[i] end
+        HILL.kinds = kinds
+        SM.AIPathMs, SM.AIPathMax, SM.AICellStats.calls, SM.AICellStats.hits = 0, 0, 0, 0
+        local errs = cur.errors
+        -- the watchdog: a walk whose arrival event never comes (a refused walk sends one at once – here no walk at all)
+        local watched, rounds = nil, 0
+        local army, foes, per, played = HillFight(t, 3, function(t)
+            rounds = rounds + 1
+            if rounds == 2 then
+                watched = SM.LiveShadows(h)[1]
+                local x, y, z = Osi.GetPosition(watched)
+                if watched then SM.AIWalkTo(watched, x + 15, y, z, { role = "WARRIOR", owner = h }, true) end
+                t:Wait(5000)
+            end
+        end)
+        local walkLog = false
+        for _, l in ipairs(cur.logs) do if watched and string.find(l, "AI WALK " .. string.sub(watched, 1, 8), 1, true) then walkLog = true end end
+        t:Check(walkLog, "no arrival event: the watchdog took over (AI WALK)")
+        HILL.foes, HILL.kinds = saveFoes, nil
+        local n, worst = 0, 0
+        for _, l in ipairs(cur.logs) do
+            local ms = tonumber(string.match(l, "^AI PATHS .* (%d+) ms$") or "")
+            if ms then n = n + 1 worst = math.max(worst, ms) end
+        end
+        t:Note(string.format("army %d, rounds %d; path searches %d, worst %d ms, sum %d ms; cells looked up %d, from the cache %d",
+            #army, played, n, worst, SM.AIPathMs or 0, SM.AICellStats.calls, SM.AICellStats.hits))
+        t:Check(#army >= 8, "a big army (" .. #army .. ")")
+        t:Check(n > 0 and worst < 100, "every path search under 100 ms (worst " .. worst .. " ms of " .. n .. ")")
+        t:Check(cur.errors == errs, "no Lua error (" .. (cur.errors > errs and cur.lastError or "") .. ")")
+        local idle = 0
+        for _, g in ipairs(army) do
+            local rec = per[string.sub(g, 1, 8)]
+            local acted = t:Events("dmg", function(e) return e[3] == g end) > 0
+            if rec then for _, l in ipairs(rec.traces) do if not string.find(l, "walked 0.0 m", 1, true) then acted = true end end end
+            if not acted then idle = idle + 1 t:Note("idle: " .. string.sub(g, 1, 8) .. " " .. tostring(SM.ShadowRole(g) and SM.ShadowRole(g).Type)) end
+        end
+        t:Check(idle == 0, "every shadow walked or struck (" .. idle .. " idle)")
+        for _, e in ipairs(foes) do pcall(Osi.SetOnStage, e, 0) end
+    end)
+    if add > 0 then Osi.CharacterRemoveAbility(h, "Summoning", add) end
+    if oldLimit then SM.Vars().ArmyLimit[h] = oldLimit end
+    t:Dismiss()
+    t:Check(ok, "no error (" .. tostring(err) .. ")")
 end)
 
 T.Add("hill_fight", function(t)

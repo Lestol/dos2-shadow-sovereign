@@ -84,7 +84,14 @@ function SM.RelicCheck(owner)
             local f = "SM_Relic_" .. key .. "_" .. n
             if not Flag(f) then
                 Osi.GlobalSetFlag(f)
-                if owner ~= nil then SM.Notify(owner, SM.T("rel_" .. key .. "_open" .. n)) end
+                if owner ~= nil then
+                    local text = SM.T("rel_" .. key .. "_open" .. n)
+                    -- step 1 only: what the rest waits for and how many pages Oddo already holds
+                    if n == 1 and step < 2 then
+                        text = text .. " " .. SM.T("rel_" .. key .. "_rest") .. " " .. SM.T("rel_pages_now", Pages())
+                    end
+                    SM.Notify(owner, text)
+                end
                 SM.Quest("SM_Relics", "SM_Relics_Hint")
                 SM.Quest("SM_Relics", "SM_Relics_" .. key .. "_" .. n, key == "SOVEREIGN" and n == 2)
                 SM.Log("relic open", key, n)

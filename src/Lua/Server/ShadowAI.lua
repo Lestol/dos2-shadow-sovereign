@@ -493,6 +493,256 @@ local function Position(shadow, role, owner)
     return false
 end
 
+-- ---------- melee: one target per turn, by the walking distance ----------
+-- Bug Nexus 1.5.7: "shadows run back and forth, up and down the stairs, through attacks of opportunity and do nothing
+-- all turn". The trace on the hillside above the nest beach (test hill_fight, SM.AIDebug) showed two causes: with
+-- nobody worth a skill within 2.5 m the turn was left to the game's own AI, which walked a warrior 10 m towards one
+-- enemy, then another, and ended the turn with AP left and no blow ("closed in on: A>B>C, hits: none"); and the SPREAD
+-- walk re-chose its target 2.5 s later (A>B>A). Now a melee shadow picks its target itself: by the length of the real
+-- path over the AI grid (a foe on a ledge 3 m up is a long walk round), one it can reach and hit this turn first, the
+-- one it went for last turn kept unless another is clearly better; it walks there, strikes on arrival and then stays
+-- (rooted for the rest of its turn) instead of wandering off with the AP left.
+local lock = {}      -- [shadow] = the enemy it goes for (kept across turns while it lives and can be reached)
+local arrive = {}    -- [shadow] = { target, role, skill, owner }: walking next to it, acts on arrival (StoryEvent)
+local ARRIVE = "SM_AI_Arrive"
+local SWITCH_MARGIN = 120  -- a new target must score this much more than the kept one
+local REACH_BONUS = 300    -- reachable and hit this turn: beats any value but the Monarch's danger
+local PATH_MAX = 32        -- m of walking searched
+local GRID_STEP = 1.0
+
+local function MovePerAP(g)
+    local ch = Ext.GetCharacter(g)
+    local m = 0
+    for i = 1, 12 do
+        local ok, d = pcall(function() return ch.Stats.DynamicStats[i] end)
+        if not ok or d == nil then break end
+        m = m + (d.Movement or 0)
+    end
+    return m > 0 and m / 100 or 5
+end
+local function CurAP(g) local ch = Ext.GetCharacter(g) return ch and ch.Stats and ch.Stats.CurrentAP or 0 end
+
+-- Walking distances from a shadow to enemies over the AI grid (cell Flags bit 1 = movement blocked; Height): Dijkstra
+-- over 1 m cells, a step up or down of more than 1.1 m is a wall. An enemy counts as reached 1.6 m from it on its own
+-- level. Enemies with no path within PATH_MAX m are left out. nil: no AI grid.
+local function PathLengths(from, targets)
+    local out = {}
+    local okGrid, grid = pcall(Ext.GetAiGrid)
+    local fx, fy, fz = Osi.GetPosition(from)
+    if not okGrid or grid == nil or fx == nil then return nil end
+    local goals, left = {}, 0
+    for _, g in ipairs(targets) do
+        local x, y, z = Osi.GetPosition(g)
+        if x ~= nil and (x - fx) ^ 2 + (z - fz) ^ 2 <= PATH_MAX * PATH_MAX then
+            goals[#goals + 1] = { g = g, x = x, y = y, z = z }
+            left = left + 1
+        end
+    end
+    if left == 0 then return out end
+    local R = math.floor(PATH_MAX / GRID_STEP)
+    local function key(i, j) return (i + R + 1) * 4096 + (j + R + 1) end
+    local hcache = {}
+    local function height(i, j)
+        local k = key(i, j)
+        local v = hcache[k]
+        if v == nil then
+            local ok, c = pcall(function() return grid:GetCellInfo(fx + i * GRID_STEP, fz + j * GRID_STEP) end)
+            if ok and c ~= nil and c.Height ~= nil and ((c.Flags or 0) & 1) == 0 then v = c.Height else v = false end
+            if i == 0 and j == 0 and v == false then v = fy end  -- its own cell is never a wall
+            hcache[k] = v
+        end
+        return v
+    end
+    local heap, n = {}, 0  -- binary heap of { cost, i, j }
+    local function push(c, i, j)
+        n = n + 1
+        heap[n] = { c, i, j }
+        local k = n
+        while k > 1 do
+            local pk = k // 2
+            if heap[pk][1] <= heap[k][1] then break end
+            heap[pk], heap[k] = heap[k], heap[pk]
+            k = pk
+        end
+    end
+    local function pop()
+        local top = heap[1]
+        heap[1] = heap[n]
+        heap[n] = nil
+        n = n - 1
+        local k = 1
+        while true do
+            local l, r, m = k * 2, k * 2 + 1, k
+            if l <= n and heap[l][1] < heap[m][1] then m = l end
+            if r <= n and heap[r][1] < heap[m][1] then m = r end
+            if m == k then break end
+            heap[m], heap[k] = heap[k], heap[m]
+            k = m
+        end
+        return top
+    end
+    local best, done = { [key(0, 0)] = 0 }, {}
+    push(0, 0, 0)
+    local DIRS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
+    local visited = 0
+    while n > 0 and left > 0 and visited < 5000 do
+        local node = pop()
+        local c, i, j = node[1], node[2], node[3]
+        local k = key(i, j)
+        if not done[k] then
+            done[k] = true
+            visited = visited + 1
+            local h = height(i, j)
+            local x, z = fx + i * GRID_STEP, fz + j * GRID_STEP
+            for _, gl in ipairs(goals) do
+                if out[gl.g] == nil and (gl.x - x) ^ 2 + (gl.z - z) ^ 2 <= 1.6 * 1.6 and math.abs(gl.y - h) <= 1.5 then
+                    out[gl.g] = c
+                    left = left - 1
+                end
+            end
+            for _, d in ipairs(DIRS) do
+                local ni, nj = i + d[1], j + d[2]
+                if math.abs(ni) <= R and math.abs(nj) <= R then
+                    local nh = height(ni, nj)
+                    local diag = d[1] ~= 0 and d[2] ~= 0
+                    if nh and math.abs(nh - h) <= (diag and 1.5 or 1.1) then
+                        local nc = c + (diag and 1.414 or 1) * GRID_STEP + math.abs(nh - h) * 0.5
+                        local nk = key(ni, nj)
+                        if nc <= PATH_MAX and (best[nk] == nil or nc < best[nk]) then
+                            best[nk] = nc
+                            push(nc, ni, nj)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+SM.AIPathLengths = PathLengths
+
+local function Worth(g, owner)
+    return IsFocus(g, owner) or Exposed(g) or Armor(g) == 0 or HpPct(g) < 25 or Dangerous(g) or Threat(g, owner) or Helpless(g)
+end
+local function Usable(g) return g ~= nil and SM.IsAlive(g) and SM.OnStage(g) and SM.Hurtable(g) end
+
+-- The target of a melee shadow: value - 40 per shadow already there - 3 per metre of walking, +REACH_BONUS when it can
+-- walk there and still strike this turn; last turn's target is kept unless another beats it by SWITCH_MARGIN.
+-- Returns target, its path, the reach of this turn and "kept"/"new"/"switched".
+local function MeleePlan(shadow, owner)
+    local enemies = {}
+    for _, g in ipairs(Around(shadow, PATH_MAX, true)) do if not InHazard(g) then enemies[#enemies + 1] = g end end
+    if #enemies == 0 then return nil end
+    local t0 = Ext.MonotonicTime()
+    local paths = PathLengths(shadow, enemies)
+    if paths == nil then  -- no AI grid: straight lines
+        paths = {}
+        for _, g in ipairs(enemies) do paths[g] = Dist(shadow, g) end
+    end
+    local reach = MovePerAP(shadow) * math.max(0, CurAP(shadow) - 2) + 0.5
+    local function score(g)
+        local p = paths[g]
+        if p == nil then return nil end
+        return Value(g, owner) - Crowd(g, shadow) * 40 - p * 3 + (p <= reach and REACH_BONUS or 0)
+    end
+    local best = Pick(enemies, score)
+    local prev = lock[shadow]
+    if not Usable(prev) or paths[prev] == nil then prev = nil end
+    local target, how = best, "new"
+    if prev ~= nil and best ~= nil then
+        if best == prev or score(best) < score(prev) + SWITCH_MARGIN then target, how = prev, "kept" else how = "switched" end
+    end
+    if SM.AIDebug then
+        local list = {}
+        for _, g in ipairs(enemies) do list[#list + 1] = string.sub(g, 1, 8) .. "=" .. (paths[g] and string.format("%.0f", paths[g]) or "x") end
+        SM.Log("AI PATHS", string.sub(shadow, 1, 8), table.concat(list, " "), string.format("reach %.1f, %d ms", reach, Ext.MonotonicTime() - t0))
+    end
+    return target, target and paths[target], reach, how
+end
+
+local function Attack(shadow, target, ms)
+    local timer = "SM_AI_" .. string.sub(shadow, 1, 8)
+    pending[timer] = { shadow = shadow, attack = target }
+    Osi.TimerLaunch(timer, ms or 300)
+end
+
+-- Strike the target: its skill when the target is worth it, else a plain attack (deferred: an attack ordered in the
+-- tick the turn starts is dropped). Farther off: walk next to it first, the blow on arrival (arrived: no second walk).
+local function Strike(shadow, target, role, skill, owner, arrived)
+    local _, y = Osi.GetPosition(shadow)
+    local tx, ty, tz = Osi.GetPosition(target)
+    local d = Dist(shadow, target)
+    local near = d <= 2.5 and math.abs((ty or 0) - (y or 0)) <= 1.5
+    local finish = HpPct(target) < FINISH_HP or Remaining(target) <= PlainHit(shadow)
+    local useSkill = skill ~= nil and not finish and Worth(target, owner) and Osi.CharacterHasSkill(shadow, skill) == 1 and SkillReady(shadow, skill)
+    if near or arrived then
+        if useSkill and d <= (RANGE[skill] or 2.5) then
+            Osi.CharacterUseSkill(shadow, skill, target, 0, 0, 0)
+            SM.Log("AI", role, string.sub(shadow, 1, 8), skill, "->", string.sub(target, 1, 8))
+        else
+            Attack(shadow, target, arrived and 100 or 300)
+            SM.Log(finish and "AI FINISH" or "AI PLAIN", role, string.sub(shadow, 1, 8), "->", string.sub(target, 1, 8))
+        end
+        return
+    end
+    -- A burrower travels by its skill (it acts again when it lands).
+    for _, s in ipairs(MOVE_SKILLS) do
+        if SkillReady(shadow, s) then
+            local ax, ay, az = Away(target, shadow, -1.5)
+            if MoveThen(shadow, ax, ay, az) then return end
+        end
+    end
+    local ax, ay, az = Away(target, shadow, -1.3)  -- next to it, on our side, on its level
+    local vx, vy, vz = Osi.FindValidPosition(ax, ay, az, 1.5, shadow)
+    arrive[shadow] = { target = target, role = role, skill = skill, owner = owner }
+    Osi.CharacterMoveToPosition(shadow, vx or tx, vy or ty, vz or tz, 1, ARRIVE)
+end
+
+local function MeleeTurn(shadow, role, skill, owner)
+    local target, path, reach, how = MeleePlan(shadow, owner)
+    if SM.OrderMode(owner) ~= "HOLD" then rootAfter[shadow] = true end  -- after its blow it stays (see HOLD in Act)
+    if target == nil then
+        -- nobody within PATH_MAX m of walking: towards the nearest one (the engine finds the way), and no wandering
+        local near = Nearest(shadow, Around(shadow, 60, true))
+        if near == nil then
+            if SM.AIDebug then SM.Log("AI NONE", role, string.sub(shadow, 1, 8), "(no enemy)") end
+            return
+        end
+        lock[shadow] = near
+        local x, y, z = Away(near, shadow, -1.3)
+        arrive[shadow] = { target = near, role = role, skill = skill, owner = owner }
+        Osi.CharacterMoveToPosition(shadow, x, y, z, 1, ARRIVE)
+        SM.Log("AI APPROACH", role, string.sub(shadow, 1, 8), "->", string.sub(near, 1, 8), "(no path found)")
+        return
+    end
+    lock[shadow] = target
+    SM.Log("AI MELEE", role, string.sub(shadow, 1, 8), "->", string.sub(target, 1, 8),
+        string.format("walk %.1f m, reach %.1f m, %s", path or -1, reach, how))
+    Strike(shadow, target, role, skill, owner, false)
+end
+
+-- Arrived next to the target: strike; nothing to strike from here (AP spent, it is out of reach) – stay.
+Ext.RegisterOsirisListener("StoryEvent", 2, "after", function(obj, event)
+    if event ~= ARRIVE then return end
+    local g = SM.Guid(obj)
+    local a = arrive[g]
+    arrive[g] = nil
+    if a == nil then return end
+    local ok, err = pcall(function()
+        if Osi.CharacterIsInCombat(g) ~= 1 then return end
+        if Usable(a.target) and CurAP(g) >= 1 and Dist(g, a.target) <= 3.0 then
+            Strike(g, a.target, a.role, a.skill, a.owner, true)
+        else
+            rootAfter[g] = true
+            Root(g)
+            if SM.AIDebug then SM.Log("AI ARRIVED", string.sub(g, 1, 8), "no blow from here: stays") end
+        end
+    end)
+    if not ok then SM.Log("AI error:", err) end
+end)
+Ext.RegisterOsirisListener("ObjectTurnEnded", 1, "after", function(obj) arrive[SM.Guid(obj)] = nil end)
+Ext.RegisterOsirisListener("ObjectLeftCombat", 2, "after", function(obj) local g = SM.Guid(obj) lock[g], arrive[g] = nil, nil end)
+
 Act = function(shadow, moved)
     local key = SM.ShadowRole and SM.ShadowRole(shadow)
     if key == nil then return end
@@ -560,16 +810,23 @@ Act = function(shadow, moved)
     -- Held in melee (attacks of opportunity): a melee shadow strikes one of those holding it, not someone further off
     -- (walking there would give each of them a free hit), and does not spread out.
     local engaged = MELEE[role] and Adjacent(shadow) or Engaged(shadow)
-    if #engaged > 0 and MELEE[role] and not CanDisengage(shadow) then
-        local held = false
-        for _, g in ipairs(engaged) do if g == target then held = true end end
-        if not held then target = Pick(engaged, function(g) return Value(g, owner) end) or target end
+    local isHeld = #engaged > 0 and MELEE[role] and not CanDisengage(shadow)
+    if isHeld then
+        -- the one it already fights (lock) first, then one worth its skill, then the most valuable of them
+        local held, kept = false, false
+        for _, g in ipairs(engaged) do
+            if g == target then held = true end
+            if g == lock[shadow] then kept = true end
+        end
+        if kept then target = lock[shadow]
+        elseif not held then target = Pick(engaged, function(g) return Value(g, owner) end) or target end
         moved = true  -- no SPREAD walk below
         local said = target and string.sub(target, 1, 8) or "-"
         if SM.AIDebug or lastHold[shadow] ~= said then  -- once per new foe, not every turn (SM.AIDebug: every turn)
             SM.Log("AI HOLD", role, string.sub(shadow, 1, 8), "fights", said, "in reach:", #engaged)
         end
         lastHold[shadow] = said
+        if target ~= nil then lock[shadow] = target end
         -- ...nor after its blow: the game's own AI spends the AP left and walked it to the free enemy (regress 1.5.8,
         -- melee_hold: 6.5 -> 2.6 m from it after a Cleave). Once the blow is struck (skill cast or hit), it is rooted
         -- for the rest of this turn (the HOLD order's status); not before – a foe at the edge of reach needs a step.
@@ -577,25 +834,19 @@ Act = function(shadow, moved)
     else
         lastHold[shadow] = nil
     end
-    -- Spread out: a melee shadow whose target is already taken by another shadow (or that has none in reach) walks to
-    -- a free enemy within 8 m instead of queueing behind its allies, then acts there.
-    if not moved and MELEE[role] and role ~= "BEAST" and SM.OrderMode(owner) == "ATTACK" and not Broken(owner)
-        and (target == nil or Crowd(target, shadow) >= 1) then
-        local free = Pick(Around(shadow, 8, true), function(g)
-            if g == target or InHazard(g) or Crowd(g, shadow) > 0 then return nil end
-            return Value(g, owner) - Dist(shadow, g) * 5
-        end)
-        if free ~= nil then
-            local x, y, z = Away(free, shadow, -1.3)  -- next to the free enemy, on our side
-            if MoveThen(shadow, x, y, z) then
-                defendAround = nil
-                SM.Log("AI SPREAD", role, string.sub(shadow, 1, 8), "->", string.sub(free, 1, 8))
-                return
-            end
-        end
+    -- Not held: a melee shadow picks and walks to its own target (MeleeTurn) instead of the old SPREAD walk or leaving
+    -- the turn to the game's AI. A beast with its pounce ready on a target in leap range keeps the pounce.
+    if MELEE[role] and not isHeld and SM.OrderMode(owner) ~= "HOLD"
+        and not (role == "BEAST" and target ~= nil and SkillReady(shadow, skill)) then
+        MeleeTurn(shadow, role, skill, owner)
+        defendAround = nil
+        return
     end
     defendAround = nil
-    if target == nil then return end
+    if target == nil then
+        if SM.AIDebug then SM.Log("AI NONE", role, string.sub(shadow, 1, 8), "(the game AI plays the turn)") end
+        return
+    end
     if target ~= shadow and role ~= "NECRO" and Osi.CharacterIsEnemy(shadow, target) == 1
         and (HpPct(target) < FINISH_HP or Remaining(target) <= PlainHit(shadow)) then
         -- A plain attack ordered in the very tick the turn starts is dropped by the game (the shadow then idled the
@@ -672,9 +923,73 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     if not ok then SM.Log("AI error:", err) end
 end)
 
+-- SM.AIDebug: every shadow turn is traced – metres walked, AP spent, which enemies it closed in on (in order) and
+-- its blows; one "AI TRACE" line at the turn's end (bug Nexus 1.5.7: "shadows run back and forth and do nothing").
+local trace = {}  -- [shadow] = { x, y, z, path, ap, seq, last = { [enemy] = dist }, hits }
+local TRACE_TIMER = "SM_AI_Trace"
+local function AP(g) local ch = Ext.GetCharacter(g) return ch and ch.Stats and ch.Stats.CurrentAP or -1 end
+local function TraceSample(g, tr)
+    local x, y, z = Osi.GetPosition(g)
+    if x == nil then return end
+    tr.path = tr.path + math.sqrt((x - tr.x) ^ 2 + (y - tr.y) ^ 2 + (z - tr.z) ^ 2)
+    tr.x, tr.y, tr.z = x, y, z
+    local best, bestGain = nil, 0.25
+    for _, e in pairs(Ext.GetAllCharacters()) do
+        if e ~= g and Osi.CharacterIsDead(e) == 0 and Osi.CharacterIsEnemy(g, e) == 1 and SM.OnStage(e) then
+            local d = Dist(g, e)
+            if d < 30 then
+                local before = tr.last[e]
+                if before and before - d > bestGain then best, bestGain = e, before - d end
+                tr.last[e] = d
+            end
+        end
+    end
+    if best and tr.seq[#tr.seq] ~= string.sub(best, 1, 8) then tr.seq[#tr.seq + 1] = string.sub(best, 1, 8) end
+end
+local function TraceTick()
+    local any = false
+    for g, tr in pairs(trace) do any = true pcall(TraceSample, g, tr) end
+    if any then Osi.TimerLaunch(TRACE_TIMER, 250) end
+end
+local function TraceStart(g)
+    if not SM.AIDebug then return end
+    local x, y, z = Osi.GetPosition(g)
+    local empty = next(trace) == nil
+    trace[g] = { x = x, y = y, z = z, path = 0, ap = AP(g), seq = {}, last = {}, hits = {} }
+    pcall(TraceSample, g, trace[g])
+    if empty then Osi.TimerLaunch(TRACE_TIMER, 250) end
+end
+local function TraceEnd(g)
+    local tr = trace[g]
+    if tr == nil then return end
+    trace[g] = nil
+    pcall(TraceSample, g, tr)
+    local hits = {}
+    for e, n in pairs(tr.hits) do hits[#hits + 1] = string.sub(e, 1, 8) .. "x" .. n end
+    SM.Log("AI TRACE", string.sub(g, 1, 8), string.format("walked %.1f m, AP %d -> %d, y %.1f", tr.path, tr.ap, AP(g), tr.y),
+        "closed in on: " .. (#tr.seq > 0 and table.concat(tr.seq, ">") or "-"), "hits: " .. (#hits > 0 and table.concat(hits, " ") or "none"))
+end
+SM.AITraceEnd = TraceEnd
+Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer) if timer == TRACE_TIMER then pcall(TraceTick) end end)
+Ext.RegisterOsirisListener("ObjectTurnEnded", 1, "after", function(obj) pcall(TraceEnd, SM.Guid(obj)) end)
+Ext.RegisterListener("BeforeCharacterApplyDamage", function(target, attacker, hit, causeType)
+    if next(trace) == nil then return end
+    pcall(function()
+        local a = nil
+        pcall(function() a = attacker.MyGuid end)
+        if a == nil then pcall(function() a = attacker.Character.MyGuid end) end
+        local tr = a and trace[SM.Guid(a)]
+        if tr and target and target.MyGuid then
+            local d = SM.Guid(target.MyGuid)
+            tr.hits[d] = (tr.hits[d] or 0) + 1
+        end
+    end)
+end)
+
 Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "after", function(obj)
     local g = SM.Guid(obj)
     if Osi.IsTagged(g, "SM_SHADOW") ~= 1 then return end
+    pcall(TraceStart, g)
     if Osi.HasActiveStatus(g, "SM_HOLD") == 1 then  -- a one-turn root left by a load or a missed turn end
         local key = SM.ShadowRole(g)
         if key == nil or SM.OrderMode(key.Owner) ~= "HOLD" then pcall(Unroot, g) end

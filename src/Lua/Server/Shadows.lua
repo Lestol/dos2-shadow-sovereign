@@ -587,12 +587,18 @@ local function SummonFromRoster(caster, count, x, y, z)
 end
 
 -- Shadows left behind (another floor, far away, stuck) are pulled back before new ones rise.
-local function GatherStragglers(caster)
+-- idle: only shadows out of combat (the follow watch: the Monarch drops out of combat for a moment between rounds,
+-- and a shadow fighting on another level must not be pulled back to him then).
+local function GatherStragglers(caster, idle)
     local x, y, z = Osi.GetPosition(caster)
     local moved = 0
     for i, g in ipairs(LiveShadows(caster)) do
         local sx, sy, sz = Osi.GetPosition(g)
         local far = sx == nil or (sx - x) ^ 2 + (sz - z) ^ 2 > 15 * 15 or math.abs(sy - y) > 2.5
+        if far and idle and Osi.CharacterIsInCombat(g) == 1 then
+            far = false
+            if SM.AIDebug then SM.Log("AI straggler in combat kept", string.sub(g, 1, 8)) end
+        end
         if far then
             local angle = (i / 8) * 2 * math.pi
             local vx, vy, vz = Osi.FindValidPosition(x + math.cos(angle) * 2, y, z + math.sin(angle) * 2, 3.0, g)
@@ -770,7 +776,7 @@ local FOLLOW_TIMER = "SM_ShadowFollow"
 local function FollowWatch()
     for owner, _ in pairs(SM.Vars().Active) do
         if SM.IsAlive(owner) and Osi.CharacterIsInCombat(owner) == 0 then
-            GatherStragglers(owner)
+            GatherStragglers(owner, true)
             for _, g in ipairs(LiveShadows(owner)) do
                 if Osi.CharacterIsInCombat(g) == 0 then
                     local x, _, z = Osi.GetPosition(owner)

@@ -9,6 +9,8 @@ const SETS = [
             'The helmet and gloves of the Watch are yours. The rest is for one who keeps the host by the Code: give the chronicler two pages.'],
     open1: ['Теневой торговец готов показать облачение Сумеречного дозора: шлем, перчатки и оружие.',
             'The shadow merchant is ready to show the garb of the Dusk Watch: helmet, gloves and weapons.'],
+    rest: ['Остальное облачение и украшения дозора – когда Оддо получит две страницы Устава.',
+           'The rest of the Watch\'s garb and its trinkets – once Oddo holds two pages of the Code.'],
     open2: ['Теневой торговец открыл всё облачение дозора и его украшения.',
             'The shadow merchant has opened the whole garb of the Watch and its trinkets.'] },
   { key: 'CRIMSON',
@@ -18,6 +20,8 @@ const SETS = [
             'The captain is back – the helmet and gauntlets are yours. Issar\'s cuirass is for one who has returned four pages to the chronicler.'],
     open1: ['Теневой торговец готов показать доспех алого рыцаря: шлем, перчатки и оружие.',
             'The shadow merchant is ready to show the Crimson Knight\'s armour: helmet, gauntlets and weapons.'],
+    rest: ['Кираса Иссара и остальной доспех – когда Оддо получит четыре страницы Устава.',
+           'Issar\'s cuirass and the rest of the armour – once Oddo holds four pages of the Code.'],
     open2: ['Теневой торговец открыл весь доспех алого рыцаря и его украшения.',
             'The shadow merchant has opened the whole Crimson Knight armour and its trinkets.'] },
   { key: 'SWARM',
@@ -27,6 +31,8 @@ const SETS = [
             'The swarm helm and claws are yours. The rest – when the chronicler has gathered six pages.'],
     open1: ['Теневой торговец готов показать панцирь короля роя: шлем, когти и оружие.',
             'The shadow merchant is ready to show the Swarm King\'s carapace: helm, claws and weapons.'],
+    rest: ['Остальной панцирь и украшения роя – когда Оддо получит шесть страниц Устава.',
+           'The rest of the carapace and the swarm\'s trinkets – once Oddo holds six pages of the Code.'],
     open2: ['Теневой торговец открыл весь панцирь короля роя и его украшения.',
             'The shadow merchant has opened the whole Swarm King carapace and its trinkets.'] },
   { key: 'SOVEREIGN',
@@ -36,6 +42,8 @@ const SETS = [
             'The crown and gloves are yours. His blades, his ring and the rest – when the Code is whole again, all seven pages.'],
     open1: ['Теневой торговец готов показать облачение Первого Повелителя: корону, перчатки и щит.',
             'The shadow merchant is ready to show the First Sovereign\'s garb: crown, gloves and shield.'],
+    rest: ['Клинки, кольцо и остальное облачение Даэрона – когда Оддо получит все семь страниц Устава.',
+           'Daeron\'s blades, his ring and the rest of his garb – once Oddo holds all seven pages of the Code.'],
     open2: ['Теневой торговец открыл всё облачение Первого Повелителя, его клинки и украшения.',
             'The shadow merchant has opened the whole garb of the First Sovereign, his blades and trinkets.'] },
 ];
@@ -46,13 +54,15 @@ const TALK = {
           '*The merchant lowers his voice.* Besides the books I keep the relics of the host. They are not sold – they are given to those who have earned them.'],
   done: ['Всё, что я хранил, теперь ваше. Даэрон бы не узнал свою рать – она снова стала ратью.',
          'All I kept is yours now. Daeron would not know his host – it has become a host again.'],
+  // appended in Lua to the step-1 notification (the journal cannot count): pages given so far
+  pagesNow: ['Отдано Оддо: %d из 7.', 'Given to Oddo so far: %d of 7.'],
 };
 
 // Journal: one quest; every opened step adds an entry (Lua: SM.Quest('SM_Relics', 'SM_Relics_<KEY>_<step>')).
 const JOURNAL = {
   OBJECTIVES: {
-    SM_Obj_Relics: ['Заслужите реликвии рати. Теневой торговец подскажет, чего им не хватает («Что ещё ты можешь мне предложить?»).',
-                    'Earn the relics of the host. The shadow merchant will tell what they wait for ("What else can you offer me?").'],
+    SM_Obj_Relics: ['Заслужите реликвии рати. Шлем, перчатки и оружие комплекта открывает путь по сюжету, остальное облачение и украшения – страницы Устава, отданные летописцу рати. Чего не хватает сейчас, подскажет теневой торговец («Что ещё ты можешь мне предложить?»).',
+                    'Earn the relics of the host. The story opens a set\'s helmet, gloves and weapons; the rest of the garb and the trinkets open with pages of the Code given to the host\'s chronicler. The shadow merchant will tell what is missing now ("What else can you offer me?").'],
   },
   QUESTS: [
     { id: 'SM_Relics', title: ['Реликвии рати', 'Relics of the Host'], states: [
@@ -60,7 +70,7 @@ const JOURNAL = {
         text: ['Теневой торговец хранит реликвии Безмолвной рати – облачения, оружие и украшения её воинов. Их не продают за золото: их отдают тому, кто их заслужил.',
                'The shadow merchant keeps the relics of the Silent Host – the garb, weapons and trinkets of its warriors. They are not sold for gold: they go to one who has earned them.'] },
       ...SETS.flatMap((s) => [1, 2].map((n) => ({ id: `SM_Relics_${s.key}_${n}`, objective: 'SM_Obj_Relics',
-        text: [s['open' + n][0], s['open' + n][1]] }))),
+        text: n === 1 ? [s.open1[0] + ' ' + s.rest[0], s.open1[1] + ' ' + s.rest[1]] : [s.open2[0], s.open2[1]] }))),
     ] },
   ],
 };

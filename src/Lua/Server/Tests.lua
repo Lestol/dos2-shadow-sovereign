@@ -1807,6 +1807,48 @@ T.Add("relics_gate", function(t)
     t:Need(ok, tostring(err))
 end)
 
+-- Step 1 of a relic set tells what the rest waits for and how many pages Oddo holds (the journal cannot count): the
+-- Dusk Watch opens with one page given – the notification has the set's "rest" line and "1 of 7"; the journal entry
+-- of «Реликвии рати» is written. Shot relic_rest_note (the notification); the journal frame is taken by hand.
+T.Add("relic_rest_note", function(t)
+    local h = t:Host()
+    local FLAGS = { "SM_KorvinSpared", "SM_KorvinBound", "SM_KorvinExecuted", "SM_PageDone_1", "SM_PageDone_2", "SM_PageDone_3",
+        "SM_PageDone_4", "SM_PageDone_5", "SM_PageDone_6", "SM_PageDone_7", "SM_Relic_DUSK_1", "SM_Relic_DUSK_2",
+        "SM_QS_SM_Relics_DUSK_1", "SM_QS_SM_Relics_Hint" }
+    local saved = {}
+    for _, f in ipairs(FLAGS) do saved[f] = Osi.GlobalGetFlag(f) Osi.GlobalClearFlag(f) end
+    local said = {}
+    local orig = SM.Notify
+    SM.Notify = function(c, text, kind) said[#said + 1] = text return orig(c, text, kind) end
+    local ok, err = pcall(function()
+        Osi.GlobalSetFlag("SM_PageDone_1")
+        t:Wait(300)
+        said = {}
+        Osi.GlobalSetFlag("SM_KorvinSpared")
+        t:Wait(600)
+        local text = said[#said] or ""
+        t:Note("notification: " .. text)
+        t:Check(string.find(text, SM.T("rel_DUSK_open1"), 1, true) ~= nil, "the step-1 notification of the Dusk Watch")
+        t:Check(string.find(text, SM.T("rel_DUSK_rest"), 1, true) ~= nil, "it says what the rest waits for")
+        t:Check(string.find(text, SM.T("rel_pages_now", 1), 1, true) ~= nil, "it counts the pages given (1 of 7)")
+        t:Check(Osi.GlobalGetFlag("SM_QS_SM_Relics_DUSK_1") == 1, "journal: «Реликвии рати» – the Dusk Watch step 1 entry")
+        -- the notification queue (journal update first) shifts it by seconds: three frames
+        t:Wait(1000) t:Shot("relic_rest_note_a")
+        t:Wait(3000) t:Shot("relic_rest_note_b")
+        t:Wait(5000) t:Shot("relic_rest_note_c")
+        -- step 2 has no "rest" line
+        said = {}
+        Osi.GlobalSetFlag("SM_PageDone_2")
+        t:Wait(600)
+        local t2 = said[#said] or ""
+        t:Check(t2 ~= "" and string.find(t2, SM.T("rel_DUSK_rest"), 1, true) == nil, "step 2: the whole garb, no \"rest\" line")
+    end)
+    SM.Notify = orig
+    t:Check(ok, "no error (" .. tostring(err) .. ")")
+    -- the flags go back (the entries already shown stay in the open journal for its frame, taken after the test)
+    for _, f in ipairs(FLAGS) do if saved[f] == 1 then Osi.GlobalSetFlag(f) else Osi.GlobalClearFlag(f) end end
+end)
+
 -- Rank adds to a shadow's strength: a veteran (+3) or a named shadow (+6) is called before a fresh one of a higher level.
 T.Add("shadow_power", function(t)
     local fresh, vet, named, elite = { Level = 10 }, { Level = 8, Rank = 1 }, { Level = 8, Rank = 2 }, { Level = 8, Elite = true }
@@ -2939,6 +2981,101 @@ T.Add("melee_hold", function(t)
     t:Check(rootLeft == 0, "the one-turn root is off once its turn ends (" .. rootLeft .. " left on)")
     t:Check(away == 0, "the warriors stayed at the enemy they fought (" .. away .. " times away)")
     t:Check(Walks() == 0, "no warrior walked off to spread out (" .. Walks() .. ")")
+end)
+
+-- Bug Nexus 1.5.7: "shadows run back and forth, up and down the stairs, through attacks of opportunity and do nothing
+-- all turn". A real place: the hillside above the nest beach on Reaper's Coast (a stepped path up to a plateau 9 m
+-- high, a water gully behind it). Three warriors and two hunters below, four enemies above – one across the gully.
+-- Every shadow turn is traced (SM.AIDebug: AI TRACE – metres walked, AP, the enemies it closed in on, its blows).
+local HILL = { hero = { 481, 5, 12 }, foes = { { 471, 9.5, 37 }, { 467, 9, 32 }, { 473, 8, 26 }, { 499, 9, 44 } } }
+local function HillFight(t, turns, onTurn, hold)
+    local h = t:Host()
+    t:Need(Osi.GetRegion(h) == "RC_Main", "on Reaper's Coast (the hillside by the nest beach): " .. tostring(Osi.GetRegion(h)))
+    t:Level(10)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    local hx, hy, hz = Osi.FindValidPosition(HILL.hero[1], HILL.hero[2], HILL.hero[3], 4.0, h)
+    Osi.TeleportToPosition(h, hx or HILL.hero[1], hy or HILL.hero[2], hz or HILL.hero[3], "", 0, 0)
+    t:Wait(2000)
+    RaiseKinds(t, { PROBE_KINDS[1], PROBE_KINDS[1], PROBE_KINDS[1], PROBE_KINDS[2], PROBE_KINDS[2] }, 10)
+    t:Wait(3000)  -- shadows raised below the hero's power rise again at once (new GUIDs)
+    local army = SM.LiveShadows(h)
+    t:Need(#army >= 4, "an army of warriors and hunters (" .. #army .. ")")
+    local foes = {}
+    for i, p in ipairs(HILL.foes) do
+        local e = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 25, angle = 90 + i * 20, faction = "Evil NPC", immortal = true })
+        local x, y, z = Osi.FindValidPosition(p[1], p[2], p[3], 3.0, e)
+        Osi.TeleportToPosition(e, x or p[1], y or p[2], z or p[3], "", 0, 0)
+        if hold then Osi.ApplyStatus(e, "SM_HOLD", -1.0, 1, e) end
+        foes[i] = e
+    end
+    t:Wait(1500)
+    SM.AIDebug = true
+    local mark = #cur.logs
+    t.turnWait = 120000
+    for _, e in ipairs(foes) do pcall(Osi.EnterCombat, e, h) end
+    local played = t:Fight(foes[1], turns, onTurn or function() end)
+    SM.AIDebug = nil
+    -- per shadow: its turns' traces and the targets our AI gave it (in order)
+    local per = {}
+    for i = mark + 1, #cur.logs do
+        local l = cur.logs[i]
+        local g8 = string.match(l, "^AI TRACE (%x+)")
+        if g8 then per[g8] = per[g8] or { traces = {}, aims = {} } table.insert(per[g8].traces, l) end
+        local who, aim = nil, nil
+        if not g8 then who, aim = string.match(l, "^AI %u* ?%u+ (%x+) .*%-> (%x+)") end
+        if who == nil then who, aim = string.match(l, "^AI HOLD %u+ (%x+) fights (%x+)") end
+        if who and #who == 8 and aim then
+            per[who] = per[who] or { traces = {}, aims = {} }
+            local a = per[who].aims
+            if a[#a] ~= aim then a[#a + 1] = aim end
+        end
+    end
+    return army, foes, per, played
+end
+
+T.Add("hill_probe", function(t)
+    local army, foes, per = HillFight(t, 3, function() end, true)
+    for _, g in ipairs(army) do for _, l in ipairs((per[string.sub(g, 1, 8)] or {}).traces or {}) do t:Note(l) end end
+    for _, e in ipairs(foes) do pcall(Osi.SetOnStage, e, 0) end
+end)
+
+T.Add("hill_fight", function(t)
+    local turns = 0
+    -- four hero turns: three turns of the shadows in between
+    local army, foes, per, played = HillFight(t, 4, function(t)
+        turns = turns + 1
+        if turns == 3 then
+            -- the camera follows the hero: he steps up to the plateau for the frame (he does not fight)
+            local h = t:Host()
+            local x, y, z = Osi.FindValidPosition(468, 9, 22, 3.0, h)
+            if x then Osi.TeleportToPosition(h, x, y, z, "", 0, 0) end
+            t:Wait(1500)
+            t:Shot("hill_fight")
+        end
+    end)
+    t:Check(played == 4, "four rounds played (" .. played .. ")")
+    for _, g in ipairs(army) do
+        local g8 = string.sub(g, 1, 8)
+        local k = SM.ShadowRole(g)
+        local rec = per[g8] or { traces = {}, aims = {} }
+        local name = (k and k.Type or "?") .. " " .. g8
+        -- the enemies it was sent at, in order over all its turns (A>B>A = 2 changes; the enemies are immortal)
+        local seq = rec.aims
+        -- a wasted turn: AP for a blow left at its end and no blow struck (the bug: walked 10 m, AP 4 -> 2, hits none)
+        local wasted = 0
+        for _, l in ipairs(rec.traces) do
+            t:Note(l)
+            local left = tonumber(string.match(l, "AP %-?%d+ %-> (%-?%d+)") or "0")
+            if left >= 2 and string.find(l, "hits: none", 1, true) then wasted = wasted + 1 end
+        end
+        local hits = t:Events("dmg", function(e) return e[3] == g end)
+        t:Check(#rec.traces >= 3, name .. ": took its turns (" .. #rec.traces .. " traced)")
+        t:Check(#seq - 1 <= 1, name .. ": at most one change of target in its turns (" .. math.max(0, #seq - 1) .. ": " .. table.concat(seq, ">") .. ")")
+        t:Check(wasted == 0, name .. ": no turn ended with AP for a blow and no blow (" .. wasted .. ")")
+        t:Check(hits > 0, name .. ": struck an enemy (" .. hits .. " hits)")
+    end
+    for _, e in ipairs(foes) do pcall(Osi.SetOnStage, e, 0) end
 end)
 
 -- (C) Bug Nexus 1.5.7: recalling shadows left pools of blood and acid. Void kinds (acid blood): no new surface where a

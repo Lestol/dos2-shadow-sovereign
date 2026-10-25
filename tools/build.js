@@ -379,7 +379,8 @@ LUA_TEXT.nest_note = 'Теневой торговец морщится: «Чуе
 // Relics of the host (relics.js → Relics.lua): rel_intro, rel_done, rel_<KEY>_hint<n>, rel_<KEY>_open<n>.
 LUA_TEXT.rel_intro = LORE.RELICS.TALK.intro[0];
 LUA_TEXT.rel_done = LORE.RELICS.TALK.done[0];
-for (const s of LORE.RELICS.SETS) for (const k of ['hint1', 'hint2', 'open1', 'open2']) LUA_TEXT['rel_' + s.key + '_' + k] = s[k][0];
+LUA_TEXT.rel_pages_now = LORE.RELICS.TALK.pagesNow[0];
+for (const s of LORE.RELICS.SETS) for (const k of ['hint1', 'hint2', 'open1', 'open2', 'rest']) LUA_TEXT['rel_' + s.key + '_' + k] = s[k][0];
 // Ranks of shadows (Ranks.lua): fixed texts + the name pools from lore.js (rn_m_<i>, rn_f_<i>, rn_c_<i>, re_m_<i>, re_f_<i>).
 Object.assign(LUA_TEXT, {
   rank_vet: '%s-ветеран', rank_named: '%s, %s', rank_vet_up: '%s – теперь ветеран войска',
@@ -822,7 +823,8 @@ LORE.GREETINGS.forEach((g) => { en['dlg:greet_' + g.act] = g.en; });
 for (const t of LORE.TALK) { en['dlg:lq_' + t.key] = t.q[1]; en['dlg:la_' + t.key] = t.a[1]; }
 en['dlg:lq_relics'] = LORE.RELICS.TALK.q[1]; en['dlg:la_relics'] = LORE.RELICS.TALK.intro[1];
 en['lua:rel_intro'] = LORE.RELICS.TALK.intro[1]; en['lua:rel_done'] = LORE.RELICS.TALK.done[1];
-for (const s of LORE.RELICS.SETS) for (const k of ['hint1', 'hint2', 'open1', 'open2']) en['lua:rel_' + s.key + '_' + k] = s[k][1];
+en['lua:rel_pages_now'] = LORE.RELICS.TALK.pagesNow[1];
+for (const s of LORE.RELICS.SETS) for (const k of ['hint1', 'hint2', 'open1', 'open2', 'rest']) en['lua:rel_' + s.key + '_' + k] = s[k][1];
 en['kael:name'] = 'Sir Kael Orven';
 for (const [k, t] of Object.entries(LORE.ACT1.BARKS)) en['lua:' + k] = t[1];
 Object.assign(en, DLG_EN);

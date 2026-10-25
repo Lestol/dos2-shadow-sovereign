@@ -14,7 +14,7 @@ Fix: dismissing a shadow no longer leaves a pool of blood or acid.
 Fix: melee shadows no longer run back and forth on slopes and stairs and no longer end their turn without a blow. A shadow picks its target by the real walking distance (an enemy on a ledge 3 m away can be 20 m of walking), first one it can reach and strike this turn, keeps it next turn while it lives and can be reached, and stays in place after its blow. During a fight shadows on another level are no longer pulled to the Sovereign when he briefly leaves combat between rounds.
 Fix: Oddo under your control no longer has the scribe's staff shot on his skill bar (skills a steered shadow does not have are removed from its bar).
 Fix: a shadow with a bow or crossbow that first climbs to high ground no longer loses its shot – it shoots once it gets there.
-Change: relic sets – the notification and the journal entry for the first step of a set say what opens next and how many pages of the Code Oddo needs for it; the notification shows how many pages you have given ("Given to Oddo: 1 of 7"). The "Relics of the Host" quest explains both steps.
+Change: relic sets – the notification and the journal entry for the first step of a set say what opens next and how many pages of the Code Oddo needs for it; the notification shows how many pages you have given ("Given to Oddo so far: 1 of 7"). The "Relics of the Host" quest explains both steps.
 Change: Shadow Army always calls your vanguard (set it in Muster the Army), then the strongest. Every 10 victories add power, and Muster shows "power N, kills M" instead of the enemy's old level.
 ```
 

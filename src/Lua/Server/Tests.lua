@@ -1964,6 +1964,11 @@ local function ShooterFight(t, spot)
     local hits, minDist = 0, 99
     for i = seen + 1, #cur.ev do local ev = cur.ev[i] if ev[1] == "attacked" and ev[2] == e and ev[3] == g then hits = hits + 1 end end
     t:Check(hits >= 1, "it shoots the enemy (" .. hits .. " hits)")
+    if hits == 0 then  -- why it did not shoot: its AI lines (a copy: t:Note adds to cur.logs)
+        local mine = {}
+        for _, l in ipairs(cur.logs) do if string.find(l, string.sub(g, 1, 8), 1, true) then mine[#mine + 1] = l end end
+        for i = 1, math.min(#mine, 40) do t:Note(mine[i]) end
+    end
     -- it does not walk up to the enemy (the enemy may come to it: then it stays and shoots – attacks of opportunity)
     local gx, _, gz = Osi.GetPosition(g)
     local walked = math.sqrt((gx - sx) ^ 2 + (gz - sz) ^ 2)
@@ -3180,6 +3185,45 @@ local function NewSurface(a, b)
     end
     return n, what
 end
+-- Nexus report 1.5.8: Fane was the Sovereign, left on the Lady Vengeance out of the party; his shadow followed him onto
+-- his very spot and he could not be clicked to recruit. A Sovereign out of the party takes his shadows into the shadow.
+T.Add("left_party", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Check(Osi.CharacterIsPartyMember(h) == 1, "the host counts as a party member")
+    local c = t:Spawn(PROBE_KINDS[1][1], { level = 10, dist = 3, angle = 60 })
+    Osi.CharacterMakePlayer(c, h)
+    Osi.CharacterAddToParty(c, h)
+    t:Until(function() return Osi.CharacterIsPartyMember(c) == 1 end, 3000, "the companion joined the party")
+    t:Note("in party: player " .. tostring(Osi.CharacterIsPlayer(c)) .. " member " .. tostring(Osi.CharacterIsPartyMember(c)))
+    SM.Vars().Shadows[c] = {}
+    for i = 1, 2 do
+        local x = t:Spawn(PROBE_KINDS[i][1], { level = 8, dist = 4, angle = 150 + i * 20 })
+        Osi.CharacterDie(x, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+        t:Until(function() return Osi.CharacterIsDead(x) == 1 end, 4000, "corpse " .. i)
+        SM.DebugArise(c, x)
+        pcall(Osi.SetOnStage, x, 0)
+        t:Wait(700)
+    end
+    t:Wait(2500)
+    local live = SM.LiveShadows(c)
+    t:Need(#live >= 1, "the companion has shadows (" .. #live .. ")")
+    t:Wait(3000)
+    t:Check(#SM.LiveShadows(c) == #live, "in the party his shadows stay (" .. #SM.LiveShadows(c) .. " of " .. #live .. ")")
+    local roster = #(SM.Vars().Shadows[c] or {})
+    Osi.CharacterRemoveFromParty(c)
+    t:Wait(500)
+    t:Note("out of party: player " .. tostring(Osi.CharacterIsPlayer(c)) .. " member " .. tostring(Osi.CharacterIsPartyMember(c)))
+    t:Until(function() return #SM.LiveShadows(c) == 0 end, 5000, "his shadows left the field")
+    local left = 0
+    for _, g in ipairs(live) do if SM.Exists(g) and Osi.ObjectIsOnStage(g) == 1 then left = left + 1 end end
+    t:Check(left == 0, "none of them stands by him (" .. left .. " left)")
+    t:Check(#(SM.Vars().Shadows[c] or {}) == roster, "the army is kept (" .. #(SM.Vars().Shadows[c] or {}) .. " of " .. roster .. ")")
+    SM.Vars().Shadows[c] = nil
+    SM.Vars().Active[c] = nil
+    pcall(Osi.CharacterMakeNPC, c)
+end)
+
 T.Add("dismiss_clean", function(t)
     local h = t:Host()
     t:Level(10)

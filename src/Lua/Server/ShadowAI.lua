@@ -274,6 +274,7 @@ local function SkillReady(g, s)
     return not ok or cd == nil or cd <= 0
 end
 
+local MOVED = "SM_AI_Moved"  -- StoryEvent on arrival: the game ends the turn of an NPC that stands idle, so it acts at once
 local function MoveThen(shadow, x, y, z)
     local vx, vy, vz = Osi.FindValidPosition(x, y, z, 2.0, shadow)
     if vx == nil then return false end
@@ -284,10 +285,11 @@ local function MoveThen(shadow, x, y, z)
             if moved then SM.Log("AI MOVE-SKILL", string.sub(shadow, 1, 8), s) end
         end
     end
-    if not moved then Osi.CharacterMoveToPosition(shadow, vx, vy, vz, 1, "") end
+    if not moved then Osi.CharacterMoveToPosition(shadow, vx, vy, vz, 1, MOVED) end
     local timer = "SM_AI_" .. string.sub(shadow, 1, 8)
-    -- it acts again once it stands (a climb up a slope takes longer than 2.5 s: the shot ordered mid-walk was lost,
-    -- regress 1.5.8 shooter_ranged on the Reaper's Coast hillside)
+    -- it acts again once it stands: on the arrival event, else when the watch below sees it still (a climb up a slope
+    -- takes longer than 2.5 s: the shot ordered mid-walk was lost; a look 0.5 s after it stopped came after the game had
+    -- ended its turn – regress 1.5.8 shooter_ranged on the Reaper's Coast hillside)
     pending[timer] = { shadow = shadow, again = true, looks = 0 }
     Osi.TimerLaunch(timer, 2500)
     return true
@@ -1009,6 +1011,18 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
             Act(p, true)
         end
     end)
+    if not ok then SM.Log("AI error:", err) end
+end)
+
+Ext.RegisterOsirisListener("StoryEvent", 2, "after", function(obj, event)
+    if event ~= MOVED then return end
+    local g = SM.Guid(obj)
+    local timer = "SM_AI_" .. string.sub(g, 1, 8)
+    local p = pending[timer]
+    if type(p) ~= "table" or not p.again then return end
+    pending[timer] = nil
+    pcall(Osi.TimerCancel, timer)
+    local ok, err = pcall(function() if Osi.CharacterIsInCombat(g) == 1 then Act(g, true) end end)
     if not ok then SM.Log("AI error:", err) end
 end)
 

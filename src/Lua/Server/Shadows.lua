@@ -773,9 +773,22 @@ local FOLLOW_TIMER = "SM_ShadowFollow"
 
 -- Out of combat, shadows that fell behind (ladders, teleports, other floors) jump back to their Monarch.
 -- (No CharacterFollowCharacter: a "follow" order can keep an NPC's combat turn from ever ending.)
+-- A Sovereign out of the party (a companion left on the Lady Vengeance) takes his shadows into the shadow: following
+-- him they stood on his very spot and the player could not click him to talk (Nexus report 1.5.8, Fane).
+local function LeftParty(owner)
+    -- (a dismissed companion stays a player character: only party membership changes, checked in game)
+    return Osi.CharacterIsPartyMember(owner) ~= 1 and SM.Guid(Osi.CharacterGetHostCharacter() or "") ~= owner
+end
+
 local function FollowWatch()
     for owner, _ in pairs(SM.Vars().Active) do
-        if SM.IsAlive(owner) and Osi.CharacterIsInCombat(owner) == 0 then
+        if SM.Exists(owner) and LeftParty(owner) then
+            local map = ActiveMap(owner)
+            for _, g in ipairs(LiveShadows(owner)) do
+                map[g] = nil
+                SM.Unsummon(g)
+            end
+        elseif SM.IsAlive(owner) and Osi.CharacterIsInCombat(owner) == 0 then
             GatherStragglers(owner, true)
             for _, g in ipairs(LiveShadows(owner)) do
                 if Osi.CharacterIsInCombat(g) == 0 then

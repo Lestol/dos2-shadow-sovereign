@@ -735,6 +735,65 @@ T.Add("dismiss_no_xp", function(t)
     end
 end)
 
+-- Nexus message 1.5.8: "calling the summons back to our shadow gives XP as if they died". dismiss_no_xp checks the
+-- host out of combat; here the whole party, in combat, and a companion who is the Sovereign.
+T.Add("dismiss_xp_party", function(t)
+    local h = t:Host()
+    local HUMAN, ELF = "7212fd4c-a5ec-42ef-b637-9b1d72da5656", "04866ad8-3d06-444c-8596-6bb609de0e50"
+    t:Level(10)
+    t:Dismiss()
+    local c = t:Spawn(HUMAN, { level = 10, dist = 3, angle = 60 })
+    Osi.CharacterMakePlayer(c, h)
+    Osi.CharacterAddToParty(c, h)
+    t:Until(function() return Osi.CharacterIsPartyMember(c) == 1 end, 3000, "the companion joined the party")
+    local function xp(g) return Ext.GetCharacter(g).Stats.Experience end
+    local function raise(owner, n)
+        SM.Vars().Shadows[owner] = {}
+        for i = 1, n do
+            local x = t:Spawn((i % 2 == 0 and HUMAN or ELF), { level = 9, dist = 4, angle = 150 + i * 25 })
+            Osi.CharacterDie(x, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+            t:Until(function() return Osi.CharacterIsDead(x) == 1 end, 4000, "corpse")
+            SM.DebugArise(owner, x)
+            pcall(Osi.SetOnStage, x, 0)
+            t:Wait(700)
+        end
+        t:Wait(2500)
+    end
+    raise(h, 3)
+    t:Need(#SM.LiveShadows(h) > 0, "the host has shadows (" .. #SM.LiveShadows(h) .. ")")
+    local hb, cb = xp(h), xp(c)
+    SM.Dismiss(h)
+    t:Until(function() return #SM.LiveShadows(h) == 0 end, 6000, "army dismissed")
+    t:Wait(2000)
+    t:Check(xp(h) == hb and xp(c) == cb, "out of combat: no XP for anyone (host " .. hb .. " -> " .. xp(h) .. ", companion " .. cb .. " -> " .. xp(c) .. ")")
+    -- in combat (an immortal enemy: its own death would give XP)
+    SM.Army(h)
+    t:Until(function() return #SM.LiveShadows(h) > 0 end, 8000, "army back")
+    local e = t:Spawn(HUMAN, { level = 10, dist = 12, angle = 0, faction = "Evil NPC", immortal = true })
+    hb, cb = xp(h), xp(c)
+    local n = #SM.LiveShadows(h)
+    t:Fight(e, 1, function(t)
+        SM.Dismiss(h)
+        t:Until(function() return #SM.LiveShadows(h) == 0 end, 6000, "army dismissed in combat")
+        t:Wait(2000)
+    end)
+    t:Check(xp(h) == hb and xp(c) == cb, "in combat: no XP for " .. n .. " dismissed (host " .. hb .. " -> " .. xp(h) .. ", companion " .. cb .. " -> " .. xp(c) .. ")")
+    pcall(Osi.SetOnStage, e, 0)
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 15000, "the fight is over")
+    -- the companion is the Sovereign
+    raise(c, 2)
+    t:Need(#SM.LiveShadows(c) > 0, "the companion has shadows (" .. #SM.LiveShadows(c) .. ")")
+    hb, cb = xp(h), xp(c)
+    SM.Dismiss(c)
+    t:Until(function() return #SM.LiveShadows(c) == 0 end, 6000, "his army dismissed")
+    t:Wait(2000)
+    t:Check(xp(h) == hb and xp(c) == cb, "companion Sovereign: no XP for anyone (host " .. hb .. " -> " .. xp(h) .. ", companion " .. cb .. " -> " .. xp(c) .. ")")
+    SM.Vars().Shadows[c] = nil
+    SM.Vars().Active[c] = nil
+    pcall(Osi.CharacterRemoveFromParty, c)
+    pcall(Osi.CharacterMakeNPC, c)
+end)
+
 -- Nexus bug (1.5.0): the mod added to a game in progress – nobody knows Bind Shadow yet (its book is sold by the
 -- merchants), so no merchant was placed and the stock was rolled for level 1.
 T.Add("merchants_no_sovereign", function(t)

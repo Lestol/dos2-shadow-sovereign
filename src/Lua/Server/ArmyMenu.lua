@@ -152,11 +152,26 @@ Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
     if not ok then SM.Log("army menu error:", err) end
 end)
 
+-- Not in the middle of a story scene: our dialog opened over the Hall of Echoes scene (the gods on the tree) left its
+-- purple lighting on for the rest of the game – every shadow on the ground of act 2 tinted purple (Nexus 1.5.8,
+-- not reproduced: the scene's script did not get to switch it back). region: tests.
+local SCENE_REGIONS = { LV_HoE_Main = true }  -- the Hall of Echoes
+local function SceneOn(owner, region)
+    if SCENE_REGIONS[region or Osi.GetRegion(owner) or ""] then return true end
+    local ok, rows = pcall(function() return Osi.DB_DialogPlayers:Get(nil, nil, nil) end)
+    return ok and rows ~= nil and #rows > 0  -- any dialog going on in the party (a story scene is one)
+end
+SM.ArmyMenuSceneOn = SceneOn
+
 Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
     if skill ~= SKILL_MENU then return end
     local owner = SM.Guid(char)
     if Osi.CharacterIsInCombat(owner) == 1 then
         Osi.CharacterStatusText(owner, SM.T("notInCombat"))
+        return
+    end
+    if SceneOn(owner) then
+        Osi.CharacterStatusText(owner, SM.T("notInScene"))
         return
     end
     local ok, err = pcall(SM.OpenArmyMenu, owner)

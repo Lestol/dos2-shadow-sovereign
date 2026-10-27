@@ -3446,6 +3446,26 @@ end)
 
 -- (D) Nexus request 1.5.7: favourites and veterans in «Войско теней». The vanguard always rises (within the cap), the
 -- others by power; victories add power (+1 per 10); the menu shows the power and the victories.
+-- Bug Nexus 1.5.8: «Смотр войска» opened over the Hall of Echoes scene left its purple light on for the rest of the
+-- game. Now it is refused there and while any dialog is going on.
+T.Add("muster_scene", function(t)
+    local h = t:Host()
+    t:Check(not SM.ArmyMenuSceneOn(h), "free here (" .. tostring(Osi.GetRegion(h)) .. ")")
+    t:Check(SM.ArmyMenuSceneOn(h, "LV_HoE_Main"), "refused in the Hall of Echoes")
+    SM.OpenArmyMenu(h)
+    t:Until(function() return #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) > 0 end, 4000, "a dialog open")
+    t:Check(SM.ArmyMenuSceneOn(h), "refused while a dialog is going on")
+    local before = #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {})
+    Osi.CharacterUseSkill(h, "Shout_SM_ArmyMenu", h, 1, 1, 1)
+    t:Wait(1500)
+    t:Check(#(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) == before, "the cast over it opened no second menu")
+    pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
+    t:Until(function() return #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) == 0 end, 4000, "the menu closed")
+    Osi.CharacterUseSkill(h, "Shout_SM_ArmyMenu", h, 1, 1, 1)
+    t:Until(function() return #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) > 0 end, 4000, "out of a scene it opens as before")
+    pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
+end)
+
 T.Add("army_pick", function(t)
     local function R(lvl, kills, extra) local r = { Level = lvl, Kills = kills, Name = "x" .. lvl .. "_" .. kills } for k, v in pairs(extra or {}) do r[k] = v end return r end
     local a, b = R(10, 0), R(10, 25)

@@ -339,7 +339,7 @@ strings.push({ handle: merchantNameH, text: 'Теневой торговец', k
 // Texts the Lua shows (overhead text, notifications, shadow names). They go through the localization like the rest;
 // Generated.lua gets SM.Texts[key] = { handle, Russian fallback } and SM.T(key, ...) formats them (Common.lua).
 const LUA_TEXT = {
-  notInCombat: 'Не в бою', shadow: 'Тень', elite: 'Элита: %s', resist: 'Тень сопротивляется (%d/%d)', lost: 'Тень рассеялась...',
+  notInCombat: 'Не в бою', notInScene: 'Не во время сцены', shadow: 'Тень', elite: 'Элита: %s', resist: 'Тень сопротивляется (%d/%d)', lost: 'Тень рассеялась...',
   rise: 'Поднимись!', riseAll: 'Поднимитесь!', joins: '%s вступает в войско', armyEmpty: 'Войско пусто', allHere: 'Все тени уже здесь',
   army_field: '(на поле)', level_short: 'ур. %d', armyFull: 'Войско полно', armyNone: 'Войско пусто – пленяйте тени павших',
   army_size: '*Размер войска на поле: %d из %d* (выбрать другой)', army_vanguard: '[авангард]',

@@ -2,6 +2,7 @@
   "bookdesc": "A book from the Shadow Sovereign's arsenal. Read it to learn the skill.",
   "merchant:name": "Shadow Merchant",
   "lua:notInCombat": "Not in combat",
+  "lua:notInScene": "Not during a scene",
   "lua:noShadowsNear": "No shadows nearby – skill not spent",
   "lua:noEnemiesNear": "No enemies nearby – skill not spent",
   "lua:army_field": "(on the field)",

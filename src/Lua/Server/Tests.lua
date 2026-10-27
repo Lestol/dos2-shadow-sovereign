@@ -3059,6 +3059,115 @@ T.Add("melee_hold", function(t)
     t:Check(Walks() == 0, "no warrior walked off to spread out (" .. Walks() .. ")")
 end)
 
+-- Bug Nexus 1.5.8: with Odin's summon scaling every summon casts Boon of Chaos as its turn starts; that cast rooted a
+-- warrior (SM_HOLD, "Hold position") before it moved, and it stood the whole turn. A self shout forced on its turn
+-- start stands in for that mod: the warrior must still walk to the enemy 8 m off.
+local foreignCast = nil
+Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "before", function(obj)
+    if foreignCast == nil or SM.Guid(obj) ~= foreignCast then return end
+    pcall(Osi.CharacterAddSkill, foreignCast, "Shout_Adrenaline", 0)
+    pcall(Osi.CharacterResetCooldowns, foreignCast)
+    pcall(Osi.CharacterUseSkill, foreignCast, "Shout_Adrenaline", foreignCast, 1, 1, 1)
+end)
+T.Add("foreign_cast", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    RaiseKinds(t, { PROBE_KINDS[1] }, 10)
+    local w = SM.LiveShadows(h)[1]
+    t:Need(w ~= nil, "a warrior raised")
+    local e = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 8, angle = 90, faction = "Evil NPC", immortal = true })
+    Osi.ApplyStatus(e, "SM_HOLD", -1.0, 1, e)
+    t:Wait(800)
+    local function D() local x1, _, z1 = Osi.GetPosition(w) local x2, _, z2 = Osi.GetPosition(e) return math.sqrt((x1 - x2) ^ 2 + (z1 - z2) ^ 2) end
+    local d0 = nil  -- taken on the hero's first turn: the formation step moves it before that
+    foreignCast = w
+    local mark, casts, near, rootedEarly = #cur.ev, 0, nil, false
+    t.turnWait = 120000
+    local ok, err = pcall(function()
+        t:Fight(e, 2, function(t)
+            for i = mark + 1, #cur.ev do
+                local ev = cur.ev[i]
+                if ev[1] == "cast" and ev[2] == w and ev[3] == "Shout_Adrenaline" then casts = casts + 1 end
+            end
+            mark = #cur.ev
+            Osi.CharacterSetHitpointsPercentage(e, 100)
+            local d = D()
+            t:Note("warrior at " .. string.format("%.1f", d) .. " m from the enemy")
+            if d0 == nil then d0 = d elseif near == nil then near = d end
+        end)
+    end)
+    foreignCast = nil
+    pcall(Osi.CharacterRemoveSkill, w, "Shout_Adrenaline")
+    t:Need(ok, tostring(err))
+    t:Shot("foreign_cast")
+    t:Check(casts >= 1, "the foreign shout was cast on its turn start (" .. casts .. ")")
+    t:Check(near ~= nil and near <= 3.0, "the warrior walked to the enemy anyway (" .. tostring(near and string.format("%.1f", near)) .. " m)")
+end)
+
+-- Bug Nexus 1.5.8 ("summons stuck in Hold position"): a melee shadow was rooted (SM_HOLD) after any blow – also when
+-- that blow killed the only foe next to it, so it stood with its AP left. Now it stays free.
+local turnEndOf, turnEnd = nil, nil  -- kill_free: AP and root of the watched shadow as its turn ends
+Ext.RegisterOsirisListener("ObjectTurnEnded", 1, "before", function(obj)
+    if turnEndOf == nil or SM.Guid(obj) ~= turnEndOf then return end
+    local ch = Ext.GetCharacter(turnEndOf)
+    turnEnd = { ap = ch and ch.Stats.CurrentAP, hold = Osi.HasActiveStatus(turnEndOf, "SM_HOLD") == 1, ap0 = turnEnd and turnEnd.ap0 }
+end)
+Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "after", function(obj)
+    if turnEndOf == nil or SM.Guid(obj) ~= turnEndOf then return end
+    local ch = Ext.GetCharacter(turnEndOf)
+    turnEnd = { ap0 = ch and ch.Stats.CurrentAP }
+end)
+Ext.RegisterOsirisListener("CharacterDied", 1, "after", function(obj)
+    if turnEndOf == nil or turnEnd == nil then return end
+    local ch = Ext.GetCharacter(turnEndOf)
+    turnEnd.apDeath = ch and ch.Stats.CurrentAP
+end)
+T.Add("kill_free", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    RaiseKinds(t, { PROBE_KINDS[1] }, 10)
+    local w = SM.LiveShadows(h)[1]
+    t:Need(w ~= nil, "a warrior raised")
+    local a = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 7, angle = 90, faction = "Evil NPC" })
+    local b = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 12, angle = 90, faction = "Evil NPC" })  -- not immortal: the game's AI skips foes it cannot hurt
+    for _, e in ipairs({ a, b }) do Osi.ApplyStatus(e, "SM_HOLD", -1.0, 1, e) end
+    t:Wait(800)
+    local ax, ay, az = Osi.GetPosition(a)
+    Osi.TeleportToPosition(w, ax + 1.2, ay, az, "", 0, 0)
+    t:Wait(1200)
+    local function D(x) local x1, _, z1 = Osi.GetPosition(w) local x2, _, z2 = Osi.GetPosition(x) return math.sqrt((x1 - x2) ^ 2 + (z1 - z2) ^ 2) end
+    local d0, d1, held, mark = nil, nil, 0, #cur.ev
+    turnEndOf, turnEnd = w, nil
+    t.turnWait = 120000
+    t:Fight(b, 2, function(t)
+        for i = mark + 1, #cur.ev do
+            local ev = cur.ev[i]
+            if ev[1] == "status" and ev[2] == w and ev[3] == "SM_HOLD" then held = held + 1 end
+        end
+        mark = #cur.ev
+        Osi.CharacterSetHitpointsPercentage(b, 100)
+        if d0 == nil then
+            d0 = D(b)
+            Osi.CharacterSetHitpointsPercentage(a, 1)  -- one blow fells it (no armor left to soak it)
+            Osi.CharacterSetArmorPercentage(a, 0)
+            Osi.CharacterSetMagicArmorPercentage(a, 0)
+        elseif d1 == nil then
+            d1 = D(b)
+        end
+        t:Note("rooted " .. held .. " times; at its turn end " .. (turnEnd and ("AP " .. tostring(turnEnd.ap0) .. " -> " .. tostring(turnEnd.apDeath) .. " at the kill -> " .. tostring(turnEnd.ap) .. ", held " .. tostring(turnEnd.hold)) or "-") .. "; warrior " .. string.format("%.1f", D(b)) .. " m from the far foe; near one dead: " .. tostring(Osi.CharacterIsDead(a) == 1))
+    end)
+    turnEndOf = nil
+    t:Shot("kill_free")
+    t:Need(d1 ~= nil, "two hero turns played")
+    t:Check(Osi.CharacterIsDead(a) == 1, "the near foe fell")
+    -- (whether the game's AI then spends the AP on the far foe is its own call: here it did not, rooted or not)
+    t:Check(held == 0, "not rooted after felling the last foe in reach (" .. held .. " times; " .. string.format("%.1f -> %.1f", d0, d1) .. " m from the far one)")
+end)
+
 -- Bug Nexus 1.5.7: "shadows run back and forth, up and down the stairs, through attacks of opportunity and do nothing
 -- all turn". A real place: the hillside above the nest beach on Reaper's Coast (a stepped path up to a plateau 9 m
 -- high, a water gully behind it). Three warriors and two hunters below, four enemies above – one across the gully.

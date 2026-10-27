@@ -70,22 +70,29 @@ end
 local focus = {}  -- [owner] = enemy guid
 local lastHold = {}  -- [shadow] = the foe it was last logged holding (AI HOLD is logged on a change only)
 local rooted = {}    -- [shadow] = true: SM_HOLD put on for one turn (held in melee), taken off when the turn ends
-local rootAfter = {} -- [shadow] = true: held in melee this turn, rooted after its blow
-local function Root(g)
+local rootAfter = {} -- [shadow] = its blow skill: rooted after that blow this turn (true: rooted now, see OnArrive)
+local function Root(g, stay)  -- stay: rooted even with nobody in reach (OnArrive: no blow from here)
     if not rootAfter[g] then return end
     rootAfter[g] = nil
+    -- its blow felled the last foe in reach: it stays free, the game's AI spends the AP left on the next one (Nexus
+    -- 1.5.8: "summons stuck in Hold position" – rooted with AP left and nobody next to it)
+    local foes = 0
+    for _, e in ipairs(SM.AIAdjacent(g)) do if Osi.CharacterGetHitpointsPercentage(e) > 0 then foes = foes + 1 end end
+    if foes == 0 and not stay then return end
     if Osi.HasActiveStatus(g, "SM_HOLD") == 0 and Osi.CharacterIsInCombat(g) == 1 then
         Osi.ApplyStatus(g, "SM_HOLD", -1.0, 1, g)
         rooted[g] = true
     end
 end
+-- Only its own blow roots it: a skill another mod casts on its turn start (Odin's summon scaling: Boon of Chaos)
+-- rooted it before it moved and it idled the whole turn (Nexus 1.5.8); so did an AoE hitting foes far off.
 Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
     local g = SM.Guid(char)
-    if rootAfter[g] then pcall(Root, g) end
+    if rootAfter[g] == skill then pcall(Root, g) end
 end)
 Ext.RegisterOsirisListener("AttackedByObject", 5, "after", function(defender, attackerOwner, attacker)
     local g = SM.Guid(attacker)
-    if g ~= nil and rootAfter[g] then pcall(Root, g) end
+    if g ~= nil and rootAfter[g] and Dist(g, SM.Guid(defender)) <= 3.5 then pcall(Root, g) end
 end)
 local function Unroot(g)
     rooted[g] = nil
@@ -100,6 +107,18 @@ end)
 Ext.RegisterOsirisListener("ObjectLeftCombat", 2, "after", function(obj)
     local g = SM.Guid(obj)
     if rooted[g] then Unroot(g) end
+end)
+-- The blow is counted before its foe falls, so a shadow that felled the last one next to it was rooted anyway: freed
+-- when that foe dies, the game's AI spends the AP left on the next one.
+Ext.RegisterOsirisListener("CharacterDied", 1, "after", function(char)
+    for g in pairs(rooted) do
+        local alive = 0
+        for _, e in ipairs(SM.AIAdjacent(g)) do if Osi.CharacterGetHitpointsPercentage(e) > 0 then alive = alive + 1 end end
+        if alive == 0 then
+            Unroot(g)
+            if SM.AIDebug then SM.Log("AI FREED", string.sub(g, 1, 8), "nobody left in reach") end
+        end
+    end
 end)
 
 local function IsFocus(g, owner)
@@ -751,7 +770,7 @@ end
 
 local function MeleeTurn(shadow, role, skill, owner)
     local target, path, reach, how = MeleePlan(shadow, owner)
-    if SM.OrderMode(owner) ~= "HOLD" then rootAfter[shadow] = true end  -- after its blow it stays (see HOLD in Act)
+    if SM.OrderMode(owner) ~= "HOLD" then rootAfter[shadow] = skill end  -- after its blow it stays (see HOLD in Act)
     if target == nil then
         -- nobody within PATH_MAX m of walking: towards the nearest one (the engine finds the way), and no wandering
         local near = Nearest(shadow, Around(shadow, 60, true))
@@ -781,9 +800,12 @@ OnArrive = function(g)
         if not SM.IsAlive(g) or Osi.CharacterIsInCombat(g) ~= 1 then return end
         if Usable(a.target) and CurAP(g) >= 1 and Dist(g, a.target) <= 3.0 then
             Strike(g, a.target, a.role, a.skill, a.owner, true)
+        elseif not Usable(a.target) and CurAP(g) >= 1 then
+            -- its target fell while it walked: not rooted, the game's AI spends the AP on another foe
+            if SM.AIDebug then SM.Log("AI ARRIVED", string.sub(g, 1, 8), "target gone: free") end
         else
             rootAfter[g] = true
-            Root(g)
+            Root(g, true)
             if SM.AIDebug then SM.Log("AI ARRIVED", string.sub(g, 1, 8), "no blow from here: stays") end
         end
     end)
@@ -910,7 +932,7 @@ Act = function(shadow, moved)
         -- ...nor after its blow: the game's own AI spends the AP left and walked it to the free enemy (regress 1.5.8,
         -- melee_hold: 6.5 -> 2.6 m from it after a Cleave). Once the blow is struck (skill cast or hit), it is rooted
         -- for the rest of this turn (the HOLD order's status); not before – a foe at the edge of reach needs a step.
-        if SM.OrderMode(owner) ~= "HOLD" then rootAfter[shadow] = true end
+        if SM.OrderMode(owner) ~= "HOLD" then rootAfter[shadow] = skill end
     else
         lastHold[shadow] = nil
     end

@@ -3455,15 +3455,24 @@ T.Add("muster_scene", function(t)
     SM.OpenArmyMenu(h)
     t:Until(function() return #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) > 0 end, 4000, "a dialog open")
     t:Check(SM.ArmyMenuSceneOn(h), "refused while a dialog is going on")
-    local before = #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {})
-    Osi.CharacterUseSkill(h, "Shout_SM_ArmyMenu", h, 1, 1, 1)
-    t:Wait(1500)
-    t:Check(#(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) == before, "the cast over it opened no second menu")
+    -- (no cast over it: the game holds a cast made in a dialog until the dialog ends, the player cannot make one)
     pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
     t:Until(function() return #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) == 0 end, 4000, "the menu closed")
     Osi.CharacterUseSkill(h, "Shout_SM_ArmyMenu", h, 1, 1, 1)
     t:Until(function() return #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) > 0 end, 4000, "out of a scene it opens as before")
     pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
+    t:Until(function() return #(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) == 0 end, 4000, "the menu closed again")
+    t:Wait(1500)
+    -- the refusal as the player sees it: this spot counted as a scene for a moment
+    local here = Osi.GetRegion(h)
+    SM.ArmyMenuSceneRegions[here] = true
+    local casts = t:Events("cast", function(e) return e[2] == h and e[3] == "Shout_SM_ArmyMenu" end)
+    Osi.CharacterUseSkill(h, "Shout_SM_ArmyMenu", h, 1, 1, 1)
+    -- the cast counts when its animation ends: the spot stays a scene till then
+    t:Until(function() return t:Events("cast", function(e) return e[2] == h and e[3] == "Shout_SM_ArmyMenu" end) > casts end, 6000, "cast")
+    t:Shot("muster_scene")  -- at once: the words over the head fade in a couple of seconds
+    SM.ArmyMenuSceneRegions[here] = nil
+    t:Check(#(Osi.DB_DialogPlayers:Get(nil, nil, nil) or {}) == 0, "refused: no menu")
 end)
 
 T.Add("army_pick", function(t)

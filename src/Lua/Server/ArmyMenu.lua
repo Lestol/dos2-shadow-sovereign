@@ -162,6 +162,7 @@ local function SceneOn(owner, region)
     return ok and rows ~= nil and #rows > 0  -- any dialog going on in the party (a story scene is one)
 end
 SM.ArmyMenuSceneOn = SceneOn
+SM.ArmyMenuSceneRegions = SCENE_REGIONS  -- tests: the refusal shown where the hero stands
 
 Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
     if skill ~= SKILL_MENU then return end

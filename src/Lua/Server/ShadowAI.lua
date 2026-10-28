@@ -1008,6 +1008,133 @@ Ext.RegisterOsirisListener("CharacterUsedSkillOnTarget", 5, "after", function(ch
     if a ~= nil and d ~= nil and Osi.CharacterIsEnemy(a, d) == 1 then
         focus[a] = d
         SM.Log("AI focus", string.sub(d, 1, 8), "(" .. skill .. ")")
+        if SM.ThreadOrder then pcall(SM.ThreadOrder, a) end
+    end
+end)
+
+-- «Нить приказа» (the strict code, «Устав»): a shadow is an NPC and the game's own AI casts every skill it has, so
+-- under the strict code a shadow's own skills (its past life's, its body's) are taken off until the Sovereign gives
+-- an order – a focus («Метка Повелителя», «Раскол брони») in this round. Then the army has them back till the start
+-- of his next turn. Kept always: the kind's skill our AI casts (SKILL_BY_ROLE), the burrows it travels by, and the
+-- mod's own (_SM_, _SMS_: Kael, Oddo, gear). Taken-off skills are remembered with their cooldown (PersistentVars
+-- Withheld, so a load keeps them) and cool down by a turn's worth with each of the shadow's turns – putting a skill
+-- back never resets it. Once-per-combat skills spent in this fight stay off till it ends.
+local THREAD_TICK = 6.0  -- s of cooldown a withheld skill loses with each turn of its shadow
+local orders = {}        -- [owner] = true: the Sovereign gave an order this round
+local spent = {}         -- [shadow] = { [skill] = true }: cast in this fight (once-per-combat skills)
+local KEPT = {}
+for _, s in pairs(SKILL_BY_ROLE) do KEPT[s] = true end
+for _, s in ipairs(MOVE_SKILLS) do KEPT[s] = true end
+for _, s in ipairs({ "Target_SMS_OddoFootnote", "Target_SMS_OddoRewrite", "Target_SMS_KaelStrike" }) do KEPT[s] = true end
+local function Kept(s)
+    return KEPT[s] or string.find(s, "_SM_", 1, true) ~= nil or string.find(s, "_SMS_", 1, true) ~= nil
+end
+SM.ThreadKept = Kept  -- tests
+local function Withheld()
+    local v = SM.Vars()
+    v.Withheld = v.Withheld or {}  -- [shadow] = { [skill] = cooldown left (s; -1 once per combat) }
+    return v.Withheld
+end
+local function Withhold(g)
+    local ok, list = pcall(function() return Ext.GetCharacter(g):GetSkills() end)
+    if not ok or type(list) ~= "table" then return 0 end
+    local W = Withheld()
+    local mine, n = W[g] or {}, 0
+    for _, s in ipairs(list) do
+        if type(s) == "string" and not Kept(s) then
+            local okc, cd = pcall(Osi.NRD_SkillGetCooldown, g, s)
+            mine[s] = (okc and type(cd) == "number") and cd or 0
+            pcall(Osi.CharacterRemoveSkill, g, s)
+            n = n + 1
+        end
+    end
+    if next(mine) ~= nil then W[g] = mine end
+    if n > 0 then SM.Log("ustav: withheld", n, "skills of", string.sub(g, 1, 8)) end
+    return n
+end
+local function Release(g)
+    local W = Withheld()
+    local mine = W[g]
+    if mine == nil then return 0 end
+    local n, left = 0, {}
+    for s, cd in pairs(mine) do
+        if cd < 0 and spent[g] and spent[g][s] then
+            left[s] = cd
+        elseif not (SM.LoudFear and SM.LoudFear(s)) then
+            if Osi.CharacterHasSkill(g, s) == 0 then pcall(Osi.CharacterAddSkill, g, s, 0) end
+            if cd > 0 then pcall(Osi.NRD_SkillSetCooldown, g, s, cd) end
+            n = n + 1
+        end
+    end
+    W[g] = next(left) ~= nil and left or nil
+    if n > 0 then SM.Log("ustav: released", n, "skills of", string.sub(g, 1, 8)) end
+    return n
+end
+function SM.ThreadHolds(owner) return owner ~= nil and SM.Strict(owner) and not orders[owner] end
+-- Puts a shadow's skills where the code and the order say; safe to call any time.
+function SM.ThreadApply(g, owner)
+    if owner == nil then
+        local key = SM.ShadowRole(g)
+        owner = key and key.Owner
+    end
+    if owner == nil then return 0 end
+    if SM.ThreadHolds(owner) and not SM.IsManual(g) then return Withhold(g) end
+    return Release(g)
+end
+local function ApplyAll(owner)
+    for _, g in ipairs(SM.LiveShadows(owner)) do pcall(SM.ThreadApply, g, owner) end
+end
+function SM.ThreadOrder(owner)
+    if SM.Vars().Active[owner] == nil or not SM.Strict(owner) then return end
+    if not orders[owner] then SM.Log("ustav: order given") end
+    orders[owner] = true
+    ApplyAll(owner)
+end
+SM.ThreadOrders = orders  -- tests
+SM.ThreadWithheld = Withheld
+
+-- A shadow's turn: withheld skills cool down, then they are put as the code says (ObjectTurnStarted in Shadows.lua).
+function SM.ThreadTurn(g)
+    local mine = Withheld()[g]
+    if mine then
+        for s, cd in pairs(mine) do if cd > 0 then mine[s] = math.max(0, cd - THREAD_TICK) end end
+    end
+    SM.ThreadApply(g)
+end
+
+Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "before", function(obj)
+    local g = SM.Guid(obj)
+    if g == nil or SM.Vars().Active[g] == nil then return end
+    -- the Sovereign's turn: the order of the last round is spent
+    if orders[g] then orders[g] = nil SM.Log("ustav: order spent") end
+    if SM.Strict(g) then pcall(ApplyAll, g) end
+end)
+Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
+    local g = SM.Guid(char)
+    if g ~= nil and Osi.IsTagged(g, "SM_SHADOW") == 1 and Osi.CharacterIsInCombat(g) == 1 then
+        spent[g] = spent[g] or {}
+        spent[g][skill] = true
+    end
+end)
+-- A dead body's withheld skills are of no use (the next one is dressed from its entry); a dismissed one is swept at the
+-- next load (GameStarted below).
+Ext.RegisterOsirisListener("CharacterDied", 1, "after", function(obj)
+    local g = SM.Guid(obj)
+    local W = SM.Vars().Withheld
+    if g ~= nil and W ~= nil and W[g] ~= nil then W[g] = nil spent[g] = nil end
+end)
+Ext.RegisterOsirisListener("ObjectLeftCombat", 2, "after", function(obj)
+    local g = SM.Guid(obj)
+    if g == nil then return end
+    spent[g] = nil
+    if orders[g] then orders[g] = nil if SM.Strict(g) then pcall(ApplyAll, g) end end
+end)
+Ext.RegisterOsirisListener("GameStarted", 2, "after", function()
+    local W = Withheld()
+    for g in pairs(W) do if not SM.Exists(g) then W[g] = nil end end
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        g = SM.Guid(g)
+        if Osi.IsTagged(g, "SM_SHADOW") == 1 and SM.IsAlive(g) then pcall(SM.ThreadApply, g) end
     end
 end)
 
@@ -1128,10 +1255,70 @@ end)
 -- a shadow standing near him provokes him for that turn (vanilla TAUNTED) – not always, so the Sovereign is not safe.
 local DRAW_CHANCE = 45   -- % (60 kept every blow off the Sovereign in the benchmark)
 local DRAW_RADIUS = 6    -- m: a shadow this close to the enemy can draw him
+-- «Босс видит хозяина» (the strict code): no shadow draws a boss; instead, at the start of his turn he may be drawn to
+-- the Sovereign himself (vanilla TAUNTED, the Sovereign its source) – alive, in the fight and near enough.
+local BOSS_CHANCE = 50   -- %
+local BOSS_RADIUS = 15   -- m
+-- Our taunt is for this one turn of his: left on, it showed 0 s at the start of his next turn and ran out in it, and
+-- put on again then it no longer steered him (2026-10-28: drawn, he still hit the shadows that turn). So it is taken
+-- off when his turn ends and the next turn rolls anew. Someone else's taunt (a hero's Provoke) is left alone.
+local bossDrawn = {}  -- [boss] = the Sovereign: the TAUNTED on him is ours
+local function BossTurn(e)
+    if Osi.HasActiveStatus(e, "TAUNTED") == 1 or math.random(1, 100) > BOSS_CHANCE then return end
+    local best, bestD = nil, BOSS_RADIUS + 0.01
+    for owner, _ in pairs(SM.Vars().Active) do
+        if SM.IsAlive(owner) and Osi.CharacterIsInCombat(owner) == 1 and Osi.CharacterIsEnemy(e, owner) == 1 then
+            local d = Dist(e, owner)
+            if d < bestD then best, bestD = owner, d end
+        end
+    end
+    if best then
+        Osi.ApplyStatus(e, "TAUNTED", 6.0, 1, best)
+        bossDrawn[e] = best
+        SM.Log("AI BOSS", string.sub(e, 1, 8), "goes for the Sovereign", string.format("%.1f", bestD))
+    end
+end
+-- Whose is the TAUNTED on him now (nil: cannot tell). A hero's Provoke put over ours makes him its source.
+local function TauntSource(e)
+    local ok, src = pcall(function()
+        local st = Ext.GetCharacter(e):GetStatus("TAUNTED")
+        if st == nil then return nil end
+        local c = Ext.GetCharacter(st.StatusSourceHandle)
+        return c and c.MyGuid
+    end)
+    return ok and src and SM.Guid(src) or nil
+end
+SM.AITauntSource = TauntSource  -- tests
+Ext.RegisterOsirisListener("ObjectTurnEnded", 1, "after", function(obj)
+    local e = SM.Guid(obj)
+    if e == nil or not bossDrawn[e] then return end
+    local mine = bossDrawn[e]
+    bossDrawn[e] = nil
+    local src = TauntSource(e)
+    if src ~= nil and src ~= mine then return end  -- someone else's taunt now: leave it
+    pcall(Osi.RemoveStatus, e, "TAUNTED")
+end)
+-- He died or the fight ended before his turn did: forget it, a later RemoveStatus must not take a hero's Provoke.
+Ext.RegisterOsirisListener("ObjectLeftCombat", 2, "after", function(obj) local e = SM.Guid(obj) if e then bossDrawn[e] = nil end end)
+Ext.RegisterOsirisListener("CharacterDied", 1, "after", function(obj) local e = SM.Guid(obj) if e then bossDrawn[e] = nil end end)
+SM.AIBossDrawn = bossDrawn  -- tests
+-- Nor does any shadow's own provocation hold a boss under the strict code: Kael's oath (TAUNTED in 6 m), a taunt the
+-- shadow brought from its past life after an order. Stopped before it lands (the status is never applied).
+Ext.RegisterOsirisListener("NRD_OnStatusAttempt", 4, "after", function(target, status, handle, instigator)
+    if status ~= "TAUNTED" or not SM.Strict() then return end
+    local e, src = SM.Guid(target), SM.Guid(instigator)
+    if e == nil or src == nil or Osi.ObjectIsCharacter(e) ~= 1 or Osi.IsBoss(e) ~= 1 then return end
+    if Osi.IsTagged(src, "SM_SHADOW") ~= 1 then return end
+    pcall(Osi.NRD_StatusPreventApply, e, handle, 1)
+    SM.Log("AI BOSS", string.sub(e, 1, 8), "ignores the taunt of", string.sub(src, 1, 8))
+end)
+SM.AIBossChance = function(n) if n then BOSS_CHANCE = n end return BOSS_CHANCE end  -- tests
+SM.AIDrawChance = function(n) if n then DRAW_CHANCE = n end return DRAW_CHANCE end  -- tests
 Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "before", function(obj)
     local ok, err = pcall(function()
         local e = SM.Guid(obj)
         if e == nil or Osi.IsTagged(e, "SM_SHADOW") == 1 or Osi.CharacterIsInCombat(e) == 0 then return end
+        if SM.Strict() and Osi.IsBoss(e) == 1 then BossTurn(e) return end
         if Osi.HasActiveStatus(e, "TAUNTED") == 1 or math.random(1, 100) > DRAW_CHANCE then return end
         local best, bestD = nil, DRAW_RADIUS + 0.01
         for _, g in ipairs(Around(e, DRAW_RADIUS, true)) do

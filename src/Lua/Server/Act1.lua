@@ -157,14 +157,9 @@ local function JoinOddo(owner)
     SM.AddToRoster(owner, rec)
     -- a full army (the held shadows came back first): one steps back into the heir's shadow, so the freed chronicler
     -- stands on the field – his first talk after the choice needs him there (demo_korvin 2026-10-22: never opened)
-    local live = SM.LiveShadows(owner)
-    if #live >= SM.ArmyCap(owner) then
-        for i = #live, 1, -1 do
-            local _, r = SM.RecOf(live[i])
-            if r ~= nil and r.Unique == nil then SM.DismissOne(owner, live[i]) break end
-        end
-    end
-    SM.SummonOne(owner, rec)
+    -- (the strict code: he weighs as an elite, two places may be freed)
+    SM.MakeRoom(owner, rec)
+    SM.SummonOne(owner, rec, true)  -- he must stand there even if the will is short of his weight
     for _, e in ipairs(SM.ArmyList(owner)) do if e.Rec == rec and e.Summon then Bark(e.Summon, "oddo_free") end end
     SM.Log("Oddo joins")
 end

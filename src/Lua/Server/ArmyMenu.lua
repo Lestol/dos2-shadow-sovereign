@@ -2,12 +2,15 @@
 -- opens each line's text is rewritten (Ext.L10N.CreateTranslatedStringHandle) and only filled lines are shown (Global
 -- flag SM_ArmySlot_<i>). A picked line sets SM_ArmyPick_<i>; the menu reopens with fresh lines. The same lines serve
 -- three screens (after a Nexus player's request, 1.5.4):
---   main    – line 1: army size on the field (cycles 1..max), lines 2..: the shadows; «call all» / «dismiss all»
+--   main    – line 1: army size on the field (cycles 1..max; under the strict code also the places taken), line 2:
+--             «Устав» (free / strict, switched here, never in combat), then its hint lines, then the shadows
+--             (from menu.first); «call all» / «dismiss all»
 --   shadow  – call / return, vanguard on/off, banish, back
 --   confirm – yes, banish forever / no
 local SKILL_MENU = "Shout_SM_ArmyMenu"
 local REOPEN_TIMER = "SM_ArmyMenuReopen"
-local menu = { owner = nil, list = {}, mode = "main", entry = nil, actions = {} }
+local menu = { owner = nil, list = {}, mode = "main", entry = nil, actions = {}, first = 2 }
+local CODE_HINTS = { strict = { "code_hint_strict1", "code_hint_strict2" }, free = { "code_hint_free" } }
 
 local function SetLine(i, text)
     local handle = SM.ArmyMenu.Slots[i]
@@ -30,11 +33,14 @@ local function EntryText(e)
     local text = SM.ShadowTitle(e.Rec) .. ", " .. SM.T("army_power", SM.ShadowPower(e.Rec))
     if e.Rec.Unique == nil then text = text .. ", " .. SM.T("army_kills", e.Rec.Kills or 0) end
     if e.Rec.Vanguard then text = text .. " " .. SM.T("army_vanguard") end
+    local w = SM.ShadowWeight(e.Rec, menu.owner)
+    if w > 1 then text = text .. " " .. SM.T("army_places", w) end  -- the strict code: an elite 2, a boss 3
     if e.Summon ~= nil then text = "<font color=\"#B48CFF\">" .. text .. " " .. SM.T("army_field") .. "</font>" end
     return text
 end
 
 SM.ArmyEntryText = EntryText  -- tests
+SM.ArmyMenuFirst = function() return menu.first end  -- tests: the main screen's line of the first shadow
 
 local function Open(owner)
     local list = SM.ArmyList(owner)
@@ -45,8 +51,16 @@ local function Open(owner)
     menu.owner, menu.list = owner, list
     local lines = {}
     if menu.mode == "main" then
-        lines[1] = SM.T("army_size", SM.ArmyCap(owner), SM.ArmyMax(owner))
-        for i, e in ipairs(list) do lines[i + 1] = EntryText(e) end
+        if SM.Strict(owner) then
+            lines[1] = SM.T("army_size_w", SM.ArmyCap(owner), SM.ArmyMax(owner), SM.FieldWeight(owner), SM.ArmyCap(owner))
+        else
+            lines[1] = SM.T("army_size", SM.ArmyCap(owner), SM.ArmyMax(owner))
+        end
+        local code = SM.Strict(owner) and "strict" or "free"
+        lines[2] = SM.T("code_menu", SM.T("code_" .. code))
+        for _, k in ipairs(CODE_HINTS[code]) do lines[#lines + 1] = SM.T(k) end
+        menu.first = #lines + 1
+        for i, e in ipairs(list) do lines[menu.first + i - 1] = EntryText(e) end
         Osi.GlobalSetFlag("SM_ArmyMain")
     else
         Osi.GlobalClearFlag("SM_ArmyMain")
@@ -96,7 +110,11 @@ local function ShadowAction(owner, act)
     elseif act == "manual" then
         -- story shadows only: switch who steers it; on the field it rises again under the new hand
         e.Rec.Manual = (not e.Rec.Manual) or nil
-        if e.Summon ~= nil and SM.IsAlive(e.Summon) then SM.DismissOne(owner, e.Summon) SM.SummonOne(owner, e.Rec) end
+        if e.Summon ~= nil and SM.IsAlive(e.Summon) then SM.DismissOne(owner, e.Summon) SM.SummonOne(owner, e.Rec, true) end
+        -- the strict code: a shadow under the player's hand has all its skills at once, back under the army's – waits again
+        for _, x in ipairs(SM.ArmyList(owner)) do
+            if x.Rec == e.Rec and x.Summon ~= nil and SM.ThreadApply then pcall(SM.ThreadApply, x.Summon, owner) end
+        end
         Osi.CharacterStatusText(owner, SM.T(e.Rec.Manual and "manual_on" or "manual_off", SM.ShadowTitle(e.Rec)))
     elseif act == "vanguard" then
         e.Rec.Vanguard = (not e.Rec.Vanguard) or nil
@@ -124,8 +142,19 @@ local function Pick(flag)
     if menu.mode == "main" then
         if i == 1 then
             Osi.CharacterStatusText(owner, SM.T("army_limit", SM.CycleArmyLimit(owner)))
+        elseif i == 2 then
+            if Osi.CharacterIsInCombat(owner) == 1 then
+                Osi.CharacterStatusText(owner, SM.T("code_in_combat"))
+                return
+            end
+            local mode = SM.Strict(owner) and "free" or "strict"
+            local out = SM.SetUstav(owner, mode)
+            Osi.CharacterStatusText(owner, SM.T("code_set_" .. mode))
+            if out > 0 then SM.Notify(owner, SM.T("code_overflow")) end
+        elseif i < menu.first then
+            -- a hint line: nothing to do, the menu opens again
         else
-            local e = menu.list[i - 1]
+            local e = menu.list[i - menu.first + 1]
             if e == nil then return end
             menu.mode, menu.entry = "shadow", e.Rec
         end

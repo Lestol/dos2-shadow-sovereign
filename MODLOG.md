@@ -653,3 +653,41 @@
   + shooter_ranged ×3 + shooter_hill + left_party – всё зелёное.
 - Грабля тестов: отладочный цикл по `cur.logs` с `t:Note` внутри бесконечен (Note дописывает в cur.logs) – игра
   «висит», лог теста раздувается. Сначала копия списка.
+
+## 2026-10-28: «Устав» (№8 IDEAS) – Вольный / Строгий
+- Хранение: `PersistentVars.Ustav` ("free"/"strict"). Признак новой игры – нет ключа Shadows до первого SM.Vars()
+  (Common.lua SessionLoaded, SM.UstavDefault). PersistentVars восстанавливаются ДО SessionLoaded (LuaAPIDocs), а наш
+  SessionLoaded – первый зарегистрированный, на уровне модулей SM.Vars() никто не зовёт. Сейв, где мода ещё не было,
+  тоже станет «Строгим».
+- Вес воли: Shadows.lua Weight/FieldWeight (обычная 1, элита 2, rec.Boss 3; старая элита без Boss – 2). Счёт мест
+  вместо голов в OnArise, SummonFromRoster (бюджет мест, тяжёлая не влезла – идёт следующая), OnArmy (авангард),
+  SummonOne, Remember/RestoreArmies; Act1 JoinOddo – SM.MakeRoom. Переход в strict – SM.TrimToWeight: порядок
+  «авангард → сюжетные → по силе», кто не влез – в запас.
+- Босс: ванильный TAUNTED – «Enemy will prefer attacking [1]», то есть предпочтение, не приказ. Замер ustav_boss
+  (масляный плевун-босс 178f2f38…, 100%): с 8 м он идёт к Повелителю сквозь удары по возможности и бьёт его; стоя
+  рядом и с ним, и с тенями, на втором ходу под TAUNTED бил тень. Грабля: TAUNTED 6 с, наложенный в начале хода,
+  в начале его следующего хода показывает CurrentLifeTime 0.0 и истекает в этом ходу; ApplyStatus поверх его НЕ
+  обновляет (0.0 осталось), запись CurrentLifeTime = 6 не помогла – свою провокацию снимать в ObjectTurnEnded.
+- Нить приказа: ShadowAI Withhold/Release – CharacterRemoveSkill/AddSkill всех навыков тени, кроме ролевого
+  (SKILL_BY_ROLE), MOVE_SKILLS и _SM_/_SMS_. Перезарядка хранится в PersistentVars.Withheld (NRD_SkillGetCooldown),
+  тикает −6 с за ход тени, ставится обратно NRD_SkillSetCooldown (сброс при AddSkill не замерялся – сделано наверняка). Приказ – фокус
+  Повелителя (FOCUS_SKILLS) до начала его следующего хода. В тесте после Метки тень сразу кинула Fireball.
+- Меню: ARMY_SLOTS 17 → 20 (размер, устав, 1–2 подсказки), тесты берут строку первой тени из SM.ArmyMenuFirst().
+- Тени и босс: свою провокацию тени (клятва Каэла – TAUNTED в 6 м, родной Provoke после приказа) в «Строгом» режет
+  `NRD_OnStatusAttempt` + `NRD_StatusPreventApply` (ShadowAI.lua): статус не ложится вовсе (instigator = тень).
+  Проверено в ustav_boss: ApplyStatus(босс, TAUNTED, …, тень) – статуса нет.
+- Замер «босс идёт к Повелителю» (ustav_boss, 100%): расстояние босс–герой на каждом ходу героя 8.0 → 8.0 → 8.0 → 2.6,
+  удар по герою 1, по теням 0; в «Вольном» тот же босс стоит у теней (8.0 → 9.8) и бьёт их (3 удара).
+- Тест-кадры: в английской игре intest снимал кадр на несколько секунд позже строки SHOT – ustav_menu_free/strict
+  поймали меню закрытым между выбором и повторным открытием. Строгое меню на английском видно на ustav_overflow.
+- Прогон 2026-10-28: ustav_menu 9/9, ustav_weight 17/17, ustav_thread 17/17, ustav_boss 14/14, reloadtest
+  ustav_reload_a 3/3 + ustav_reload_b 4/4; регресс army_pick, army_menu_options, native_skills, native_fear,
+  muster_scene, melee_hold, kill_free, skills, dismiss_clean, shard_quest, kael_guard, act1_lantern, manual_control –
+  зелёные; formation_spread один раз 0.8 м (место у камня), повтор 2/2 – 1.5 м.
+- После ss-qa: сюжетная тень, которой место нужно для сюжета (Оддо после фонаря), – SM.MakeRoom убирает столько обычных,
+  сколько требует её вес, и SM.SummonOne(owner, rec, true) ставит её даже при воле меньше веса (тест ustav_story_room;
+  Каэл при вступлении – как раньше, без force). Провокация босса: bossDrawn хранит Повелителя-источник, в конце хода
+  снимаем TAUNTED, только если его источник всё ещё он (`Ext.GetCharacter(e):GetStatus("TAUNTED").StatusSourceHandle`
+  → `Ext.GetCharacter(handle).MyGuid`, проверено в ustav_kael_oath); флаг сбрасывается в ObjectLeftCombat/CharacterDied.
+  Ручное управление: переключение в «Смотре войска» сразу зовёт ThreadApply (ustav_manual). Withheld мёртвой тени
+  чистится в CharacterDied. Полный regress.sh (+ ustav_story_room/manual/kael_oath/texts) – всё зелёное.

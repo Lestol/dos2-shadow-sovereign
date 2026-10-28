@@ -27,7 +27,7 @@ sh tools/regress.sh                         # ПОЛНАЯ проверка: 20 
 ```
 Код выхода 0/1/2 (ок / провал / игра не поднялась). Список тестов: `node .claude/skills/dos2-map/map.js --list tests`.
 Новый баг → сначала тест в `src/Lua/Server/Tests.lua`, который его ловит (T.Add, помощники t:Level/t:Gear/t:Equip/
-t:Spawn/t:Fight/t:Attack/t:Until/t:Check/t:Need/t:Shot – смотреть их через dos2-map), потом исправление.
+t:Spawn/t:Fight/t:Attack/t:Until/t:Check/t:Need/t:Shot/t:AtEnd (вернуть настройки сейва в конце теста, даже после Need) – смотреть их через dos2-map), потом исправление.
 
 ## 3. Разовый Lua (разведка, не проверка)
 ```bash

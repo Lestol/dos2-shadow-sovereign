@@ -62,6 +62,8 @@ end
 
 -- ---------- helpers ----------
 function Ctx:Host() return SM.Guid(Osi.CharacterGetHostCharacter()) end
+-- fn runs when the test ends (passed, failed or stopped by Need), last registered first.
+function Ctx:AtEnd(fn) cur.atEnd = cur.atEnd or {} cur.atEnd[#cur.atEnd + 1] = fn end
 
 function Ctx:Level(n)
     local h = self:Host()
@@ -264,6 +266,10 @@ local function Finish(errText)
     local swept = SweepMade(false)
     if swept > 0 then Out("  .. test leftovers deleted: " .. swept) end
     SM.KeepPaused = nil  -- a test that measured a gift by hand (Keep.lua)
+    for i = #(c.atEnd or {}), 1, -1 do  -- t:AtEnd: put back what the test changed, even when it stopped early
+        local ok, err = pcall(c.atEnd[i])
+        if not ok then Out("  .. at end: " .. tostring(err)) end
+    end
     Out(string.format("END %s %d/%d", c.name, c.passed, c.total))
     cur = nil
     if #queue > 0 then T.Run(table.remove(queue, 1)) end
@@ -1017,9 +1023,9 @@ T.Add("army_menu_options", function(t)
     local guard = 0
     while SM.ArmyCap(h) ~= 2 and guard < 12 do pick(1); guard = guard + 1 end
     t:Check(SM.ArmyCap(h) == 2, "army size set to 2 (max " .. max .. ")")
-    -- B: the last (weakest-listed) shadow to the vanguard: main line = list index + 1, then action 3
+    -- B: the last (weakest-listed) shadow to the vanguard: main line = SM.ArmyMenuFirst() + list index - 1, then action 3
     local target = roster[4]
-    pick(5); pick(3); pick(5)  -- open shadow 4, vanguard on, back
+    pick(SM.ArmyMenuFirst() + 3); pick(3); pick(5)  -- open shadow 4, vanguard on, back
     t:Check(target.Vanguard == true, "shadow marked as vanguard")
     Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
     t:Until(function() return #SM.LiveShadows(h) > 0 end, 8000, "army called")
@@ -1031,7 +1037,7 @@ T.Add("army_menu_options", function(t)
     -- B: banish it (on the field): shadow line, action 4 banish, action 1 yes
     local idx
     for i, e in ipairs(SM.ArmyList(h)) do if e.Rec == target then idx = i end end
-    pick(idx + 1); pick(4); pick(1)
+    pick(SM.ArmyMenuFirst() + idx - 1); pick(4); pick(1)
     t:Check(#SM.Vars().Shadows[h] == 3, "banished: army of 3 (" .. #SM.Vars().Shadows[h] .. ")")
     t:Check(#SM.LiveShadows(h) == 1, "the banished shadow left the field (" .. #SM.LiveShadows(h) .. " left)")
     -- back to the full size
@@ -2747,7 +2753,7 @@ T.Add("kael_guard", function(t)
     t:Need(e ~= nil, "Kael in the army (run shard_quest first)")
     local function pick(i) SM.ArmyMenuPick("SM_ArmyPick_" .. i); pcall(Osi.DialogRequestStop, h); t:Wait(700) end
     SM.OpenArmyMenu(h); t:Wait(500); pcall(Osi.DialogRequestStop, h)
-    pick(idx + 1); pick(4); pick(1)  -- his line, the 4th action (banish for others), then the «yes» line
+    pick(SM.ArmyMenuFirst() + idx - 1); pick(4); pick(1)  -- his line, the 4th action (banish for others), then the «yes» line
     t:Check(entry() ~= nil, "Kael is still in the army after trying to banish him")
     -- the menu picks may have raised him again (a new GUID; the old one is removed, not a corpse): read the entry anew
     e = entry()
@@ -3526,6 +3532,528 @@ T.Add("army_pick", function(t)
     t:Shot("army_pick_menu")
     pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
     vars.ArmyLimit[h] = oldLimit
+end)
+
+-- «Устав» (difficulty code). Every test puts the save's code back at its end (t:AtEnd).
+local BOSS_TPL = "178f2f38-63e4-4a60-bc01-e8675d8d5962"  -- Creatures_Molespitter_B_Boss (IsBoss in its root template)
+local function KeepCode(t)
+    local h, vars = t:Host(), SM.Vars()
+    local code, limit = vars.Ustav, vars.ArmyLimit and vars.ArmyLimit[h]
+    t:AtEnd(function()
+        SM.SetUstav(h, code or "free")
+        vars.ArmyLimit = vars.ArmyLimit or {}
+        vars.ArmyLimit[h] = limit
+        SM.AIDrawChance(45) SM.AIBossChance(50)
+        pcall(Osi.CharacterSetImmortal, h, 0)
+        pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
+    end)
+    return code
+end
+local function BindOne(t, tpl, lvl, angle, elite)
+    local h = t:Host()
+    local c = t:Spawn(tpl, { level = lvl, dist = 4, angle = angle })
+    if elite then Osi.SetTag(c, "SM_ELITE_CORPSE") end
+    local boss = Osi.IsBoss(c) == 1
+    Osi.CharacterDie(c, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "corpse")
+    SM.DebugArise(h, c)
+    pcall(Osi.SetOnStage, c, 0)
+    t:Wait(800)
+    return boss
+end
+local function Summoning(t, n)
+    local h = t:Host()
+    if Osi.CharacterGetAbility(h, "Summoning") < n then Osi.CharacterAddAbility(h, "Summoning", n - Osi.CharacterGetAbility(h, "Summoning")) end
+end
+
+-- The code: chosen in «Смотр войска» (line 2), its hint lines, the default for new games and old saves.
+T.Add("ustav_menu", function(t)
+    local h = t:Host()
+    t:Check(SM.UstavDefault({}) == "strict", "a new game (no army data yet): strict")
+    t:Check(SM.UstavDefault({ Shadows = {} }) == "free", "an old save without a code: free")
+    t:Check(SM.UstavDefault({ Shadows = {}, Ustav = "strict" }) == "strict", "a chosen code is kept")
+    local code = KeepCode(t)
+    t:Note("code of this save: " .. tostring(code))
+    t:Check(code == "free" or code == "strict", "the save has a code")
+    if #(SM.Vars().Shadows[h] or {}) == 0 then RaiseKinds(t, { PROBE_KINDS[1] }, SM.Level(h)) end
+    local function pick(i) SM.ArmyMenuPick("SM_ArmyPick_" .. i); pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h); t:Wait(2500) end
+    SM.SetUstav(h, "free")
+    SM.OpenArmyMenu(h); t:Wait(2500)
+    t:Check(SM.ArmyMenuFirst() == 4, "free: size, code, one hint, then the shadows (first line " .. SM.ArmyMenuFirst() .. ")")
+    t:Shot("ustav_menu_free")
+    pick(2)
+    t:Check(SM.Vars().Ustav == "strict", "the code line switches to strict")
+    t:Check(SM.ArmyMenuFirst() == 5, "strict: two hint lines (first line " .. SM.ArmyMenuFirst() .. ")")
+    -- the menu reopens by a timer after a pick and that may race the closing of the old one: open it for the shot
+    local function show() pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h) t:Wait(800) SM.OpenArmyMenu(h) t:Wait(2500) end
+    show()
+    t:Shot("ustav_menu_strict")
+    pick(3)  -- a hint line: nothing changes
+    t:Check(SM.Vars().Ustav == "strict", "a hint line changes nothing")
+    pick(2)
+    t:Check(SM.Vars().Ustav == "free", "and back to free")
+    show()
+    t:Shot("ustav_menu_back")
+end)
+
+-- Weight of will: under the strict code an elite takes 2 places, a boss's shadow 3; switching to strict sends the
+-- excess to the reserve; the free code counts heads as before.
+T.Add("ustav_weight", function(t)
+    local h = t:Host()
+    t:Level(10)
+    Summoning(t, 6)
+    t:Dismiss()
+    KeepCode(t)
+    SM.SetUstav(h, "free")
+    local vars = SM.Vars()
+    vars.Shadows[h] = {}
+    RaiseKinds(t, { PROBE_KINDS[1], PROBE_KINDS[2], PROBE_KINDS[1] }, 10)
+    BindOne(t, PROBE_KINDS[1][1], 10, 60, true)
+    t:Check(BindOne(t, BOSS_TPL, 10, 30), "the boss template is a boss (IsBoss)")
+    t:Dismiss()
+    local ros = vars.Shadows[h]
+    local boss, elite, plain = nil, nil, 0
+    for _, r in ipairs(ros) do
+        if r.Boss then boss = r elseif r.Elite then elite = r else plain = plain + 1 end
+    end
+    t:Need(#ros == 5 and boss ~= nil and elite ~= nil, "army: 3 ordinary, an elite, a boss (" .. #ros .. ", plain " .. plain .. ")")
+    t:Check(SM.ShadowWeight(boss, h) == 1 and SM.ShadowWeight(elite, h) == 1, "free: every shadow weighs 1")
+    vars.ArmyLimit = vars.ArmyLimit or {}
+    vars.ArmyLimit[h] = 4
+    t:Need(SM.ArmyCap(h) == 4, "army cap 4 (" .. SM.ArmyCap(h) .. ")")
+    SM.Army(h)
+    t:Until(function() return #SM.LiveShadows(h) == 4 end, 8000, "free: 4 shadows on the field")
+    t:Wait(1500)
+    -- strict: the field weighs 3 + 2 + 1 + 1 = 7 > 4
+    -- switched by the menu line, as the player does: the overflow notice is shown on the shot
+    local heads = #SM.LiveShadows(h)
+    SM.OpenArmyMenu(h); t:Wait(2000)
+    SM.ArmyMenuPick("SM_ArmyPick_2")
+    pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
+    t:Wait(1500)
+    t:Shot("ustav_overflow")
+    local out = heads - #SM.LiveShadows(h)
+    t:Check(SM.Vars().Ustav == "strict", "the menu line switched to strict")
+    t:Check(SM.ShadowWeight(boss, h) == 3 and SM.ShadowWeight(elite, h) == 2, "strict: boss 3, elite 2")
+    t:Check(SM.ShadowWeight({ Elite = true }, h) == 2, "an elite entry bound before the code (no Boss mark) weighs 2")
+    t:Wait(1500)
+    t:Note("to the reserve: " .. out .. ", field weight " .. SM.FieldWeight(h) .. ", shadows " .. #SM.LiveShadows(h))
+    -- (boss and elite have the same power: whichever comes first in the call order stays, the other goes)
+    t:Check(out >= 1 and SM.FieldWeight(h) == 4, "strict: the excess went to the reserve (" .. out .. " out, weight " .. SM.FieldWeight(h) .. "/4)")
+    t:Dismiss()
+    SM.Army(h)
+    t:Until(function() return #SM.LiveShadows(h) > 0 end, 8000, "strict: army called")
+    t:Wait(2500)
+    t:Check(SM.FieldWeight(h) == 4, "strict: «Shadow Army» fills the will exactly (" .. SM.FieldWeight(h) .. "/4, " .. #SM.LiveShadows(h) .. " shadows)")
+    local spare = nil
+    for _, e in ipairs(SM.ArmyList(h)) do if not e.Summon then spare = e.Rec end end
+    t:Check(spare ~= nil and not SM.SummonOne(h, spare), "strict: no shadow more when the will is full")
+    local line = SM.ArmyEntryText({ Rec = boss })
+    t:Note("boss line: " .. line)
+    t:Check(string.find(line, SM.T("army_places", 3), 1, true) ~= nil, "the menu shows the boss's 3 places")
+    SM.OpenArmyMenu(h); t:Wait(2500)
+    t:Shot("ustav_weight_menu")
+    pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
+    t:Wait(1000)
+    -- free: heads again, nothing sent away, the army fills to 4 shadows
+    local before = #SM.LiveShadows(h)
+    t:Check(SM.SetUstav(h, "free") == 0 and #SM.LiveShadows(h) == before, "free: nobody leaves when the code goes back")
+    SM.Army(h)
+    t:Until(function() return #SM.LiveShadows(h) == 4 end, 8000, "free: 4 shadows again")
+end)
+
+-- Boss sees the master: under the strict code no shadow draws a boss, the boss is drawn to the Sovereign (TAUNTED,
+-- source the Sovereign) and goes for him; under the free code the shadows draw him as before. Chances at 100 for
+-- the test.
+local function BossFight(t, turns, tag)
+    local h = t:Host()
+    local boss = t:Spawn(BOSS_TPL, { level = 10, dist = 8, angle = 90, faction = "Evil NPC", immortal = true })
+    t.bossNow = boss
+    t:Wait(800)
+    local bx, by, bz = Osi.GetPosition(boss)
+    local live = SM.LiveShadows(h)
+    for i, g in ipairs(live) do Osi.TeleportToPosition(g, bx + (i == 1 and 1.6 or -1.6), by, bz, "", 0, 0) end
+    t:Wait(1200)
+    local mark = #cur.ev
+    local n = 0
+    local function D()
+        local x1, _, z1 = Osi.GetPosition(boss)
+        local x2, _, z2 = Osi.GetPosition(h)
+        return math.sqrt((x1 - x2) ^ 2 + (z1 - z2) ^ 2)
+    end
+    local dists = { string.format("%.1f", D()) }
+    t.bossDist = { start = D(), min = D() }
+    t.turnWait = 120000
+    t:Fight(boss, turns, function(t)
+        n = n + 1
+        local d = D()
+        dists[#dists + 1] = string.format("%.1f", d)
+        if d < t.bossDist.min then t.bossDist.min = d end
+        Osi.CharacterSetHitpointsPercentage(h, 100)
+        for _, g in ipairs(SM.LiveShadows(h)) do Osi.CharacterSetHitpointsPercentage(g, 100) end
+        if n == 2 then t:Shot("ustav_boss_" .. tag) end
+        if t.onBossTurn then t.onBossTurn(t, n) end
+    end)
+    local byHero, byShadow, onHero, onShadow, bossTurns, seq = 0, 0, 0, 0, 0, {}
+    for i = mark + 1, #cur.ev do
+        local e = cur.ev[i]
+        if e[1] == "turn" then seq[#seq + 1] = e[2] == boss and "BOSS" or e[2] == h and "hero" or string.sub(e[2], 1, 4) if e[2] == boss then bossTurns = bossTurns + 1 end end
+        if e[1] == "status" and e[2] == boss then seq[#seq + 1] = "boss+" .. tostring(e[3]) end
+        if e[1] == "attack" and e[2] == boss then seq[#seq + 1] = "boss@" .. (e[3] == h and "hero" or string.sub(tostring(e[3]), 1, 4)) end
+        if e[1] == "cast" and e[2] == boss then seq[#seq + 1] = "boss!" .. tostring(e[3]) end
+        if e[1] == "attacked" and e[3] == boss then seq[#seq + 1] = "boss>" .. (e[2] == h and "hero" or string.sub(tostring(e[2]), 1, 4)) end
+        if e[1] == "status" and e[2] == boss and e[3] == "TAUNTED" then
+            if e[4] == h then byHero = byHero + 1 elseif e[4] ~= nil and e[4] ~= "" and Osi.IsTagged(e[4], "SM_SHADOW") == 1 then byShadow = byShadow + 1 end
+        end
+        if e[1] == "attacked" and e[3] == boss then
+            if e[2] == h then onHero = onHero + 1 elseif e[2] ~= nil and Osi.IsTagged(e[2], "SM_SHADOW") == 1 then onShadow = onShadow + 1 end
+        end
+    end
+    t:Note(tag .. ": TAUNTED from the hero " .. byHero .. ", from shadows " .. byShadow .. "; boss hits on the hero " .. onHero .. ", on shadows " .. onShadow .. " (" .. n .. " turns, boss turns " .. bossTurns .. ")")
+    t:Note(tag .. ": " .. table.concat(seq, " "))
+    t:Note(tag .. ": boss to the Sovereign, m, at each hero turn: " .. table.concat(dists, " → "))
+    Osi.CharacterSetImmortal(boss, 0)
+    SM.TestDelete(boss)
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 15000, "the fight is over")
+    t:Wait(1500)
+    return byHero, byShadow, onHero, onShadow, bossTurns
+end
+T.Add("ustav_boss", function(t)
+    local h = t:Host()
+    t:Level(10)
+    Summoning(t, 6)
+    t:Dismiss()
+    KeepCode(t)
+    SM.Vars().Shadows[h] = {}
+    RaiseKinds(t, { PROBE_KINDS[1], PROBE_KINDS[1] }, 10)
+    t:Need(#SM.LiveShadows(h) == 2, "two warriors (" .. #SM.LiveShadows(h) .. ")")
+    Osi.CharacterSetImmortal(h, 1)
+    SM.AIDrawChance(100) SM.AIBossChance(100)
+    SM.TestBossTrace = true
+    t:AtEnd(function() SM.TestBossTrace = nil end)
+    -- free: the shadows draw him as before
+    SM.SetUstav(h, "free")
+    local byHero, byShadow, onHero, onShadow, turns = BossFight(t, 3, "free")
+    t:Check(turns > 0, "free: the boss had his turns (" .. turns .. ")")
+    t:Check(byShadow > 0 and byHero == 0, "free: the shadows draw the boss as before (" .. byShadow .. " from shadows, " .. byHero .. " from the hero)")
+    -- strict, and the code cannot be changed mid-fight
+    SM.SetUstav(h, "strict")
+    if #SM.LiveShadows(h) < 2 then SM.Army(h) t:Wait(2500) end
+    SM.OpenArmyMenu(h); t:Wait(1200); pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h); t:Wait(800)
+    t.onBossTurn = function(t, n)
+        if n ~= 1 then return end
+        SM.ArmyMenuPick("SM_ArmyPick_2")
+        t:Wait(300)
+        t:Check(SM.Vars().Ustav == "strict", "in combat the code stays")
+        t:Shot("ustav_in_combat")
+        -- a shadow's own taunt (Kael's oath, a past life's Provoke) does not hold a boss either
+        local boss = t.bossNow
+        local sh = SM.LiveShadows(t:Host())[1]
+        if boss and sh and Osi.HasActiveStatus(boss, "TAUNTED") == 0 then
+            Osi.ApplyStatus(boss, "TAUNTED", 6.0, 1, sh)
+            t:Wait(400)
+            t:Check(Osi.HasActiveStatus(boss, "TAUNTED") == 0, "strict: a shadow's taunt does not land on the boss")
+        end
+    end
+    byHero, byShadow, onHero, onShadow, turns = BossFight(t, 3, "strict")
+    t.onBossTurn = nil
+    t:Check(turns > 0, "strict: the boss had his turns (" .. turns .. ")")
+    t:Check(byShadow == 0, "strict: no shadow draws the boss (" .. byShadow .. ")")
+    t:Check(byHero >= turns, "strict: drawn to the Sovereign every turn at 100% (" .. byHero .. " of " .. turns .. ")")
+    -- vanilla TAUNTED is a preference («will prefer attacking»), not an order: drawn from 8 m he walks to the Sovereign
+    -- through the shadows' attacks of opportunity and hits him; standing next to both, he may still hit a shadow
+    t:Check(onHero > 0, "strict: the boss comes to the Sovereign and hits him (" .. onHero .. " hits on him, " .. onShadow .. " on shadows)")
+    t:Check(t.bossDist.min < 3.5 and t.bossDist.min < t.bossDist.start - 3, string.format("strict: the boss walked up to the Sovereign (%.1f m → %.1f m)", t.bossDist.start, t.bossDist.min))
+end)
+
+-- Thread of command: under the strict code a shadow's own skills are off until the Sovereign marks a target this
+-- round; their cooldown is kept; the free code gives them all back.
+local FIRE = "Projectile_Fireball"
+local function Mage(t)
+    local h = t:Host()
+    local mage = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 8, dist = 3, angle = 200 })
+    Osi.CharacterAddSkill(mage, FIRE, 0)
+    t:Wait(500)
+    Osi.CharacterDie(mage, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(mage) == 1 end, 4000, "mage corpse")
+    SM.DebugArise(h, mage)
+    pcall(Osi.SetOnStage, mage, 0)
+    t:Wait(2000)
+    for _, e in ipairs(SM.ArmyList(h)) do
+        for _, s in ipairs(e.Rec.Skills or {}) do if s == FIRE and e.Summon then return e.Summon end end
+    end
+    return nil
+end
+local function Has(g, s) return Osi.CharacterHasSkill(g, s) == 1 end
+local function SkillsOf(g)
+    local ok, l = pcall(function() return Ext.GetCharacter(g):GetSkills() end)
+    return ok and type(l) == "table" and l or {}
+end
+T.Add("ustav_thread", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    KeepCode(t)
+    SM.SetUstav(h, "free")
+    SM.Vars().Shadows[h] = {}
+    local g = Mage(t)
+    t:Need(g ~= nil, "a mage shadow on the field")
+    t:Check(Has(g, FIRE), "free: the shadow keeps its Fireball")
+    Osi.NRD_SkillSetCooldown(g, FIRE, 12.0)
+    SM.SetUstav(h, "strict")
+    t:Wait(300)
+    local W = SM.ThreadWithheld()[g] or {}
+    t:Note("strict, no order: skills " .. table.concat(SkillsOf(g), ","))
+    t:Check(not Has(g, FIRE), "strict: Fireball taken off without an order")
+    t:Check(W[FIRE] ~= nil and math.abs(W[FIRE] - 12) < 0.5, "its cooldown is remembered (" .. tostring(W[FIRE]) .. ")")
+    local kept = false
+    for _, s in ipairs(SkillsOf(g)) do kept = kept or SM.ThreadKept(s) end
+    t:Check(kept, "the kind's own skill stays")
+    SM.ThreadTurn(g)
+    t:Check(math.abs(((SM.ThreadWithheld()[g] or {})[FIRE] or 0) - 6) < 0.5, "a turn of the shadow cools it down by 6 s")
+    SM.ThreadOrder(h)
+    t:Wait(300)
+    local okc, cd = pcall(Osi.NRD_SkillGetCooldown, g, FIRE)
+    t:Check(Has(g, FIRE), "an order gives it back")
+    t:Check(okc and type(cd) == "number" and math.abs(cd - 6) < 0.5, "with the cooldown it had (" .. tostring(cd) .. ")")
+    -- in a fight: off at the Sovereign's turn, back after his Mark
+    if Osi.CharacterHasSkill(h, "Target_SM_MarkOfMonarch") == 0 then Osi.CharacterAddSkill(h, "Target_SM_MarkOfMonarch", 0) end
+    local e = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 7, angle = 90, faction = "Evil NPC", immortal = true })
+    t:Wait(800)
+    local fires = function() return t:Events("cast", function(ev) return ev[2] == g and ev[3] == FIRE end) end
+    local turn, beforeMark, offAtTurn, backAfterMark, offNext = 0, 0, 0, false, false
+    t.turnWait = 120000
+    t:Fight(e, 3, function(t)
+        turn = turn + 1
+        Osi.CharacterSetHitpointsPercentage(h, 100)
+        if not SM.IsAlive(g) then return end
+        if not Has(g, FIRE) then offAtTurn = offAtTurn + 1 end
+        if turn == 2 then
+            beforeMark = fires()
+            t:Cast("Target_SM_MarkOfMonarch", e)
+            backAfterMark = Has(g, FIRE)
+            pcall(Osi.NRD_SkillSetCooldown, g, FIRE, 0.0)  -- ready: the game's AI may cast it now
+            t:Shot("ustav_thread_mark")
+        end
+        if turn == 3 then offNext = not Has(g, FIRE) end
+    end)
+    t:Note("Fireball casts: before the Mark " .. beforeMark .. ", in all " .. fires() .. "; off at hero turns " .. offAtTurn .. "/" .. turn)
+    t:Check(turn == 3, "three hero turns (" .. turn .. ")")
+    t:Check(beforeMark == 0, "no Fireball before the Mark")
+    t:Check(offAtTurn == 3, "off at the start of each of the Sovereign's turns")
+    t:Check(backAfterMark, "back right after the Mark")
+    t:Check(offNext, "off again at his next turn")
+    Osi.CharacterSetImmortal(e, 0)
+    SM.TestDelete(e)
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 15000, "the fight is over")
+    t:Wait(1000)
+    SM.SetUstav(h, "free")
+    t:Wait(300)
+    t:Check(SM.IsAlive(g) and Has(g, FIRE) and SM.ThreadWithheld()[g] == nil, "free: every skill back, nothing withheld")
+end)
+
+-- The code survives a load, and so do the withheld skills (sh tools/reloadtest.sh ustav_reload_a ustav_reload_b).
+T.Add("ustav_reload_a", function(t)
+    local h = t:Host()
+    t:Level(10)
+    t:Dismiss()
+    SM.Vars().TestUstav = { code = SM.Vars().Ustav }
+    SM.SetUstav(h, "free")
+    SM.Vars().Shadows[h] = {}
+    local g = Mage(t)
+    t:Need(g ~= nil, "a mage shadow on the field")
+    SM.SetUstav(h, "strict")
+    t:Wait(300)
+    SM.Vars().TestUstav.g = g
+    t:Check(SM.Vars().Ustav == "strict" and not Has(g, FIRE), "strict, Fireball off before the save")
+end)
+T.Add("ustav_reload_b", function(t)
+    local h = t:Host()
+    local keep = SM.Vars().TestUstav
+    t:Need(keep ~= nil and keep.g ~= nil, "run ustav_reload_a first")
+    t:AtEnd(function() SM.SetUstav(h, keep.code or "free") SM.Vars().TestUstav = nil end)
+    t:Check(SM.Vars().Ustav == "strict", "the code is strict after the load")
+    t:Wait(3000)  -- the army is restored after a load
+    local g = keep.g
+    local alive = SM.IsAlive(g)
+    if not alive then
+        for _, x in ipairs(SM.LiveShadows(h)) do
+            local _, r = SM.RecOf(x)
+            for _, s in ipairs(r and r.Skills or {}) do if s == FIRE then g = x end end
+        end
+    end
+    t:Note("the mage shadow after the load: " .. string.sub(g, 1, 8) .. (alive and "" or " (raised again)"))
+    t:Check(SM.IsAlive(g) and not Has(g, FIRE), "Fireball still off after the load")
+    SM.SetUstav(h, "free")
+    t:Wait(300)
+    t:Check(Has(g, FIRE), "free after the load: Fireball back")
+end)
+
+-- The code's texts on screen, switched by the menu line as the player does (shots in ru and en): the strict menu, the line
+-- «free» and its notice over the hero, the free menu. A first shot warms the frame tool up: the first frame of a run
+-- came seconds late and caught the menu closed.
+T.Add("ustav_texts", function(t)
+    local h = t:Host()
+    KeepCode(t)
+    if #(SM.Vars().Shadows[h] or {}) == 0 then RaiseKinds(t, { PROBE_KINDS[1] }, SM.Level(h)) end
+    local function stop() pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h) end
+    SM.SetUstav(h, "strict")
+    t:Shot("ustav_warm")
+    stop() t:Wait(800)
+    SM.OpenArmyMenu(h) t:Wait(2500)
+    t:Shot("ustav_text_strict_menu") t:Wait(3000)
+    SM.ArmyMenuPick("SM_ArmyPick_2") stop()
+    t:Check(SM.Vars().Ustav == "free", "the code line switched to free")
+    t:Wait(300)
+    t:Shot("ustav_set_free")
+    t:Wait(2000)  -- the menu opens again by its timer
+    t:Shot("ustav_text_free_menu") t:Wait(3000)
+    stop()
+end)
+
+-- Kael's oath (TAUNTED on enemies in 6 m) next to a boss under the strict code: the plain enemy is drawn, the boss is not.
+T.Add("ustav_kael_oath", function(t)
+    local h = t:Host()
+    KeepCode(t)
+    local function entry() for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "KAEL" then return e end end end
+    t:Need(entry() ~= nil, "Kael in the army (run shard_quest first)")
+    SM.SetUstav(h, "strict")
+    t:Wait(800)
+    local e = entry()
+    if not e.Summon or not SM.IsAlive(e.Summon) then SM.MakeRoom(h, e.Rec) SM.SummonOne(h, e.Rec) t:Wait(2500) e = entry() end
+    t:Need(e.Summon ~= nil and SM.IsAlive(e.Summon), "Kael on the field")
+    local k = e.Summon
+    Osi.CharacterSetImmortal(h, 1)
+    Osi.CharacterSetImmortal(k, 1)
+    t:AtEnd(function() pcall(Osi.CharacterSetImmortal, k, 0) end)
+    local boss = t:Spawn(BOSS_TPL, { level = 10, dist = 5, angle = 90, immortal = true })
+    local grunt = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 10, dist = 5, angle = 150, immortal = true })
+    local kx, ky, kz = Osi.GetPosition(k)
+    Osi.TeleportToPosition(boss, kx + 2.5, ky, kz, "", 0, 0)
+    Osi.TeleportToPosition(grunt, kx - 2.5, ky, kz, "", 0, 0)
+    t:Wait(1200)
+    t:Check(Osi.IsBoss(boss) == 1, "the boss is a boss")
+    local mark = #cur.ev
+    Osi.SetFaction(boss, "Evil NPC") Osi.SetFaction(grunt, "Evil NPC")
+    Osi.CharacterUseSkill(k, "Shout_SMS_KaelOath", k, 1, 1, 1)
+    local function sworn() return t:Events("cast", function(ev) return ev[2] == k and ev[3] == "Shout_SMS_KaelOath" end) > 0 end
+    local function wait(ms) local w = 0 while w < ms and not sworn() do t:Wait(250) w = w + 250 end end
+    wait(8000)
+    if not sworn() then  -- in a fight the cast waits for his turn: pass the hero's turns
+        t:Note("the oath waits for Kael's turn")
+        t.turnWait = 120000
+        t:Fight(boss, 2, function(t) Osi.CharacterSetHitpointsPercentage(h, 100) if not sworn() then Osi.CharacterUseSkill(k, "Shout_SMS_KaelOath", k, 1, 1, 1) end end)
+    end
+    t:Need(sworn(), "Kael swears his oath")
+    t:Wait(1200)
+    t:Shot("ustav_kael_oath")
+    local onBoss, onGrunt = 0, 0
+    for i = mark + 1, #cur.ev do
+        local ev = cur.ev[i]
+        if ev[1] == "status" and ev[3] == "TAUNTED" and ev[4] == k then
+            if ev[2] == boss then onBoss = onBoss + 1 elseif ev[2] == grunt then onGrunt = onGrunt + 1 end
+        end
+    end
+    t:Note("TAUNTED from Kael: on the boss " .. onBoss .. ", on the plain enemy " .. onGrunt)
+    t:Check(onGrunt > 0, "the oath works: the plain enemy is drawn to Kael")
+    t:Check(onBoss == 0, "strict: the boss is not drawn by Kael's oath")
+    local src = SM.AITauntSource(grunt)
+    t:Check(src == k, "the taunt's source is read (Kael: " .. tostring(src and string.sub(src, 1, 8)) .. ")")
+    Osi.CharacterSetImmortal(boss, 0) Osi.CharacterSetImmortal(grunt, 0)
+    SM.TestDelete(boss) SM.TestDelete(grunt)
+    t:Until(function() return Osi.CharacterIsInCombat(h) == 0 end, 15000, "the fight is over")
+    t:Wait(1000)
+    local left = 0
+    for _ in pairs(SM.AIBossDrawn) do left = left + 1 end
+    t:Check(left == 0, "no boss left marked as drawn after the fight (" .. left .. ")")
+end)
+
+-- A story shadow the story needs on the field (Oddo after the lantern) under the strict code: MakeRoom sends as many
+-- ordinary shadows to the reserve as its weight needs, and SummonOne(..., force) raises it even when the will is
+-- smaller than its weight. Kael stands in for Oddo (both story elites, 2 places).
+T.Add("ustav_story_room", function(t)
+    local h = t:Host()
+    KeepCode(t)
+    local function entry() for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "KAEL" then return e end end end
+    t:Need(entry() ~= nil, "Kael in the army (run shard_quest first)")
+    local kael = entry().Rec
+    t:Dismiss()
+    local plain = {}
+    for _, r in ipairs(SM.Vars().Shadows[h]) do if r.Unique == nil and not r.Elite and not r.Lantern then plain[#plain + 1] = r end end
+    if #plain < 2 then RaiseKinds(t, { PROBE_KINDS[1], PROBE_KINDS[1] }, SM.Level(h)) t:Dismiss() plain = {}
+        for _, r in ipairs(SM.Vars().Shadows[h]) do if r.Unique == nil and not r.Elite and not r.Lantern then plain[#plain + 1] = r end end
+    end
+    t:Need(#plain >= 2, "two ordinary shadows in the army (" .. #plain .. ")")
+    SM.SetUstav(h, "strict")
+    local vars = SM.Vars()
+    vars.ArmyLimit = vars.ArmyLimit or {}
+    t:Check(SM.ShadowWeight(kael, h) == 2, "strict: the story elite weighs 2")
+    -- the will 2, two ordinary shadows on the field: both step back for him
+    vars.ArmyLimit[h] = 2
+    SM.SummonOne(h, plain[1]) SM.SummonOne(h, plain[2])
+    t:Wait(2000)
+    t:Need(SM.FieldWeight(h) == 2, "two ordinary on the field (" .. SM.FieldWeight(h) .. ")")
+    SM.MakeRoom(h, kael)
+    t:Check(SM.FieldWeight(h) == 0, "MakeRoom freed two places (" .. SM.FieldWeight(h) .. " left)")
+    t:Check(SM.SummonOne(h, kael, true), "he rises")
+    t:Wait(2000)
+    local e = entry()
+    t:Check(e.Summon ~= nil and SM.IsAlive(e.Summon) and SM.FieldWeight(h) == 2, "he stands on the field, the will full (" .. SM.FieldWeight(h) .. "/2)")
+    -- the will 1, smaller than his weight: not without force, with force he still stands
+    t:Dismiss()
+    vars.ArmyLimit[h] = 1
+    SM.SummonOne(h, plain[1])
+    t:Wait(1500)
+    SM.MakeRoom(h, kael)
+    t:Check(not SM.SummonOne(h, kael), "will 1: an ordinary call does not raise a weight of 2")
+    t:Check(SM.SummonOne(h, kael, true), "will 1: the story call raises him anyway")
+    t:Wait(2000)
+    e = entry()
+    t:Check(e.Summon ~= nil and SM.IsAlive(e.Summon), "he stands on the field under a will of 1")
+    t:Dismiss()
+end)
+
+-- Under the strict code a shadow put under the player's hand has its own skills back at once, and back under the army's
+-- they wait for an order again (the «manual» line of «Смотр войска»).
+T.Add("ustav_manual", function(t)
+    local h = t:Host()
+    KeepCode(t)
+    local function entry() for i, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == "KAEL" then return e, i end end end
+    t:Need(entry() ~= nil, "Kael in the army (run shard_quest first)")
+    local kael = entry().Rec
+    local oldSkills, oldManual = kael.Skills, kael.Manual
+    t:AtEnd(function() kael.Skills = oldSkills kael.Manual = oldManual end)
+    kael.Manual = nil
+    local list = {}
+    for _, s in ipairs(kael.Skills or {}) do list[#list + 1] = s end
+    list[#list + 1] = FIRE
+    kael.Skills = list
+    SM.SetUstav(h, "free")
+    t:Dismiss()
+    SM.MakeRoom(h, kael) SM.SummonOne(h, kael, true)
+    t:Wait(2500)
+    local g = entry().Summon
+    t:Need(g ~= nil and Has(g, FIRE), "free: Kael has the Fireball we gave his entry")
+    SM.SetUstav(h, "strict")
+    t:Wait(500)
+    g = entry().Summon
+    t:Check(not Has(g, FIRE), "strict, no order: the Fireball waits")
+    local function pick(i) SM.ArmyMenuPick("SM_ArmyPick_" .. i); pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h); t:Wait(1500) end
+    SM.OpenArmyMenu(h) t:Wait(1500)
+    local _, idx = entry()
+    pick(SM.ArmyMenuFirst() + idx - 1) pick(4)  -- his line, «steer him myself»
+    t:Check(kael.Manual == true, "under the player's hand")
+    local e = entry()
+    t:Need(e.Summon ~= nil and SM.IsAlive(e.Summon), "he stands on the field")
+    t:Wait(1000)
+    t:Check(Has(e.Summon, FIRE) and SM.ThreadWithheld()[e.Summon] == nil, "manual: the Fireball is his at once, nothing withheld")
+    pick(4)  -- the same screen: «back under the army»
+    t:Check(kael.Manual == nil, "back under the army")
+    e = entry()
+    t:Wait(1000)
+    t:Check(e.Summon ~= nil and not Has(e.Summon, FIRE), "army again, strict: the Fireball waits for an order")
+    pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
+    t:Dismiss()
 end)
 
 T.Add("listeners_once", function(t)

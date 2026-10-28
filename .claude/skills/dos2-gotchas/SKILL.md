@@ -196,3 +196,13 @@ description: Шпаргалка граблей DOS2 + Script Extender v60 + Osir
   (`CharacterMoveToPosition(..., event)`), опрос позиции раз в 0,5 с опаздывает (ShadowAI MoveThen, SM_AI_Moved).
 - **Напарник, вышедший из отряда**, остаётся `CharacterIsPlayer` = 1 – проверять `CharacterIsPartyMember`.
 - **Тесты: не звать t:Note внутри цикла по cur.logs** – Note дописывает в cur.logs, цикл бесконечен, игра «висит».
+- **Ванильный TAUNTED – предпочтение, не приказ** («Enemy will prefer attacking»): провоцированный враг идёт к источнику,
+  но стоя рядом с другими может бить их. Свой TAUNTED на 6 с к следующему ходу цели показывает 0 с и истекает в нём;
+  ApplyStatus поверх его не обновляет – снимать свою провокацию в ObjectTurnEnded (ShadowAI BossTurn, тест ustav_boss).
+- Снятый (CharacterRemoveSkill) и снова данный навык не помнит перезарядку сам (не замерялось – сделано наверняка):
+  хранить NRD_SkillGetCooldown и ставить NRD_SkillSetCooldown после добавления (ShadowAI Withhold/Release, ustav_thread).
+- Статус, который нельзя пускать (провокация тени на боссе в «Строгом»): `Ext.RegisterOsirisListener("NRD_OnStatusAttempt",
+  4, ...)` + `Osi.NRD_StatusPreventApply(target, handle, 1)` – не ложится вовсе (instigator = источник ApplyStatus).
+- Кадр t:Shot в английской игре бывал на несколько секунд позже строки SHOT: меню, которое переоткрывается таймером после
+  выбора, попадало в кадр закрытым (ustav_menu_free/strict, 2026-10-28; в русской show() – закрыть и открыть – помог,
+  в английской нет). Кадр меню брать там, где после открытия долго ничего не меняется (ustav_overflow).

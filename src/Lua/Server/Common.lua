@@ -159,7 +159,18 @@ function SM.Tier(level)
     return tier
 end
 
+-- «Устав» (the difficulty code, ArmyMenu.lua): "free" (as before) or "strict". The mod has no "new game" flag: a save
+-- that never held the mod's data has no Shadows key yet (SM.Vars() below creates it) – a new game, strict; an old save
+-- without the key is free. pv: PersistentVars before SM.Vars() (tests pass their own table).
+function SM.UstavDefault(pv)
+    if pv.Ustav ~= nil then return pv.Ustav end
+    return pv.Shadows == nil and "strict" or "free"
+end
+function SM.Strict(owner) return SM.Vars().Ustav == "strict" end
+
 Ext.RegisterListener("SessionLoaded", function()
+    PersistentVars.Ustav = SM.UstavDefault(PersistentVars)
     SM.Vars()
     SM.Log("loaded; Lua OK")
+    SM.Log("ustav", PersistentVars.Ustav)
 end)

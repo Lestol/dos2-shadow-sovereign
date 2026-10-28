@@ -332,7 +332,7 @@ for (const b of LORE_READ) {
 const MERCHANT_BASE = 'f063b117-d217-4ea1-b8d3-1e4d2609d6d5'; // Humans_Male_Blackring_Wizard_A
 const MERCHANT_DIALOG = 'SM_ShadowMerchant';
 const ARMY_DIALOG = 'SM_ArmyMenu';
-const ARMY_SLOTS = 17;  // the army holds up to 16 shadows, + the «army size» line (ArmyMenu.lua reuses the lines for submenus)
+const ARMY_SLOTS = 20;  // the army holds up to 16 shadows, + «army size», «Устав» and its two hint lines (ArmyMenu.lua reuses the lines for submenus)
 const merchantNameH = handleFrom('merchant:name');
 strings.push({ handle: merchantNameH, text: 'Теневой торговец', key: 'merchant:name' });
 
@@ -347,6 +347,16 @@ const LUA_TEXT = {
   act_vanguard_off: '*Убрать из авангарда.*', act_banish: '*Изгнать из войска навсегда.*', act_back: '*Назад.*',
   banish_yes: '*Да, изгнать навсегда: %s.*', banish_no: '*Нет, оставить.*', banished: '%s покидает войско навсегда',
   army_limit: 'Войско на поле: не больше %d',
+  // «Устав» (ArmyMenu.lua, Shadows.lua SetUstav): the difficulty code
+  army_size_w: '*Размер войска на поле: %d из %d, занято мест: %d/%d* (выбрать другой)', army_places: '[мест: %d]',
+  code_menu: '*Устав: %s* (сменить)', code_free: 'Вольный', code_strict: 'Строгий',
+  code_set_free: 'Вольный устав: рать воюет, как умеет',
+  code_set_strict: 'Строгий устав: элита весит больше, боссы идут к вам, сильные приёмы – по Метке',
+  code_overflow: 'Войско тяжелее воли Повелителя – лишние тени ушли в запас',
+  code_in_combat: 'Устав не переписывают посреди боя',
+  code_hint_strict1: '*Строгий устав: элита занимает в войске 2 места, тень босса – 3.*',
+  code_hint_strict2: '*Боссы идут прямо к Повелителю. Сильные приёмы тени применяют, только когда Повелитель в этом раунде отметил цель – «Меткой Повелителя» или «Расколом брони».*',
+  code_hint_free: '*Вольный устав: как прежде – каждая тень занимает одно место и бьёт чем хочет.*',
   act_manual_on: '*Управлять самому.*', act_manual_off: '*Вернуть под управление войска.*',
   manual_on: '%s – под вашим управлением', manual_off: '%s снова сражается сам',
   shardFound: 'Из тени выпал осколок памяти Первого Повелителя', kael: 'Сир Каэл Орвен', kael_nameless: 'Алый рыцарь',

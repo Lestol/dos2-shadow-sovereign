@@ -139,6 +139,32 @@ local function RecKey(rec)
     return rec.Key
 end
 
+-- «Устав» (Common.lua SM.Strict): under the strict code a shadow weighs on the army – an ordinary one 1 place, an
+-- elite 2, a boss's shadow 3 (rec.Boss, bound since the code came; older entries have no mark and count as elites).
+-- Under the free code every shadow weighs 1, so the sums below are the old counts.
+local W_ELITE, W_BOSS = 2, 3
+local function Weight(rec, owner)
+    if rec == nil or not SM.Strict(owner) then return 1 end
+    if rec.Boss then return W_BOSS end
+    return rec.Elite and W_ELITE or 1
+end
+SM.ShadowWeight = Weight
+local function RecByKey(owner, key)
+    for _, rec in ipairs(SM.Vars().Shadows[owner] or {}) do
+        if rec.Key == key then return rec end
+    end
+    return nil
+end
+-- What the shadows on the field weigh (alive only; all: every entry of the map, as a load finds it).
+local function FieldWeight(owner, all)
+    local sum = 0
+    for g, key in pairs(ActiveMap(owner)) do
+        if all or SM.IsAlive(g) then sum = sum + Weight(RecByKey(owner, key), owner) end
+    end
+    return sum
+end
+SM.FieldWeight = FieldWeight
+
 -- A shadow is a puppet, not the NPC it was made from: no crime reports, no dialogs, no grudges,
 -- same side as its Monarch, and it walks after him out of combat.
 local function Bind(summon, owner)
@@ -382,6 +408,9 @@ local function Dress(summon, owner, rec)
     if SM.ApplyRank then SM.ApplyRank(summon, rec) end  -- veteran / named (Ranks.lua)
     pcall(Osi.CharacterSetCustomName, summon, SM.ShadowTitle(rec))
     if rec.Manual and SM.CleanBarSoon then SM.CleanBarSoon(summon) end  -- the staff's pin and others the body brought
+    -- the strict code: own skills wait for an order (ShadowAI.lua); not a shadow the player steers (it is not on the
+    -- field map yet, SM.IsManual would not see it, and CleanBar would drop its pins)
+    if SM.ThreadApply and not rec.Manual then pcall(SM.ThreadApply, summon, owner) end
 end
 
 -- The statuses a risen shadow always carries (Dress above); Keep.lua puts back what something stripped.
@@ -529,6 +558,7 @@ local function OnArise(caster, corpse)
         Level = corpseLevel,
         Type = Classify(corpse, fullTemplate),
         Elite = diff >= ELITE_LEVELS or Osi.IsBoss(corpse) == 1 or Osi.IsTagged(corpse, "SM_ELITE_CORPSE") == 1,  -- the Brood Mother (Act2.lua)
+        Boss = Osi.IsBoss(corpse) == 1 or nil,  -- weighs 3 under the strict code
         Skills = NativeSkills(corpse),
     }
     AddToRoster(caster, rec)
@@ -540,7 +570,7 @@ local function OnArise(caster, corpse)
     if SM.OnShadowBound then pcall(SM.OnShadowBound, caster) end  -- act 1: the merchant hears a quill (Act1.lua)
     Osi.CharacterStatusText(caster, SM.T("rise"))
 
-    if #LiveShadows(caster) < ArmyCap(caster) then
+    if FieldWeight(caster) + Weight(rec, caster) <= ArmyCap(caster) then
         local x, y, z = Osi.GetPosition(corpse)
         Summon(caster, rec, x, y, z, FX_RISE)
     else
@@ -569,18 +599,22 @@ local function RevealNext()
     if #revealQueue > 0 then Osi.TimerLaunch(REVEAL_TIMER, REVEAL_STEP) end
 end
 
-local function SummonFromRoster(caster, count, x, y, z)
+-- room: places free on the field (the weight of the strict code; under the free code a count). A heavy shadow that
+-- does not fit is passed over and a lighter one after it may still rise.
+local function SummonFromRoster(caster, room, x, y, z)
     local roster = SM.Vars().Shadows[caster] or {}
     local onField = {}
     for g, key in pairs(ActiveMap(caster)) do onField[key] = true end
-    local placed = 0
+    local placed, used = 0, 0
     -- The vanguard (marked in «Смотр войска») rises first, then the strongest of the rest.
     for _, rec in ipairs(SM.CallOrder(roster)) do
-        if placed >= count then break end
-        if not onField[RecKey(rec)] and not rec.Lantern then  -- rec.Lantern: held in Korvin's lantern (Act1.lua)
-            local angle = (placed / math.max(count, 1)) * 2 * math.pi
+        if used >= room then break end
+        local w = Weight(rec, caster)
+        if not onField[RecKey(rec)] and not rec.Lantern and used + w <= room then  -- rec.Lantern: held in Korvin's lantern (Act1.lua)
+            local angle = (placed / math.max(room, 1)) * 2 * math.pi
             Summon(caster, rec, x + math.cos(angle) * 2.5, y, z + math.sin(angle) * 2.5, FX_EMERGE)
             placed = placed + 1
+            used = used + w
         end
     end
     return placed
@@ -623,11 +657,11 @@ local function OnArmy(caster)
     local map = ActiveMap(caster)
     local onField = {}
     for g, key in pairs(map) do if SM.IsAlive(g) then onField[key] = g end end
-    local waiting = 0
+    local waiting = 0  -- the weight of the vanguard still in the shadow
     for _, rec in ipairs(roster) do
-        if rec.Vanguard and not rec.Lantern and onField[RecKey(rec)] == nil then waiting = waiting + 1 end
+        if rec.Vanguard and not rec.Lantern and onField[RecKey(rec)] == nil then waiting = waiting + Weight(rec, caster) end
     end
-    local over = waiting - (ArmyCap(caster) - #LiveShadows(caster))
+    local over = waiting - (ArmyCap(caster) - FieldWeight(caster))
     if over > 0 then
         local order = SM.CallOrder(roster)
         for i = #order, 1, -1 do
@@ -635,12 +669,12 @@ local function OnArmy(caster)
             local g = onField[RecKey(rec)]
             if over > 0 and g ~= nil and not rec.Vanguard and rec.Unique == nil then
                 SM.DismissOne(caster, g)
-                over = over - 1
+                over = over - Weight(rec, caster)
                 SM.Log("army: makes room for the vanguard", rec.Name)
             end
         end
     end
-    local free = ArmyCap(caster) - #LiveShadows(caster)
+    local free = ArmyCap(caster) - FieldWeight(caster)
     local x, y, z = Osi.GetPosition(caster)
     local placed = SummonFromRoster(caster, free, x, y, z)
     Osi.CharacterStatusText(caster, (placed + moved) == 0 and SM.T("allHere") or SM.T("riseAll"))
@@ -731,9 +765,7 @@ local armySize = {}
 local function RememberArmies()
     armySize = {}
     for owner, map in pairs(SM.Vars().Active) do
-        local n = 0
-        for _ in pairs(map) do n = n + 1 end
-        armySize[owner] = n
+        armySize[owner] = FieldWeight(owner, true)  -- places (the strict code's weight), not heads
     end
 end
 
@@ -741,9 +773,7 @@ local function RestoreArmies()
     local vars = SM.Vars()
     for owner, map in pairs(vars.Active) do
         if SM.IsAlive(owner) then
-            local before = 0
-            for _ in pairs(map) do before = before + 1 end
-            before = math.max(before, armySize[owner] or 0)
+            local before = math.max(FieldWeight(owner, true), armySize[owner] or 0)
             -- A shadow that missed the jump stays on the old map, still "alive" for a while; replace it now.
             local region = Osi.GetRegion(owner)
             for g, _ in pairs(map) do
@@ -756,7 +786,7 @@ local function RestoreArmies()
                 Osi.SetVisible(g, 1)  -- saved halfway through a reveal
             end
             -- No cap here: right after a load the Summoning stat may not be recalculated yet.
-            local missing = before - #live
+            local missing = before - FieldWeight(owner)
             if missing > 0 then
                 local x, y, z = Osi.GetPosition(owner)
                 SummonFromRoster(owner, missing, x, y, z)
@@ -941,6 +971,7 @@ Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "before", function(obj)
         pcall(SM.CleanBar, g)
         local n = SM.Hush(g)  -- a fear cry another mod handed it when the fight began
         if n > 0 then SM.Log("hushed", n, "fear cries of", string.sub(g, 1, 8)) end
+        if SM.ThreadTurn then pcall(SM.ThreadTurn, g) end  -- the strict code (ShadowAI.lua)
     end
 end)
 
@@ -1118,10 +1149,11 @@ function SM.ShadowTitle(rec)
     return title .. " (" .. SM.RecName(rec) .. ")"
 end
 
--- One chosen shadow rises next to its Monarch (false when the army is at its cap).
-function SM.SummonOne(owner, rec)
+-- One chosen shadow rises next to its Monarch (false when the army is at its cap). force: a story shadow the story
+-- needs on the field (Oddo after the lantern, Kael joining) rises even when the will cannot hold its weight.
+function SM.SummonOne(owner, rec, force)
     if rec.Lantern then return false end  -- held in Korvin's lantern (Act1.lua)
-    if #LiveShadows(owner) >= ArmyCap(owner) then return false end
+    if not force and FieldWeight(owner) + Weight(rec, owner) > ArmyCap(owner) then return false end
     local x, y, z = Osi.GetPosition(owner)
     local a = math.random() * 2 * math.pi
     Summon(owner, rec, x + math.cos(a) * 2.5, y, z + math.sin(a) * 2.5, FX_EMERGE)
@@ -1147,4 +1179,67 @@ function SM.Banish(owner, rec)
         if RecKey(roster[i]) == key then table.remove(roster, i) end
     end
     SM.Log("banished", rec.Name)
+end
+
+-- Room for one more shadow (Act1.lua: the freed chronicler must stand on the field): the weakest ordinary shadows on
+-- the field step back into the shadow until rec fits (under the strict code it may need two or three of them; other
+-- story shadows stay, and when they alone fill the will the caller raises rec with SummonOne(..., force)).
+function SM.MakeRoom(owner, rec)
+    local order = SM.CallOrder(SM.Vars().Shadows[owner] or {})
+    local field = {}
+    for g, key in pairs(ActiveMap(owner)) do if SM.IsAlive(g) then field[key] = g end end
+    for i = #order, 1, -1 do
+        if FieldWeight(owner) + Weight(rec, owner) <= ArmyCap(owner) then return end
+        local r = order[i]
+        local g = field[RecKey(r)]
+        if g ~= nil and r ~= rec and r.Unique == nil then SM.DismissOne(owner, g) end
+    end
+end
+
+-- Under the strict code the field may weigh more than the will holds (shadows called under the free code): the army is
+-- kept as «Войско теней» would call it – the vanguard, the story shadows, then by power – and whoever no longer fits
+-- steps back into the shadow (the heavy ones first only when they come last in that order). Returns how many left.
+function SM.TrimToWeight(owner)
+    local roster = SM.Vars().Shadows[owner] or {}
+    local field = {}
+    for g, key in pairs(ActiveMap(owner)) do if SM.IsAlive(g) then field[key] = g end end
+    local keep = {}
+    for _, rec in ipairs(SM.CallOrder(roster)) do
+        if rec.Vanguard then keep[#keep + 1] = rec end
+    end
+    for _, rec in ipairs(SM.CallOrder(roster)) do
+        if not rec.Vanguard and rec.Unique ~= nil then keep[#keep + 1] = rec end
+    end
+    for _, rec in ipairs(SM.CallOrder(roster)) do
+        if not rec.Vanguard and rec.Unique == nil then keep[#keep + 1] = rec end
+    end
+    local cap, used, out = ArmyCap(owner), 0, 0
+    for _, rec in ipairs(keep) do
+        local g = field[RecKey(rec)]
+        if g ~= nil then
+            local w = Weight(rec, owner)
+            if used + w <= cap then
+                used = used + w
+            else
+                SM.DismissOne(owner, g)
+                out = out + 1
+                SM.Log("ustav: over the will, to the reserve", rec.Name, "weight", w)
+            end
+        end
+    end
+    return out
+end
+
+-- «Устав» switched in «Смотр войска» (never in combat): the strict code trims the field to the weight and withholds the
+-- shadows' own skills (ShadowAI.lua SM.ThreadApply); the free code gives them back.
+function SM.SetUstav(owner, mode)
+    local vars = SM.Vars()
+    vars.Ustav = mode
+    local out = 0
+    for o, _ in pairs(vars.Active) do
+        if mode == "strict" and SM.Exists(o) then out = out + SM.TrimToWeight(o) end
+        for _, g in ipairs(LiveShadows(o)) do if SM.ThreadApply then pcall(SM.ThreadApply, g, o) end end
+    end
+    SM.Log("ustav set", mode, "to the reserve", out)
+    return out
 end

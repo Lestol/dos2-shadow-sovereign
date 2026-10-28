@@ -3566,7 +3566,8 @@ local function Summoning(t, n)
     if Osi.CharacterGetAbility(h, "Summoning") < n then Osi.CharacterAddAbility(h, "Summoning", n - Osi.CharacterGetAbility(h, "Summoning")) end
 end
 
--- The code: chosen in «Смотр войска» (line 2), its hint lines, the default for new games and old saves.
+-- The code: chosen in «Смотр войска» (line 2), told in the greeting (no numbered hint lines), the default for new
+-- games and old saves.
 T.Add("ustav_menu", function(t)
     local h = t:Host()
     t:Check(SM.UstavDefault({}) == "strict", "a new game (no army data yet): strict")
@@ -3579,17 +3580,25 @@ T.Add("ustav_menu", function(t)
     local function pick(i) SM.ArmyMenuPick("SM_ArmyPick_" .. i); pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h); t:Wait(2500) end
     SM.SetUstav(h, "free")
     SM.OpenArmyMenu(h); t:Wait(2500)
-    t:Check(SM.ArmyMenuFirst() == 4, "free: size, code, one hint, then the shadows (first line " .. SM.ArmyMenuFirst() .. ")")
+    local function note(code)
+        local g = SM.ArmyMenuGreeting() or ""
+        return string.find(g, SM.T("army_greet"), 1, true) ~= nil and string.find(g, SM.T("code_note_" .. code), 1, true) ~= nil
+    end
+    t:Check(SM.ArmyMenuFirst() == 3, "free: size, code, then the shadows (first line " .. SM.ArmyMenuFirst() .. ")")
+    t:Check(note("free"), "free: the greeting tells the lenient code")
     t:Shot("ustav_menu_free")
     pick(2)
     t:Check(SM.Vars().Ustav == "strict", "the code line switches to strict")
-    t:Check(SM.ArmyMenuFirst() == 5, "strict: two hint lines (first line " .. SM.ArmyMenuFirst() .. ")")
+    t:Check(SM.ArmyMenuFirst() == 3, "strict: no hint lines either (first line " .. SM.ArmyMenuFirst() .. ")")
+    t:Check(note("strict"), "strict: the greeting tells the strict code")
     -- the menu reopens by a timer after a pick and that may race the closing of the old one: open it for the shot
     local function show() pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h) t:Wait(800) SM.OpenArmyMenu(h) t:Wait(2500) end
     show()
     t:Shot("ustav_menu_strict")
-    pick(3)  -- a hint line: nothing changes
-    t:Check(SM.Vars().Ustav == "strict", "a hint line changes nothing")
+    pick(3)  -- line 3 is the first shadow now: its own screen, the plain greeting
+    t:Check(SM.ArmyMenuGreeting() == SM.T("army_greet"), "a shadow's screen: the greeting without the code note")
+    t:Check(SM.Vars().Ustav == "strict", "opening a shadow keeps the code")
+    SM.OpenArmyMenu(h) t:Wait(800)
     pick(2)
     t:Check(SM.Vars().Ustav == "free", "and back to free")
     show()

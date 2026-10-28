@@ -3,19 +3,26 @@
 -- flag SM_ArmySlot_<i>). A picked line sets SM_ArmyPick_<i>; the menu reopens with fresh lines. The same lines serve
 -- three screens (after a Nexus player's request, 1.5.4):
 --   main    – line 1: army size on the field (cycles 1..max; under the strict code also the places taken), line 2:
---             «Устав» (free / strict, switched here, never in combat), then its hint lines, then the shadows
---             (from menu.first); «call all» / «dismiss all»
+--             «Устав» (free / strict, switched here, never in combat), then the shadows (from menu.first); «call all» /
+--             «dismiss all». What the code does is told in the greeting above the lines (a numbered hint line looked
+--             like something to pick – user's note 2026-10-28)
 --   shadow  – call / return, vanguard on/off, banish, back
 --   confirm – yes, banish forever / no
 local SKILL_MENU = "Shout_SM_ArmyMenu"
 local REOPEN_TIMER = "SM_ArmyMenuReopen"
 local menu = { owner = nil, list = {}, mode = "main", entry = nil, actions = {}, first = 2 }
-local CODE_HINTS = { strict = { "code_hint_strict1", "code_hint_strict2" }, free = { "code_hint_free" } }
+local greeting = nil  -- tests: the greeting text shown last
 
 local function SetLine(i, text)
     local handle = SM.ArmyMenu.Slots[i]
     pcall(Ext.L10N.CreateTranslatedStringHandle, handle, text)
 end
+
+local function SetGreeting(text)
+    greeting = text
+    if SM.ArmyMenu.Greeting then pcall(Ext.L10N.CreateTranslatedStringHandle, SM.ArmyMenu.Greeting, text) end
+end
+SM.ArmyMenuGreeting = function() return greeting end
 
 local function ShowLines(lines)
     for i = 1, #SM.ArmyMenu.Slots do
@@ -58,12 +65,13 @@ local function Open(owner)
         end
         local code = SM.Strict(owner) and "strict" or "free"
         lines[2] = SM.T("code_menu", SM.T("code_" .. code))
-        for _, k in ipairs(CODE_HINTS[code]) do lines[#lines + 1] = SM.T(k) end
+        SetGreeting(SM.T("army_greet") .. "<br>" .. SM.T("code_note_" .. code))
         menu.first = #lines + 1
         for i, e in ipairs(list) do lines[menu.first + i - 1] = EntryText(e) end
         Osi.GlobalSetFlag("SM_ArmyMain")
     else
         Osi.GlobalClearFlag("SM_ArmyMain")
+        SetGreeting(SM.T("army_greet"))
         -- The chosen shadow, found again by its record (the list may have changed).
         local e = nil
         for _, x in ipairs(list) do if x.Rec == menu.entry then e = x end end
@@ -151,8 +159,6 @@ local function Pick(flag)
             local out = SM.SetUstav(owner, mode)
             Osi.CharacterStatusText(owner, SM.T("code_set_" .. mode))
             if out > 0 then SM.Notify(owner, SM.T("code_overflow")) end
-        elseif i < menu.first then
-            -- a hint line: nothing to do, the menu opens again
         else
             local e = menu.list[i - menu.first + 1]
             if e == nil then return end

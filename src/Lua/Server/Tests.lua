@@ -52,6 +52,8 @@ function Ctx:Until(fn, timeoutMs, what)
 end
 -- Screenshot request: tools/intest.sh captures shots/test_<name>.png when it sees the marker.
 -- zoom: mouse wheel steps to pull the camera in before the frame (optional; SHOT_ZOOM is the default)
+-- intest.sh clicks the game window at x, y (1600x900 client): to accept a message box, which Lua cannot close
+function Ctx:Click(x, y) self.clicks = (self.clicks or 0) + 1; Out("CLICK " .. self.clicks .. "_" .. x .. "_" .. y); self:Wait(2500) end
 function Ctx:Shot(name, zoom) Out("SHOT " .. name .. (zoom and (" " .. zoom) or "")); self:Wait(zoom and 6000 or 4000) end  -- intest.sh needs seconds to see the line and take the frame: the scene must stay as it is
 -- Events recorded during the test: { kind, a, b, c } (kinds: status, attacked, turn)
 function Ctx:Events(kind, filter)
@@ -3561,6 +3563,21 @@ local function BindOne(t, tpl, lvl, angle, elite)
     t:Wait(800)
     return boss
 end
+-- The window a code switch opens (SM.CodeInfo, a message box): Lua cannot close it, intest.sh clicks «Accept».
+local BOX_ACCEPT = { 800, 542 }
+local function AcceptBox(t)
+    t:Check(SM.ArmyMenuLastBox() == "SM_CodeInfo_" .. (SM.Vars().Ustav or "?"), "the window of the code just set (" .. tostring(SM.ArmyMenuLastBox()) .. ")")
+    t:Click(BOX_ACCEPT[1], BOX_ACCEPT[2])  -- the shot after shows the window gone
+end
+-- At least n shadows in the army for the menu shots (3+: the lines must fit with several shadows listed).
+local function ArmyOf(t, n)
+    local h = t:Host()
+    local have = #(SM.Vars().Shadows[h] or {})
+    if have >= n then return end
+    local kinds = {}
+    for i = 1, n - have do kinds[i] = PROBE_KINDS[(i - 1) % 3 + 1] end
+    RaiseKinds(t, kinds, SM.Level(h))
+end
 local function Summoning(t, n)
     local h = t:Host()
     if Osi.CharacterGetAbility(h, "Summoning") < n then Osi.CharacterAddAbility(h, "Summoning", n - Osi.CharacterGetAbility(h, "Summoning")) end
@@ -3576,19 +3593,38 @@ T.Add("ustav_menu", function(t)
     local code = KeepCode(t)
     t:Note("code of this save: " .. tostring(code))
     t:Check(code == "free" or code == "strict", "the save has a code")
-    if #(SM.Vars().Shadows[h] or {}) == 0 then RaiseKinds(t, { PROBE_KINDS[1] }, SM.Level(h)) end
+    ArmyOf(t, 3)
+    local ros = SM.Vars().Shadows[h]
+    local van = ros[#ros]
+    local oldVan = van.Vanguard
+    van.Vanguard = true  -- the vanguard tag on a shot
+    t:AtEnd(function() van.Vanguard = oldVan end)
     local function pick(i) SM.ArmyMenuPick("SM_ArmyPick_" .. i); pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h); t:Wait(2500) end
     SM.SetUstav(h, "free")
+    if #SM.LiveShadows(h) == 0 then SM.SummonOne(h, ros[1]) t:Wait(1500) end  -- the «on the field» tag
     SM.OpenArmyMenu(h); t:Wait(2500)
     local function note(code)
         local g = SM.ArmyMenuGreeting() or ""
-        return string.find(g, SM.T("army_greet"), 1, true) ~= nil and string.find(g, SM.T("code_note_" .. code), 1, true) ~= nil
+        local tail = string.match(SM.T("code_note_" .. code), "%%s(.*)$") or "?"
+        return string.find(g, SM.T("army_greet"), 1, true) ~= nil and string.find(g, tail, 1, true) ~= nil
+            and string.find(g, "<font color='#D9B15C'>" .. SM.T("code_word_" .. code) .. "</font>", 1, true) ~= nil
+    end
+    local function b(x) return "<b>" .. x .. "</b>" end
+    for _, m in ipairs({ "strict", "free" }) do
+        local n = #SM.CodeInfo(m)
+        t:Check(n < 450, m .. ": the code's window text is short (" .. n .. " bytes; the box does not scroll)")
     end
     t:Check(SM.ArmyMenuFirst() == 3, "free: size, code, then the shadows (first line " .. SM.ArmyMenuFirst() .. ")")
-    t:Check(note("free"), "free: the greeting tells the lenient code")
+    t:Check(note("free"), "free: the greeting tells the lenient code, its word in gold")
+    t:Check(SM.ArmyMenuLine(1) == SM.T("army_size", b(SM.ArmyCap(h)), b(SM.ArmyMax(h))), "free: the size line – size of max, in bold (" .. tostring(SM.ArmyMenuLine(1)) .. ")")
+    t:Check(SM.ArmyMenuLine(2) == SM.T("code_menu", b(SM.T("code_free"))), "free: the code's name in bold on its line")
     t:Shot("ustav_menu_free")
     pick(2)
+    -- the window with the whole code: shown, then accepted (it stays until the player closes it)
+    t:Shot("ustav_box_strict")
+    AcceptBox(t)
     t:Check(SM.Vars().Ustav == "strict", "the code line switches to strict")
+    t:Check(SM.ArmyMenuLine(1) == SM.T("army_size_w", b(SM.FieldWeight(h)), b(SM.ArmyCap(h))), "strict: the size line – places taken of the will (" .. tostring(SM.ArmyMenuLine(1)) .. ")")
     t:Check(SM.ArmyMenuFirst() == 3, "strict: no hint lines either (first line " .. SM.ArmyMenuFirst() .. ")")
     t:Check(note("strict"), "strict: the greeting tells the strict code")
     -- the menu reopens by a timer after a pick and that may race the closing of the old one: open it for the shot
@@ -3600,6 +3636,8 @@ T.Add("ustav_menu", function(t)
     t:Check(SM.Vars().Ustav == "strict", "opening a shadow keeps the code")
     SM.OpenArmyMenu(h) t:Wait(800)
     pick(2)
+    t:Shot("ustav_box_free")
+    AcceptBox(t)
     t:Check(SM.Vars().Ustav == "free", "and back to free")
     show()
     t:Shot("ustav_menu_back")
@@ -3640,7 +3678,8 @@ T.Add("ustav_weight", function(t)
     SM.ArmyMenuPick("SM_ArmyPick_2")
     pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
     t:Wait(1500)
-    t:Shot("ustav_overflow")
+    t:Shot("ustav_overflow")  -- the code's window, the overflow notice above it
+    AcceptBox(t)
     local out = heads - #SM.LiveShadows(h)
     t:Check(SM.Vars().Ustav == "strict", "the menu line switched to strict")
     t:Check(SM.ShadowWeight(boss, h) == 3 and SM.ShadowWeight(elite, h) == 2, "strict: boss 3, elite 2")
@@ -3904,7 +3943,7 @@ end)
 T.Add("ustav_texts", function(t)
     local h = t:Host()
     KeepCode(t)
-    if #(SM.Vars().Shadows[h] or {}) == 0 then RaiseKinds(t, { PROBE_KINDS[1] }, SM.Level(h)) end
+    ArmyOf(t, 3)
     local function stop() pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h) end
     SM.SetUstav(h, "strict")
     t:Shot("ustav_warm")
@@ -3914,7 +3953,8 @@ T.Add("ustav_texts", function(t)
     SM.ArmyMenuPick("SM_ArmyPick_2") stop()
     t:Check(SM.Vars().Ustav == "free", "the code line switched to free")
     t:Wait(300)
-    t:Shot("ustav_set_free")
+    t:Shot("ustav_set_free")  -- the code's window over the reopened menu
+    AcceptBox(t)
     t:Wait(2000)  -- the menu opens again by its timer
     t:Shot("ustav_text_free_menu") t:Wait(3000)
     stop()
@@ -5214,3 +5254,4 @@ T.Add("demo_nest", function(t)
     t:Note(string.format("SUMMARY nest: %d hero turns, shadows fallen %d, below 30%% %d, hero lowest %d%%, hero %s, larvae %d, eaten %d", rounds, fallen, cur.demoWounded or 0, cur.demoHeroLow or 100, HpLine(h), larvae, eaten))
     DemoEnd(t, died)
 end)
+

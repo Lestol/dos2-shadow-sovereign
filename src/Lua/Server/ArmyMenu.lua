@@ -2,10 +2,11 @@
 -- opens each line's text is rewritten (Ext.L10N.CreateTranslatedStringHandle) and only filled lines are shown (Global
 -- flag SM_ArmySlot_<i>). A picked line sets SM_ArmyPick_<i>; the menu reopens with fresh lines. The same lines serve
 -- three screens (after a Nexus player's request, 1.5.4):
---   main    – line 1: army size on the field (cycles 1..max; under the strict code also the places taken), line 2:
---             «Устав» (free / strict, switched here, never in combat), then the shadows (from menu.first); «call all» /
---             «dismiss all». What the code does is told in the greeting above the lines (a numbered hint line looked
---             like something to pick – user's note 2026-10-28)
+--   main    – line 1: army size on the field (cycles 1..max; under the strict code: the places taken of the will),
+--             line 2: «Устав» (free / strict, switched here, never in combat; a switch opens a window with the whole
+--             code, SM.CodeInfo), then the shadows (from menu.first); «call all» / «dismiss all». What the code does
+--             is told in the greeting above the lines (a numbered hint line looked like something to pick – user's
+--             note 2026-10-28)
 --   shadow  – call / return, vanguard on/off, banish, back
 --   confirm – yes, banish forever / no
 local SKILL_MENU = "Shout_SM_ArmyMenu"
@@ -35,19 +36,40 @@ local function ShowLines(lines)
     end
 end
 
+-- Highlights. The greeting and the message box take <font color>; the answer lines do not (the game paints them grey
+-- / white itself, probe 2026-10-28) but take <b> – there the highlight is bold.
+local GOLD = "#D9B15C"
+local function Color(c, s) return "<font color='" .. c .. "'>" .. s .. "</font>" end
+local function Bold(s) return "<b>" .. s .. "</b>" end
+
+-- "{name} – {power}, {kills}{vanguard}{places}{field}": the order and the words of a shadow's line live in the texts
+-- (army_entry, army_entry_story); an empty part is "" (the tags carry their own leading ", ").
+local function Fill(text, parts) return (string.gsub(text, "{(%w+)}", function(k) return parts[k] or "" end)) end
+
 local function EntryText(e)
     -- power, not the enemy's level: every shadow fights at the Sovereign's level, the power decides who is called
-    local text = SM.ShadowTitle(e.Rec) .. ", " .. SM.T("army_power", SM.ShadowPower(e.Rec))
-    if e.Rec.Unique == nil then text = text .. ", " .. SM.T("army_kills", e.Rec.Kills or 0) end
-    if e.Rec.Vanguard then text = text .. " " .. SM.T("army_vanguard") end
     local w = SM.ShadowWeight(e.Rec, menu.owner)
-    if w > 1 then text = text .. " " .. SM.T("army_places", w) end  -- the strict code: an elite 2, a boss 3
-    if e.Summon ~= nil then text = "<font color=\"#B48CFF\">" .. text .. " " .. SM.T("army_field") .. "</font>" end
-    return text
+    local parts = {
+        name = SM.ShadowTitle(e.Rec),
+        power = SM.T("army_power", SM.ShadowPower(e.Rec)),
+        kills = SM.T("army_kills", e.Rec.Kills or 0),
+        vanguard = e.Rec.Vanguard and SM.T("army_vanguard") or "",
+        places = w > 1 and SM.T("army_places", w) or "",  -- the strict code: an elite 2, a boss 3
+        field = e.Summon ~= nil and Bold(SM.T("army_field")) or "",
+    }
+    return Fill(SM.T(e.Rec.Unique == nil and "army_entry" or "army_entry_story"), parts)
 end
 
 SM.ArmyEntryText = EntryText  -- tests
+
+-- The window on a switch: the code's name in gold and its rules (the box text itself is built the same way by build.js,
+-- key SM_CodeInfo_<code>). The box shows the title and 4 lines and does not scroll – keep code_info_* short.
+function SM.CodeInfo(mode)
+    return Color(GOLD, SM.T("code_title_" .. mode)) .. "<br>" .. SM.T("code_info_" .. mode)
+end
 SM.ArmyMenuFirst = function() return menu.first end  -- tests: the main screen's line of the first shadow
+SM.ArmyMenuLastBox = function() return menu.lastBox end  -- tests: the key of the last code window
+SM.ArmyMenuLine = function(i) return menu.lines and menu.lines[i] end  -- tests: a line's text as shown last
 
 local function Open(owner)
     local list = SM.ArmyList(owner)
@@ -58,14 +80,17 @@ local function Open(owner)
     menu.owner, menu.list = owner, list
     local lines = {}
     if menu.mode == "main" then
+        -- free: the size of the army out of the most it can be; strict: the places taken out of the will (one number
+        -- that matters – the size line under the strict code once had four)
         if SM.Strict(owner) then
-            lines[1] = SM.T("army_size_w", SM.ArmyCap(owner), SM.ArmyMax(owner), SM.FieldWeight(owner), SM.ArmyCap(owner))
+            lines[1] = SM.T("army_size_w", Bold(SM.FieldWeight(owner)), Bold(SM.ArmyCap(owner)))
         else
-            lines[1] = SM.T("army_size", SM.ArmyCap(owner), SM.ArmyMax(owner))
+            lines[1] = SM.T("army_size", Bold(SM.ArmyCap(owner)), Bold(SM.ArmyMax(owner)))
         end
         local code = SM.Strict(owner) and "strict" or "free"
-        lines[2] = SM.T("code_menu", SM.T("code_" .. code))
-        SetGreeting(SM.T("army_greet") .. "<br>" .. SM.T("code_note_" .. code))
+        lines[2] = SM.T("code_menu", Bold(SM.T("code_" .. code)))
+        -- the code's word in the note (%s) is gold
+        SetGreeting(SM.T("army_greet") .. "<br>" .. SM.T("code_note_" .. code, Color(GOLD, SM.T("code_word_" .. code))))
         menu.first = #lines + 1
         for i, e in ipairs(list) do lines[menu.first + i - 1] = EntryText(e) end
         Osi.GlobalSetFlag("SM_ArmyMain")
@@ -93,6 +118,7 @@ local function Open(owner)
             add(SM.T("banish_no"), "shadow")
         end
     end
+    menu.lines = lines
     ShowLines(lines)
     Osi.Proc_StartDialog(0, SM.ArmyMenu.Dialog, owner)  -- one-speaker story dialog (DialogStartOneSpeakerDialog is not callable)
 end
@@ -159,6 +185,12 @@ local function Pick(flag)
             local out = SM.SetUstav(owner, mode)
             Osi.CharacterStatusText(owner, SM.T("code_set_" .. mode))
             if out > 0 then SM.Notify(owner, SM.T("code_overflow")) end
+            -- the whole code in a window that stays until read (out of combat only: the switch is refused in a fight);
+            -- the menu reopens under it. The box gets a key of the localization (build.js SM_CodeInfo_*), not the
+            -- text: with the whole text as its message the game fell on «Accept» (2026-10-29)
+            -- (MessageBoxClosed does not come for it: the menu cannot wait for the window)
+            menu.lastBox = "SM_CodeInfo_" .. mode
+            pcall(Osi.OpenMessageBox, owner, menu.lastBox)
         else
             local e = menu.list[i - menu.first + 1]
             if e == nil then return end

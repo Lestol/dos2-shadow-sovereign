@@ -56,12 +56,16 @@ FAILED=0
 for name in "$@"; do
   rm -f "$RES"
   send "test $name"
-  START=$(date +%s); SHOTS=""; SHOTFAIL=""; LSIZE=$(stat -c %s "$LOG" 2>/dev/null || echo 0); LCHG=$START
+  START=$(date +%s); SHOTS=""; CLICKS=""; SHOTFAIL=""; LSIZE=$(stat -c %s "$LOG" 2>/dev/null || echo 0); LCHG=$START
   while :; do
     sleep 1
     if [ -f "$RES" ]; then
       for s in $(grep -a "^SHOT " "$RES" | cut -d' ' -f2); do
         case " $SHOTS " in *" $s "*) ;; *) SHOTS="$SHOTS $s"; ZW=$(grep -a "^SHOT $s " "$RES" | head -1 | cut -d' ' -f3); ZW=${ZW:-$SHOT_ZOOM}; [ -n "$ZW" ] && zoom; shoot "$s" ;; esac
+      done
+      # t:Click: accept a message box (Lua cannot close it); "CLICK n_x_y", each line once
+      for c in $(grep -a "^CLICK " "$RES" | cut -d' ' -f2 | tr -d '\r'); do
+        xy=${c#*_}; case " $CLICKS " in *" $c "*) ;; *) CLICKS="$CLICKS $c"; ps1 tools/drive.ps1 focus "click ${xy%_*} ${xy#*_}" >/dev/null 2>&1 ;; esac
       done
       grep -aq "^END $name " "$RES" && break
     fi

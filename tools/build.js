@@ -341,23 +341,32 @@ strings.push({ handle: merchantNameH, text: 'Теневой торговец', k
 const LUA_TEXT = {
   notInCombat: 'Не в бою', notInScene: 'Не во время сцены', shadow: 'Тень', elite: 'Элита: %s', resist: 'Тень сопротивляется (%d/%d)', lost: 'Тень рассеялась...',
   rise: 'Поднимись!', riseAll: 'Поднимитесь!', joins: '%s вступает в войско', armyEmpty: 'Войско пусто', allHere: 'Все тени уже здесь',
-  army_field: '(на поле)', level_short: 'ур. %d', armyFull: 'Войско полно', armyNone: 'Войско пусто – пленяйте тени павших',
-  army_size: '*Размер войска на поле: %d из %d* (выбрать другой)', army_vanguard: '[авангард]',
+  army_field: ', на поле', level_short: 'ур. %d', armyFull: 'Войско полно', armyNone: 'Войско пусто – пленяйте тени павших',
+  army_size: '*Войско на поле: %s из %s* (изменить)', army_vanguard: ', авангард',
   act_summon: '*Призвать.*', act_return: '*Вернуть в тень.*', act_vanguard_on: '*В авангард – призывать первой.*',
   act_vanguard_off: '*Убрать из авангарда.*', act_banish: '*Изгнать из войска навсегда.*', act_back: '*Назад.*',
   banish_yes: '*Да, изгнать навсегда: %s.*', banish_no: '*Нет, оставить.*', banished: '%s покидает войско навсегда',
   army_limit: 'Войско на поле: не больше %d',
   // «Устав» (ArmyMenu.lua, Shadows.lua SetUstav): the difficulty code
-  army_size_w: '*Размер войска на поле: %d из %d, занято мест: %d/%d* (выбрать другой)', army_places: '[мест: %d]',
-  code_menu: '*Устав: %s* (сменить)', code_free: 'Вольный', code_strict: 'Строгий',
+  army_size_w: '*Мест занято: %s из %s* (изменить)', army_places: ', %d места',
+  // a shadow's line in the menu: {name} {power} {kills} {vanguard} {places} {field} (ArmyMenu.lua EntryText)
+  army_entry: '{name} – {power}, {kills}{vanguard}{places}{field}', army_entry_story: '{name} – {power}{vanguard}{places}{field}',
+  code_menu: '*Устав рати: %s* (переписать)', code_free: 'Вольный', code_strict: 'Строгий',
+  // the window shown when the code is switched (ArmyMenu.lua SM.CodeInfo): the title + 4 lines at most, the box does
+  // not scroll (and a long text crashed the game on «Accept»)
+  code_title_strict: 'Строгий устав', code_title_free: 'Вольный устав',
+  code_info_strict: 'Элита – 2 места, тень босса – 3, лишние – в запас.<br>Вражеские боссы идут прямо к Повелителю.<br>Сильные приёмы – лишь по цели, отмеченной в этом раунде Меткой Повелителя или Расколом брони.',
+  code_info_free: 'Каждая тень занимает одно место, как бы ни была тяжела её былая воля.<br>Боссы выбирают цели сами, как любой враг.<br>Тени бьют чем хотят и когда хотят – без Метки.',
   code_set_free: 'Вольный устав: рать воюет, как умеет',
   code_set_strict: 'Строгий устав: элита весит больше, боссы идут к вам, сильные приёмы – по Метке',
   code_overflow: 'Войско тяжелее воли Повелителя – лишние тени ушли в запас',
   code_in_combat: 'Устав не переписывают посреди боя',
   // the menu's greeting (dialog node army_menu, rewritten by ArmyMenu.lua): the plain text and a note on the code
-  army_greet: '*Тени войска ждут приказа.* Кого призвать, кого отпустить?',
-  code_note_strict: '*Строгий устав: элита занимает 2 места, тень босса – 3. Боссы идут прямо к Повелителю. Сильные приёмы тени применяют, только когда Повелитель в этом раунде отметил цель «Меткой Повелителя» или «Расколом брони».*',
-  code_note_free: '*Вольный устав: каждая тень занимает одно место и бьёт чем хочет.*',
+  army_greet: '*Безмолвная рать стоит в строю и ждёт слова.* Кого призвать, кого вернуть в тень?',
+  // %s – the code's word, painted gold by the Lua
+  code_word_strict: 'строг', code_word_free: 'волен',
+  code_note_strict: '*Устав %s, великие тяжелы: элита – 2 места, босс – 3; боссы идут к вам; сильный удар – по Метке или Расколу брони.*',
+  code_note_free: '*Устав %s: тень есть тень – одно место, и бьёт она чем хочет.*',
   act_manual_on: '*Управлять самому.*', act_manual_off: '*Вернуть под управление войска.*',
   manual_on: '%s – под вашим управлением', manual_off: '%s снова сражается сам',
   shardFound: 'Из тени выпал осколок памяти Первого Повелителя', kael: 'Сир Каэл Орвен', kael_nameless: 'Алый рыцарь',
@@ -579,7 +588,7 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
           nodes: [{
             RootNodes: [{ RootNodes: T(22, uuidFrom('dlgnode:army_menu')) }],
             node: [
-              node('army_menu', 'TagGreeting', 0, '*Тени войска ждут приказа.* Кого призвать, кого отпустить?',
+              node('army_menu', 'TagGreeting', 0, '*Безмолвная рать стоит в строю и ждёт слова.* Кого призвать, кого вернуть в тень?',
                 slots.map((_, i) => 'army_slot_' + (i + 1)).concat(['army_all', 'army_none', 'army_close'])),
               ...slots,
               node('army_all', 'TagQuestion', 0, '*Призвать войско: авангард и сильнейших, сколько вместит.*', [], true, false, { check: [['Global', 'SM_ArmyMain', true]], set: [['Global', 'SM_ArmyPick_All', true]] }),
@@ -798,6 +807,16 @@ ${nodes}
   fs.mkdirSync(path.join(STAGE, PUB, 'Localization', 'Stats'), { recursive: true });
   divine('-a', 'convert-resource', '-s', tmp, '-d', path.join(STAGE, PUB, 'Localization', 'Stats', `${group}.lsb`));
 }
+// The code's window (ArmyMenu.lua: OpenMessageBox(h, "SM_CodeInfo_<code>")): a short key, not the text itself – the box
+// hands its message back to Osiris on «Accept», and the game fell there with the whole text as the message
+// (2026-10-29). The text: the code's name in gold + its rules, from LUA_TEXT / en.json code_title_* and code_info_*.
+const CODE_BOX_GOLD = '#D9B15C';
+const codeBox = (title, info) => `<font color='${CODE_BOX_GOLD}'>${title}</font><br>${info}`;
+for (const m of ['strict', 'free']) {
+  const key = 'SM_CodeInfo_' + m, handle = handleFrom('msg:' + key), text = codeBox(LUA_TEXT['code_title_' + m], LUA_TEXT['code_info_' + m]);
+  strings.push({ handle, text, key: 'msg:' + key });
+  loreKeys.push({ key, handle, text });
+}
 // Lore book texts: like vanilla Mods/<mod>/Localization/*_Books.lsb – the key (UUID) is the book's BookId.
 {
   const nodes = loreKeys.map((k) => `				<node id="TranslatedStringKey">
@@ -827,6 +846,7 @@ ${nodes}
 // English = gear and set texts from gengear.js + src/i18n/en.json + skill books named after the English skill names.
 const EN_FILE = path.join(SRC, 'i18n', 'en.json');
 const en = { ...GEAR.EN, ...(fs.existsSync(EN_FILE) ? JSON.parse(fs.readFileSync(EN_FILE, 'utf8')) : {}) };
+for (const m of ['strict', 'free']) en['msg:SM_CodeInfo_' + m] = codeBox(en['lua:code_title_' + m], en['lua:code_info_' + m]);
 // Lore (src/Lore/lore.js carries both languages).
 en.loredesc = 'Read it to learn more.';
 for (const b of LORE_READ) { en['lorename:' + b.id] = b.title[1]; en['lorebook:' + b.id] = b.text[1]; }

@@ -74,6 +74,7 @@ node tests/run.js                только тесты
   и ответах: только короткое «–» или дефис/минус. Тест tests/run.js падает на «—» в src/ и tools/.
 - Новый навык: запись в `Skill_*.txt` с `DisplayNameRef`/`DescriptionRef` по-русски, иконкой из ванили, анимацией и
   эффектом (тест требует) → книгу добавить в `BOOK_LIST` в build.js → если Lua – константа имени.
+- В en о Повелителе (герой игрока, любой пол) – без he/his/him: «the Sovereign», «you», «they» (решение пользователя 2026-10-29).
 - Мод двуязычный (ru/en): любой новый видимый текст сразу и по-английски – навыки/статусы в src/i18n/en.json,
   вещи/комплекты в gengear.js (EN_ITEMS/EN_SETS), тексты Lua – LUA_TEXT в build.js + SM.T(key). Сборка пишет
   «english: N strings untranslated» – должно быть 0.

@@ -23,7 +23,7 @@ const BARKS = {
   voice3: ['*Из брюха:* Я рыбак. Был. Я всего лишь хотел, чтобы меня похоронили.', '*From the belly:* I was a fisherman. I only wanted to be buried.'],
   voice4: ['*Из брюха:* Она ест не тела. Она ест то, что остаётся после.', '*From the belly:* It is not the bodies she eats. It is what remains after.'],
   voice5: ['*Из брюха:* Тысяча лет в желудке. Даже скучать уже скучно.', '*From the belly:* A thousand years in a stomach. Even boredom got boring.'],
-  voice6: ['*Из брюха, хором:* Повелитель! Повелитель пришёл! Скажите ему про ногу!', '*From the belly, in chorus:* A Sovereign! A Sovereign has come! Tell him about the leg!'],
+  voice6: ['*Из брюха, хором:* Повелитель! Повелитель пришёл! Скажите ему про ногу!', '*From the belly, in chorus:* A Sovereign! A Sovereign has come! Tell the Sovereign about the leg!'],
   voice_feed: ['*Из брюха:* Новенький! Подвиньтесь, тут тесно. Ничего, привыкнешь. Это хуже всего.', '*From the belly:* A new one! Move over, it is crowded. Never mind, you get used to it. That is the worst part.'],
   // Sir Kael remembers the war with Xar-Vokht (only when he is in the army)
   kael_nest1: ['Этот запах... Я уже стоял в таком гнезде. Тогда нас было больше. Лица помню, имена – нет.', 'That smell... I have stood in a nest like this before. There were more of us then. I remember the faces, not the names.'],

@@ -291,7 +291,7 @@ const EN_ITEMS = {
   ARM_SM_CrimsonGauntlets: ['Crimson Knight Gauntlets', "Gauntlets of the guard. Issar's rule: pick up your enemy's sword if he drops it."],
   ARM_SM_CrimsonGreaves: ['Crimson Knight Greaves', "Not one step back. Not a motto – an oath the guard swore at the gate."],
   ARM_SM_CrimsonSabatons: ['Crimson Knight Sabatons', "The heavy tread of the guard. Issar heard it every night and slept soundly."],
-  WPN_SM_MonarchScepter: ["Sovereign's Sceptre", "The sceptre the Sovereign marked his targets with. Its pommel is always cold. Grants the skill “Sovereign's Mark”."],
+  WPN_SM_MonarchScepter: ["Sovereign's Sceptre", "The sceptre the Sovereign marks targets with. Its pommel is always cold. Grants the skill “Sovereign's Mark”."],
   WPN_SM_Armorbreaker: ['Armourbreaker', "A narrow guard blade for one job: finding the gap in armour. Issar was small – it had to strike true."],
   WPN_SM_CrimsonSword: ['Crimson Knight Sword', "A guard officer's sword. Shadows fight harder beside it – they remember whom they followed."],
   WPN_SM_ExecutionerSword: ["Shadow Executioner's Greatsword","The heavy blade with which, by the Code of the host, traitor shadows were executed. It remembers every stroke – and waits for one more."],

@@ -19,7 +19,8 @@ description: Лор, диалоги, книги и квесты мода Shadow 
   не переименовывать: старые сейвы помнят узлы. Несколько RootNodes – берётся первый, чей check прошёл
   (так сделаны «первая встреча» и приветствия по актам: список перевёрнут, старший акт первым).
 - Книги: `LORE_READ` в build.js (шаблон предмета ActionType 11 + BookId, текст в `SM_Books.lsb`), продажа –
-  `ST_SM_Lore_A<акт>` в Traders.lua.
+  `ST_SM_Lore_A<акт>` в Traders.lua. Справки игрока – `src/Lore/guide.js` (GUIDES): выдача раз на Повелителя
+  (Guides.lua), продажа `ST_SM_Guides`. Страницы окно книги делит само, `<b>/<i>` не рисует (dos2-gotchas).
 - Акт: Global `SM_LoreAct_<n>` ставится на GameStarted по префиксу уровня (TUT_/FJ_=1, LV_/RC_=2, CoS_=3, ARX_=4).
 
 ## Ответ в диалоге → Lua

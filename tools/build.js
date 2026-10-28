@@ -255,9 +255,13 @@ for (const b of BOOKS) {
 }
 // Lore books (src/Lore/lore.js, canon in docs/LORE.md): readable books sold by the shadow merchants.
 const LORE = require(path.join(ROOT, 'src', 'Lore', 'lore.js'));
+// Player guides (src/Lore/guide.js): readable books given once to every Sovereign (Guides.lua) and always sold by the
+// shadow merchants (ST_SM_Guides, Traders.lua). One vanilla journal icon for all four; the cheapest price.
+// The book window pages long text by itself (no scroll, no page marker needed): guides_read shoots every spread.
+const GUIDES = require(path.join(ROOT, 'src', 'Lore', 'guide.js')).GUIDES.map((g) => ({ ...g, icon: 'Item_BOOK_Journal_A', value: 1 }));
 // Everything readable: the lore books (sold) and the quest's memory shards (dropped by elite shadows, ShadowQuest.lua).
 // Painted icons of the quest items when there are any (src/Icons/lore_*.png), else vanilla.
-const LORE_READ = [...LORE.BOOKS, ...LORE.SHARDS.map((x) => ({ id: 'Shard' + x.n, title: x.title, text: x.text, icon: LORE_ICONS.lore_shard || 'Item_LOOT_Source_Orb_White', value: 0 })),
+const LORE_READ = [...LORE.BOOKS, ...GUIDES, ...LORE.SHARDS.map((x) => ({ id: 'Shard' + x.n, title: x.title, text: x.text, icon: LORE_ICONS.lore_shard || 'Item_LOOT_Source_Orb_White', value: 0 })),
   ...LORE.ACT1.PAGES.map((p) => ({ id: 'Page' + p.n, title: p.title, text: p.text, icon: p.n === 7 ? (LORE_ICONS.lore_letter || 'Item_BOOK_Letter_A') : (LORE_ICONS.lore_page || 'Item_BOOK_Parchment_ABC'), value: 0 })),
   // act 1 loot (act1.js LOOT): Korvin's book, the Order's report, echoes of a past life
   ...[LORE.ACT1.LOOT.korvinBook, LORE.ACT1.LOOT.orderReport].map((b) => ({ id: b.id, title: b.title, text: b.text, icon: b.icon, value: 40 })),
@@ -747,6 +751,7 @@ for (let act = 1; act <= 4; act++) {
   tt += `new treasuretable "ST_SM_Lore_A${act}"\n` + LORE.BOOKS.filter((x) => x.tier <= act)
     .map((x) => `new subtable "1,1"\nobject category "I_${loreStat(x)}",1,0,0,0,0,0,0,0\n`).join('') + '\n';
 }
+tt += 'new treasuretable "ST_SM_Guides"\n' + GUIDES.map((x) => `new subtable "1,1"\nobject category "I_${loreStat(x)}",1,0,0,0,0,0,0,0\n`).join('') + '\n';
 write(path.join(PUB, 'Stats', 'Generated', 'TreasureTable.txt'), tt);
 
 // 5. Stats localization: every DisplayName/Description/StatsDescription key gets a handle; the *Ref text is its content.
@@ -964,6 +969,8 @@ write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-
   `SM.RankNames = { m = ${LORE.RANKS.male.length}, f = ${LORE.RANKS.female.length}, c = ${LORE.RANKS.creature.length}, e = ${LORE.RANKS.epithet.length} }  -- Ranks.lua
 ` +
   `SM.Loot = { KorvinBook = "${uuidFrom('lore:KorvinBook')}", OrderReport = "${uuidFrom('lore:OrderReport')}", Echoes = { ${LORE.ACT1.LOOT.echoes.map((e, i) => '"' + uuidFrom('lore:Echo' + (i + 1)) + '"').join(', ')} }, EchoChance = ${LORE.ACT1.LOOT.echoChance}, ReportChance = ${LORE.ACT1.LOOT.reportChance} }  -- Act1.lua, Shadows.lua\n` +
+  `SM.Guides = { ${GUIDES.map((g) => `{ Id = "${g.id}", Template = "${uuidFrom('lore:' + g.id)}", Stats = "${loreStat(g)}" }`).join(', ')} }  -- Guides.lua, Traders.lua
+` +
   `SM.ShardTemplates = { ${LORE.SHARDS.map((x) => '"' + uuidFrom('lore:Shard' + x.n) + '"').join(', ')} }  -- quest items (ShadowQuest.lua)\n` +
   // Class gear with its sales tier (in-game tests roll every item from its tier table).
   'SM.Gear = {\n' + [1, 2, 3, 4].flatMap((t) => GEAR[t].map((id) => `    { Id = "${id}", Tier = ${t} },`)).join('\n') + '\n}\n' +

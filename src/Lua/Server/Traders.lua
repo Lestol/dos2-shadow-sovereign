@@ -64,6 +64,8 @@ local function OnRestock(trader)
     local act = 0
     for n = 1, 4 do if Osi.GlobalGetFlag("SM_LoreAct_" .. n) == 1 then act = n end end
     if act > 0 then GiveGoods(trader, "ST_SM_Lore_A" .. act, level) end
+    -- The four player guides (Guides.lua): always on sale, one of each, for whoever lost or sold theirs.
+    GiveGoods(trader, "ST_SM_Guides", level)
     SM.Log("restock", SM.DisplayName(trader), ch.CurrentLevel, "tier", tier, "relics kept back", hidden)
 end
 

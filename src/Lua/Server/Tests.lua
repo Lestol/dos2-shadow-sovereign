@@ -403,6 +403,9 @@ end)
 Ext.RegisterOsirisListener("CharacterDied", 1, "after", function(char)
     if cur then cur.ev[#cur.ev + 1] = { "died", SM.Guid(char) } end
 end)
+Ext.RegisterOsirisListener("CharacterUsedItem", 2, "after", function(char, item)
+    if cur then cur.ev[#cur.ev + 1] = { "used", SM.Guid(char), SM.Guid(item) } end
+end)
 
 -- Returns fn() truthy within timeoutMs (checked every 250 ms), false otherwise (no abort).
 function Ctx:Soon(fn, timeoutMs)
@@ -5255,3 +5258,104 @@ T.Add("demo_nest", function(t)
     DemoEnd(t, died)
 end)
 
+
+-- ---------- player guides (Guides.lua, src/Lore/guide.js) ----------
+local function GuideItems(owner)
+    local want, out = {}, {}
+    for _, b in ipairs(SM.Guides or {}) do want[b.Stats] = true end
+    local ok, items = pcall(function() return Ext.GetCharacter(owner):GetInventoryItems() end)
+    for _, it in ipairs(ok and items or {}) do
+        local item = Ext.GetItem(it)
+        if item ~= nil and want[item.StatsId] then out[#out + 1] = { Guid = SM.Guid(it), Stats = item.StatsId } end
+    end
+    return out
+end
+local function DropGuides(owner) for _, it in ipairs(GuideItems(owner)) do Osi.ItemRemove(it.Guid) end end
+
+-- Given once per Sovereign: on the load of a save that never had them, not again after selling/throwing them away.
+-- guides_reload_a -> F5 + F8 (tools/reloadtest.sh guides_reload_a guides_reload_b) -> guides_reload_b.
+T.Add("guides_reload_a", function(t)
+    local h = t:Host()
+    t:Need(Osi.CharacterHasSkill(h, "Target_SM_Arise") == 1, "the host is the Sovereign")
+    t:Need(SM.Guides ~= nil and #SM.Guides == 4, "four guides built (" .. #(SM.Guides or {}) .. ")")
+    t:Until(function() return SM.GuidesGiven()[h] == true end, 8000, "the host got the guides on the load")
+    -- A Sovereign who never had them (as an old save, a second player or a companion): the pass gives the set once.
+    DropGuides(h)
+    t:Wait(500)
+    SM.GuidesGiven()[h] = nil
+    t:Check(SM.GuidesPass() == 4, "a Sovereign without the mark gets 4 books")
+    t:Wait(800)
+    local got = GuideItems(h)
+    t:Check(#got == 4, "4 guides in the inventory (" .. #got .. ")")
+    t:Check(SM.GuidesGiven()[h] == true, "the save marks the Sovereign")
+    t:Check(SM.GuidesPass() == 0 and SM.GiveGuides(h) == 0, "a second pass gives nothing")
+    -- Sold or thrown away: gone from the inventory, the mark stays.
+    DropGuides(h)
+    t:Wait(800)
+    t:Check(#GuideItems(h) == 0, "the guides are gone (sold/thrown away)")
+    SM.Vars().GuideTest = { Mark = true }
+end)
+
+T.Add("guides_reload_b", function(t)
+    local h = t:Host()
+    t:Need(SM.Vars().GuideTest ~= nil, "the test memory survived the load")
+    t:Check(SM.GuidesGiven()[h] == true, "the mark survived the load")
+    t:Wait(5000)  -- the give pass runs 3 s after GameStarted
+    t:Check(#GuideItems(h) == 0, "no guides given again after the load (" .. #GuideItems(h) .. ")")
+    SM.Vars().GuideTest = nil
+    -- The clean save keeps a set in the bag, as a player has it.
+    for _, b in ipairs(SM.Guides) do Osi.ItemTemplateAddTo(b.Template, h, 1, 0) end
+end)
+
+-- Every shadow merchant sells all four, one of each, after any restock.
+T.Add("guides_trader", function(t)
+    local h = t:Host()
+    local lvl = Osi.GetRegion(h)
+    local vars = SM.Vars()
+    local m = nil
+    for _, g in ipairs((vars.Merchants or {})[lvl] or {}) do if SM.Exists(g) then m = g break end end
+    if m == nil then SM.PlaceMerchants(lvl) m = ((vars.Merchants or {})[lvl] or {})[1] end
+    t:Need(m ~= nil and SM.Exists(m), "a shadow merchant in " .. tostring(lvl))
+    for pass = 1, 2 do
+        SM.Restock(m)
+        t:Wait(500)
+        local count = {}
+        for _, it in ipairs(SM.InventoryStats(m)) do count[it.Stats] = (count[it.Stats] or 0) + 1 end
+        for _, b in ipairs(SM.Guides) do
+            t:Check(count[b.Stats] == 1, "restock " .. pass .. ": the merchant sells " .. b.Stats .. " (" .. tostring(count[b.Stats]) .. ")")
+        end
+    end
+end)
+
+-- Every guide opens as a book and its text is in the localization. The book window pages the text by itself (no
+-- scrolling, no page marker in the text): page 1 on the right, then two pages a spread – shots of each spread.
+-- Book window, 1600x900: «next page» corner bottom right, close cross top right.
+local BOOK_NEXT, BOOK_CLOSE = { 1093, 670 }, { 1139, 238 }
+T.Add("guides_read", function(t)
+    local h = t:Host()
+    for k, b in ipairs(SM.Guides) do
+        local text = Ext.GetTranslatedStringFromKey("SM_Lore_" .. b.Id)
+        t:Check(text ~= nil and #text > 100, b.Id .. ": the text is in the localization (" .. #(text or "") .. " bytes)")
+        local before = {}
+        for _, it in ipairs(GuideItems(h)) do before[it.Guid] = true end
+        Osi.ItemTemplateAddTo(b.Template, h, 1, 0)
+        t:Wait(800)
+        local book = nil
+        for _, it in ipairs(GuideItems(h)) do if not before[it.Guid] and it.Stats == b.Stats then book = it.Guid end end
+        t:Need(book ~= nil, b.Id .. ": a fresh copy in the bag")
+        t:AtEnd(function() if SM.Exists(book) then Osi.ItemRemove(book) end end)
+        local mark = #cur.ev
+        Osi.CharacterUseItem(h, book, "")
+        t:Until(function() for i = mark + 1, #cur.ev do if cur.ev[i][1] == "used" and cur.ev[i][3] == book then return true end end end, 5000, b.Id .. ": the hero read it")
+        t:Wait(1500)
+        t:Shot("guide" .. k .. "_p1")
+        for n = 2, (SM.GuideSpreads or 3) do
+            t:Click(BOOK_NEXT[1], BOOK_NEXT[2])
+            t:Wait(3500)  -- intest.sh polls once a second and runs PowerShell per click: the shot must not overtake it
+            t:Shot("guide" .. k .. "_p" .. n)
+        end
+        t:Click(BOOK_CLOSE[1], BOOK_CLOSE[2])
+        t:Wait(3500)
+        Osi.ItemRemove(book)
+    end
+end)

@@ -69,7 +69,7 @@ const VOICES = {
 
 const JOURNAL = {
   OBJECTIVES: {
-    SM_Obj_FindNest: ['Найдите гнездо: на южной оконечности Жнецова берега, у самого моря, пропадают трупы.', 'Find the nest: on the southern tip of Reaper\'s Coast, by the sea, corpses vanish.'],
+    SM_Obj_FindNest: ['Найдите гнездо: на южной оконечности Побережья Жнеца, у самого моря, пропадают трупы.', 'Find the nest: on the southern tip of Reaper\'s Coast, by the sea, corpses vanish.'],
     SM_Obj_KillQueen: ['Убейте Матку гнезда и пленните её тень. Бейте яйца, берегите войско.', 'Kill the Brood Mother and bind her shadow. Break the eggs, keep the army alive.'],
     SM_Obj_NestChoice: ['Решите судьбу гнезда: голоса съеденных ждут.', 'Decide the fate of the nest: the voices of the eaten are waiting.'],
   },

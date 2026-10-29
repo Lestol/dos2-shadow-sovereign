@@ -13,13 +13,17 @@ RES="$OD/ShadowSovereign_test.txt"
 BIN="/c/Program Files (x86)/Steam/steamapps/common/Divinity Original Sin 2/DefEd/bin"
 ps1() { powershell -NoProfile -ExecutionPolicy Bypass -File "$@"; }
 # SHOT_ZOOM=<wheel>: pull the camera in before each shot (the game resets it when the turn passes); t:Shot(name, wheel) sets it per shot.
+# ZOOM_STEP=25: the wheel in small steps (one big turn of 90+ jumped the combat camera all the way in, 25 x 5 gave a
+# middle zoom, 2026-10-30); unset – one turn as before.
 zoom() { WD=$(ls -d /c/Users/Daniil/.claude/plugins/cache/universal-modder/universal-modder/*/um/ps1/WinDrive.ps1 | head -1)
+  WH="wheel $ZW"
+  if [ -n "$ZOOM_STEP" ]; then WH=$(awk -v z="$ZW" -v s="$ZOOM_STEP" 'BEGIN { n = int((z < 0 ? -z : z) / s); d = (z < 0 ? -s : s); for (i = 0; i < n; i++) printf "wheel %d\nsleep 60\n", d }'); fi
   printf "focus
 move 800 420
-wheel $ZW
+%s
 move 1770 150
 sleep 400
-" | ps1 "$WD" -Proc EoCApp >/dev/null; }
+" "$WH" | ps1 "$WD" -Proc EoCApp >/dev/null; }
 running() { tasklist | grep -qi EoCApp; }
 # t:Shot frame: tools/shot.ps1 restores a minimized window; a frame it cannot write is a FAIL line after the test's lines
 shoot() { SO=$(ps1 tools/shot.ps1 "shots/test_$1.png" -Scale "${SHOT_SCALE:-0.5}" 2>&1) && return 0

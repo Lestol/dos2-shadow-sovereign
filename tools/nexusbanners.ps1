@@ -120,6 +120,50 @@ function Banner($name, $title, $bg, $crop) {
   Save $b $g $name
 }
 
+# A thin banner 1200x90 for the small sections (Getting Started, FAQ, Requirements...): the same look, smaller title.
+function SmallBanner($name, $title, $bg, $crop) {
+  if (-not (Want $name)) { return }
+  $b, $g = New-Canvas 1200 90
+  if ($bg) {
+    Draw-Cover $g $bg 0 0 1200 90 $crop
+    Fill $g 175 14 6 26
+    Fill $g 60 40 12 70
+  } else {
+    $lg = New-Object Drawing.Drawing2D.LinearGradientBrush ((New-Object Drawing.Rectangle 0, 0, 1200, 90)), ([Drawing.Color]::FromArgb(255, 30, 12, 52)), ([Drawing.Color]::FromArgb(255, 10, 6, 16)), 90
+    $g.FillRectangle($lg, 0, 0, 1200, 90)
+  }
+  Vignette $g 200
+  Rule $g 0 600 5 'left'; Rule $g 600 1200 5 'right'
+  Rule $g 0 600 83 'left'; Rule $g 600 1200 83 'right'
+  $tw = Title $g $title.ToUpper() 36 47
+  $gap = 26; $l = 600 - $tw / 2 - $gap; $r = 600 + $tw / 2 + $gap
+  Rule $g ([Math]::Max(80, $l - 220)) $l 46 'left'; Diamond $g $l 47 5
+  Rule $g $r ([Math]::Min(1120, $r + 220)) 46 'right'; Diamond $g $r 47 5
+  Icon $g 'monarch' (1200 - 20 - 26) 32 26
+  Save $b $g $name
+}
+
+# The showcase at the very top of the description, 1200x500: the army frame of the cover, the name large, the motto.
+function TopCover($name, $bg, $crop) {
+  if (-not (Want $name)) { return }
+  $b, $g = New-Canvas 1200 500
+  Draw-Cover $g $bg 0 0 1200 500 $crop
+  Fill $g 55 30 10 60
+  Vignette $g 190
+  Shade $g 0 70 170 0
+  Shade $g 250 500 0 245
+  Rule $g 0 600 10 'left'; Rule $g 600 1200 10 'right'
+  Rule $g 0 600 489 'left'; Rule $g 600 1200 489 'right'
+  $tw = Title $g 'SHADOW SOVEREIGN' 78 362
+  $gap = 30; $l = 600 - $tw / 2 - $gap; $r = 600 + $tw / 2 + $gap
+  Rule $g ([Math]::Max(20, $l - 180)) $l 362 'left'; Diamond $g $l 363 8
+  Rule $g $r ([Math]::Min(1180, $r + 180)) 362 'right'; Diamond $g $r 363 8
+  Text $g 'Bind the fallen.  Command the host.' 30 0 418 1200 $Lilac
+  Text $g 'A summoner class for Divinity: Original Sin 2' 17 0 458 1200 ([Drawing.Color]::FromArgb(210, $Gold.R, $Gold.G, $Gold.B))
+  Sigil $g 40
+  Save $b $g $name
+}
+
 # ---------- section pictures ----------
 # Panels in one row across (x0..x1, y0..y1): items = @(file, crop); slanted gold seams like the gallery.
 # widths: optional share of each panel (e.g. @(7, 5)); equal by default
@@ -215,6 +259,15 @@ Banner 'b_skills' 'Skills' 'shots\nxd_collapse.png' @(160, 300, 1180, 148)
 Banner 'b_merchants' 'Shadow Merchants' 'shots\nxd_merchant.png' @(160, 300, 1180, 148)
 Banner 'b_sets' 'Armour Sets' 'shots\nxd_set_SOVEREIGN.png' @(160, 200, 1180, 148)
 Banner 'b_install' 'Installation' $null $null
+# the thin banners of the small sections (1200x90)
+SmallBanner 'b_start' 'Getting Started' 'shots\nxd_lineup.png' @(0, 470, 1330, 100)
+SmallBanner 'b_faq' 'FAQ' 'shots\nxd_bat_5.png' @(160, 300, 1180, 90)
+SmallBanner 'b_requirements' 'Requirements' $null $null
+SmallBanner 'b_uninstall' 'Uninstalling' $null $null
+SmallBanner 'b_compat' 'Compatibility' 'shots\nxd_set_SOVEREIGN.png' @(160, 260, 1180, 90)
+SmallBanner 'b_credits' 'Credits' 'shots\nx3_kael_a.png' @(150, 180, 1180, 90)
+# the showcase on top: the cover's army frame without its own title (the cover's lettering starts at y 805)
+TopCover 'top_cover' 'downloads\nexus\cover.jpg' @(0, 0, 1920, 800)
 
 # 8 kinds: two rows of four, each shadow found in its frame (DarkBox), the name under it
 Picture 'p_kinds' 600 { param($g)
@@ -276,4 +329,12 @@ Picture 'p_unique' 600 { param($g)
   Caption $g 'ODDO THE CHRONICLER' 200 520 380 24
   Caption $g 'SIR KAEL ORVEN' 1000 520 380 24
   Caption $g 'Unique shadows with their own skills, talks and quests' 600 560 1100 20 $Lilac
+}
+
+# p_battle again (2026-10-30): the dark graveyard stage, no outlines (testenv), no Guardian (no Shadow Armour popups)
+Picture 'p_battle2' 600 { param($g)
+  Panels $g @(@('shots\nxd_bat2_army.png', @(0, 150, 560, 550)), @('shots\nxd_bat2_hero.png', @(820, 290, 600, 530))) 0 600 50 35
+  Shade $g 470 600 0 235
+  Caption $g 'THE ARMY FIGHTS ON ITS OWN' 600 500 1100 34
+  Caption $g 'Focus fire  ·  Armour first  ·  Guard the Sovereign  ·  Kite  ·  Hide' 600 548 1100 22 $Lilac
 }

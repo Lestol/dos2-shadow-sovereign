@@ -5420,7 +5420,7 @@ local function NxReady(t, lvl, spotOverride)
     if Osi.GetRegion(h) == "RC_Main" then
         local x, y, z = Osi.GetPosition(h)
         if math.abs(x - spot[1]) + math.abs(z - spot[2]) > 1.5 then
-            local px, py, pz = Osi.FindValidPosition(spot[1], y, spot[2], 3.0, h)
+            local px, py, pz = Osi.FindValidPosition(spot[1], y, spot[2], math.abs(x - spot[1]) + math.abs(z - spot[2]) > 50 and 8.0 or 3.0, h)  -- far stages: the height differs
             Osi.TeleportToPosition(h, px or spot[1], py or y, pz or spot[2], "", 0, 0)
             t:Wait(2500)
         end
@@ -5689,4 +5689,143 @@ T.Add("nx_gif_aura", function(t)
         t:Wait(8500)
         NxDropSet(t, items)
     end
+end)
+
+-- ---------- description media v2 (2026-10-30): a dark stage, a battle without outlines and status popups ----------
+-- Probe of stages: the hero (invisible to enemies) teleported to each point of T.NxProbe (or a coarse grid of RC_Main),
+-- one frame each (nxp_<i>) with the minimap – to find dark ground for the ultimate gifs (sand washes out and bloats them).
+T.Add("nx_spot_probe", function(t)
+    local h = t:Host()
+    local x0, y0, z0 = Osi.GetPosition(h)
+    Osi.ApplyStatus(h, "INVISIBLE", 600.0, 1, h)
+    t:AtEnd(function() pcall(Osi.RemoveStatus, h, "INVISIBLE") Osi.TeleportToPosition(h, x0, y0, z0, "", 0, 0) end)
+    local pts = T.NxProbe
+    if pts == nil then
+        pts = {}
+        for gx = 150, 600, 75 do for gz = -175, 275, 75 do pts[#pts + 1] = { gx, gz } end end
+    end
+    for i, p in ipairs(pts) do
+        local px, py, pz = Osi.FindValidPosition(p[1], y0, p[2], 8.0, h)
+        if px ~= nil then
+            Osi.TeleportToPosition(h, px, py, pz, "", 0, 0)
+            t:Wait(2500)
+            local cx, cy, cz = Osi.GetPosition(h)
+            -- living characters within 15 m: a fight here pulls them in (story NPCs of a graveyard, 2026-10-30)
+            local near = {}
+            for _, g in pairs(Ext.GetAllCharacters()) do
+                local gx, _, gz = Osi.GetPosition(g)
+                if g ~= h and gx and math.abs(gx - cx) < 15 and math.abs(gz - cz) < 15 and Osi.CharacterIsDead(g) == 0 then
+                    near[#near + 1] = tostring(Ext.GetCharacter(g).DisplayName)
+                end
+            end
+            t:Note("probe", i, string.format("%.0f %.1f %.0f", cx, cy, cz), "combat", Osi.CharacterIsInCombat(h), "near:", table.concat(near, ","))
+            t:Shot("nxp_" .. i, -300)
+        else
+            t:Note("probe", i, p[1], p[2], "no valid position")
+        end
+    end
+end)
+
+-- The dark stage: the cobbled yard of the graveyard on Reaper's Coast (found by nx_spot_probe); its living
+-- neighbours (the gravekeeper) are kept out of the test's fights and put back at the end.
+T.NxDark = T.NxDark or { 545, 93 }
+local function NxQuiet(t)
+    local h = t:Host()
+    local x, _, z = Osi.GetPosition(h)
+    local mine = {}
+    for _, g in ipairs(cur.spawned) do mine[g] = true end
+    for _, g in pairs(Ext.GetAllCharacters()) do
+        local gx, _, gz = Osi.GetPosition(g)
+        if g ~= h and not mine[g] and gx and math.abs(gx - x) < 25 and math.abs(gz - z) < 25 and Osi.CharacterIsDead(g) == 0
+            and Osi.CharacterIsPartyMember(g) == 0 and SM.ShadowRole(g) == nil then
+            pcall(Osi.SetCanJoinCombat, g, 0)
+            t:AtEnd(function() pcall(Osi.SetCanJoinCombat, g, 1) end)
+        end
+    end
+end
+
+-- The army in battle on a dark stage (T.NxDark), no Guardian (his Shadow Armour pops a status line over every
+-- shadow), frames at the shadows' casts (nxd_bat2_<n>) and at the hero's turns.
+T.Add("nx_battle2", function(t)
+    local h = t:Host()
+    NxReady(t, 13, T.NxDark)
+    NxQuiet(t)
+    for _, entry in ipairs(LINEUP) do if entry[1] ~= "GUARDIAN" then NxRaise(t, entry[1], entry[2]) end end
+    t:Wait(2000)
+    t:Check(#SM.LiveShadows(h) >= 6, "the army stands (" .. #SM.LiveShadows(h) .. ")")
+    NxBattle(t, "nxd_bat2_", 3)
+end)
+
+-- Gif: Bind Shadow, the corpse in the middle of the gif and the hero to the side; the recording runs long after the
+-- shadow stands (it rises ~4.5 s after the cast). A frame before the recording shows the composition.
+T.Add("nx_gif_bind2", function(t)
+    local h = t:Host()
+    NxReady(t, 13, T.NxBindSpot or { 471, -21 })
+    -- a fighter leaves a body on the ground (the meat abomination of nx_gif_bind left none: the shadow rose from nothing)
+    local corpse = t:Spawn(T.NxBindTpl or "7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 13, dist = T.NxBindDist or 2.4, angle = T.NxBindAngle or 200 })  -- on the open sand left of the hero (the camera looks north here)
+    -- created on this beach spot the body stood at the map origin (0, 0): the shadow rose from nothing – put it by hand
+    do
+        local hx, hy, hz = Osi.GetPosition(h)
+        local r, an = T.NxBindDist or 2.4, math.rad(T.NxBindAngle or 200)
+        local px, py, pz = Osi.FindValidPosition(hx + math.cos(an) * r, hy, hz + math.sin(an) * r, 2.0, corpse)
+        Osi.TeleportToPosition(corpse, px or hx + math.cos(an) * r, py or hy, pz or hz + math.sin(an) * r, "", 0, 0)
+        t:Wait(800)
+    end
+    Osi.CharacterDie(corpse, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(corpse) == 1 end, 4000, "corpse")
+    t:Wait(3500)
+    local hx, _, hz = Osi.GetPosition(h)
+    local cx, _, cz = Osi.GetPosition(corpse)
+    t:Check(math.abs(cx - hx) + math.abs(cz - hz) < 6, string.format("the body lies by the hero (%+.1f %+.1f)", cx - hx, cz - hz))
+    Osi.CharacterLookAt(h, corpse, 1)
+    t:Wait(1000)
+    t:Shot("nxd_bind2_pre", T.NxBindZoom or 900)
+    t:Rec("bind2", 15)  -- out of a fight the camera keeps the zoom of the frame
+    t:Wait(300)
+    NxCast(t, "Target_SM_Arise", corpse)
+    t:Check(t:Soon(function() return #SM.LiveShadows(h) > 0 end, 8000), "a shadow rose")
+    t:Wait(9000)
+end)
+
+-- Gifs: Shadow Collapse and Eclipse on a dark stage (T.NxDark), the camera close and low, the enemies near and in view.
+-- T.NxUltZoom – the wheel before each recording; T.NxUltAngle – where the enemies stand (toward the top of the frame).
+T.Add("nx_gif_ult2", function(t)
+    local h = t:Host()
+    NxReady(t, 13, T.NxDark)
+    NxQuiet(t)
+    ArmyOf(t, 3)
+    t:Wait(1500)
+    local a = T.NxUltAngle or 180  -- west of the hero, toward the statue
+    local enemies = {}
+    for i = 1, 6 do
+        enemies[i] = t:Spawn(i % 2 == 0 and "04866ad8-3d06-444c-8596-6bb609de0e50" or "7212fd4c-a5ec-42ef-b637-9b1d72da5656",
+            { level = 13, dist = 4.2 + (i % 3) * 1.0, angle = a + (i - 3.5) * 13, faction = "Evil NPC", immortal = true })
+    end
+    t.turnWait = 300000
+    local turn = 0
+    local zoom = T.NxUltZoom or 175  -- with ZOOM_STEP=25 (tools/nexusgif.sh): a middle camera, not all the way in
+    t:Fight(enemies[3], 2, function(t)
+        if T.NxUltPreOnly and turn >= 1 then return end
+        turn = turn + 1
+        if turn == 1 then
+            -- the camera is reset between a frame and a recording of the same turn: each takes the zoom itself
+            if T.NxUltPreOnly then  -- only composition frames (setting up the stage): T.NxUltPreSteps frames, each one more wheel step
+                for k = 1, T.NxUltPreSteps or 1 do t:Shot("nxd_ult2_pre" .. k, zoom) end
+                return
+            end
+            t:Rec("collapse2", 9, zoom)
+            t:Wait(600)
+            NxCast(t, "Target_SM_ShadowCollapse", enemies[3])
+            t:Wait(5000)
+        else
+            t:Wait(3500)  -- the camera of the new turn settles late (it jumped out in the middle of a recording)
+            -- a zoomed camera jumps back out ~0.6 s into the Eclipse cast (2026-10-30): the default camera, the gif crops in
+            t:Rec("eclipse2", 14, T.NxEclipseZoom)
+            t:Wait(600)
+            NxCast(t, "Shout_SM_Eclipse", h)
+            t:Wait(12000)
+        end
+    end)
+    t:Check(turn == 2, "two hero turns (" .. turn .. ")")
+    for _, e in ipairs(enemies) do pcall(Osi.CharacterSetImmortal, e, 0) pcall(Osi.SetOnStage, e, 0) end
 end)

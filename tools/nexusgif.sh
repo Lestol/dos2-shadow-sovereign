@@ -2,7 +2,7 @@
 # Gifs for the Nexus description (downloads/nexus/description/gif_*.gif), free (ffmpeg, no fal).
 #   sh tools/nexusgif.sh            English game: scene tests record shots/rec_<name>.mp4 (t:Rec in Tests.lua,
 #                                   intest.sh runs ffmpeg gdigrab on the game window), language back, game closed, gifs made
-#   sh tools/nexusgif.sh gif        only make the gifs from the recordings
+#   sh tools/nexusgif.sh gif        only make the gifs from the recordings (ONLY="gif_bind2 gif_eclipse2" – just these)
 #   sh tools/nexusgif.sh frames     3 frames of every gif -> shots/gifcheck_<gif>_<n>.png (look at them before handing out)
 #   NX_GIFS="nx_gif_bind" sh tools/nexusgif.sh     only these scene tests; BUILD=1 – build the mod first
 # FFMPEG – path to ffmpeg.exe (not in PATH, not in the repo). A gif over 5 MB is made again narrower and slower.
@@ -21,6 +21,9 @@ gif_bind|bind_v3|2.0-7.9|1000:590:300:112
 gif_collapse|collapse_v5|0.0-4.5|800:590:540:72
 gif_eclipse|eclipse_v5|1.8-6.3|800:472:400:184
 gif_aura|aura_sovereign_v2|0.4-3.9|760:590:420:112
+gif_bind2|bind2_v5|2.5-12.5|960:590:30:112
+gif_collapse2|collapse2_v2|1.6-7.6|900:590:150:112
+gif_eclipse2|eclipse2_v5|1.8-7.8|820:500:300:140
 "
 
 makegif() { # name rec pieces crop width fps colors
@@ -35,6 +38,7 @@ makegif() { # name rec pieces crop width fps colors
 gifs() {
   echo "$GIFS" | while IFS='|' read -r name rec pieces crop; do
     [ -n "$name" ] || continue
+    [ -z "$ONLY" ] || case " $ONLY " in *" $name "*) ;; *) continue ;; esac
     [ -f "shots/rec_$rec.mp4" ] || { echo "$name: no shots/rec_$rec.mp4"; continue; }
     # game footage changes in every pixel (foliage, sparkles): few colours without dithering keep it under 5 MB
     for try in "800 15 96" "800 12 64" "800 12 48" "800 10 40" "720 12 48" "720 10 40" "640 12 48" "640 10 40" "640 10 32"; do

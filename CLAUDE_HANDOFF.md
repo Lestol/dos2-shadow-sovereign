@@ -13,7 +13,7 @@ _Обновлено: 2026-10-27 (баг Nexus: тени застревают в 
 - Стенд: сейв SMTest чистый (QuickSave на Берегу Жнеца, 25 м к западу от гнезда); засорился – `BUILD=1 CLOSE=1 sh tools/cleansave.sh`.
 
 ## В процессе
-- Медиа описания Nexus готовы (downloads/nexus/description, 18 файлов; описание nexus/description_media.bbcode). Ждём: пользователь грузит в Images и даёт ссылки → nexus/media_urls.json → node tools/nexusdesc.js → описание целиком в чат.
+- Описание Nexus с медиа опубликовано пользователем 2026-10-30 (25 картинок, ссылки в nexus/media_urls.json, текст nexus/description_media_filled.bbcode; правка: description_media.bbcode → node tools/nexusdesc.js).
 - hill_fight (редкий A>B>A) не повторился в 4 прогонах; вернётся – разбор по логу AI PATHS/HOLD (MODLOG 2026-10-25).
 
 ## Следующие шаги

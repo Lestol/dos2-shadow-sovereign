@@ -12,12 +12,14 @@ FFMPEG=${FFMPEG:-/c/Users/Daniil/ffmpeg/bin/ffmpeg.exe}
 OUT=downloads/nexus/description
 mkdir -p "$OUT"
 
-# gif name | recording | pieces in seconds a-b[,c-d] (joined: a dull pause can be cut out) | crop w:h:x:y of the
+# gif name | recording | one piece a-b in seconds | crop w:h:x:y of the
 # 1600x900 frame (below the name line, above the turn banner and the hotbar, left of the minimap: y 112..702, x < 1360)
+# A gif is ONE continuous piece: a splice (a-b,c-d still works) shows as a jump – the user did not like it (2026-10-29).
+# Fit 5 MB by width (down to 640) and fps (10), not by cutting. Start right before the cast, end when the effect is done.
 GIFS="
-gif_bind|bind_v3|1.6-4.2,6.2-8.6|1000:590:300:112
-gif_collapse|collapse_v2|1.4-2.6,3.9-6.9|1100:590:250:112
-gif_eclipse|eclipse_v3|1.8-6.3|800:472:400:184
+gif_bind|bind_v3|2.0-7.9|1000:590:300:112
+gif_collapse|collapse_v5|0.0-4.5|800:590:540:72
+gif_eclipse|eclipse_v5|1.8-6.3|800:472:400:184
 gif_aura|aura_sovereign_v2|0.4-3.9|760:590:420:112
 "
 
@@ -35,7 +37,7 @@ gifs() {
     [ -n "$name" ] || continue
     [ -f "shots/rec_$rec.mp4" ] || { echo "$name: no shots/rec_$rec.mp4"; continue; }
     # game footage changes in every pixel (foliage, sparkles): few colours without dithering keep it under 5 MB
-    for try in "800 15 96" "800 12 64" "800 12 48" "800 10 40" "720 12 48" "720 10 40" "640 12 48" "640 10 40" "560 10 40"; do
+    for try in "800 15 96" "800 12 64" "800 12 48" "800 10 40" "720 12 48" "720 10 40" "640 12 48" "640 10 40" "640 10 32"; do
       set -- $try; makegif "$name" "$rec" "$pieces" "$crop" $1 $2 $3
       size=$(stat -c %s "$OUT/$name.gif" 2>/dev/null || echo 0)
       [ "$size" -le 5000000 ] && break  # 5 MB in decimal: the strict reading of the Nexus limit

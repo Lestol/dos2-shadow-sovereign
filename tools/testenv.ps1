@@ -16,4 +16,27 @@ if ($Mode -eq 'on') {
   Copy-Item -LiteralPath $backup -Destination $gs -Force
   if (Test-Path -LiteralPath $dev) { [IO.File]::Delete($dev) }
 }
+# Character outlines (red enemies, green allies) on frames and recordings: the profile options
+# <Combat|Tactical|Arena>CharacterHighlightMode in PlayerProfiles\SMTest\config.lsx (in game: Options > Controls,
+# character highlight; 0 = off, SMTest had Combat 2, Tactical 2, Arena 1, Peace 0). Off for the test env, the old
+# values kept in backups\smtest_highlight.txt and put back by "off". Only the test profile SMTest is touched.
+$cfg = "$d\PlayerProfiles\SMTest\config.lsx"
+$keep = Join-Path (Split-Path $PSScriptRoot) "backups\smtest_highlight.txt"
+$keys = 'CombatCharacterHighlightMode', 'TacticalCharacterHighlightMode', 'ArenaCharacterHighlightMode'
+function HighlightRx($k) { "(value=""$k"" type=""22"" />\s*<attribute id=""Type"" value=""0"" type=""5"" />\s*<attribute id=""Value"" value="")(\d+)" }
+if (Test-Path -LiteralPath $cfg) {
+  $c = [IO.File]::ReadAllText($cfg)
+  if ($Mode -eq 'on') {
+    if (-not (Test-Path -LiteralPath $keep)) {
+      $old = foreach ($k in $keys) { $m = [regex]::Match($c, (HighlightRx $k)); if ($m.Success) { "$k=$($m.Groups[2].Value)" } }
+      [IO.File]::WriteAllLines($keep, [string[]]$old)
+    }
+    foreach ($k in $keys) { $c = [regex]::Replace($c, (HighlightRx $k), '${1}0') }
+    [IO.File]::WriteAllText($cfg, $c)
+  } elseif (Test-Path -LiteralPath $keep) {
+    foreach ($line in [IO.File]::ReadAllLines($keep)) { $k, $v = $line -split '=', 2; $c = [regex]::Replace($c, (HighlightRx $k), "`${1}$v") }
+    [IO.File]::WriteAllText($cfg, $c)
+    Remove-Item -LiteralPath $keep -Force
+  }
+}
 Write-Output "testenv $Mode"

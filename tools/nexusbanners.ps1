@@ -251,13 +251,13 @@ Picture 'p_battle' 600 { param($g)
 
 # «Muster the Army»: the Code's window over the scene (top), the menu with the Code in its greeting (bottom); the
 # speaker line with the save's Russian hero name is cut off (the crop starts at the Code line)
-Picture 'p_muster' 530 { param($g)
-  Draw-Cover $g 'shots\nxd_muster_box.png' 0 0 1200 300 @(215, 290, 1170, 300)
-  Draw-Cover $g 'shots\nxd_muster_strict.png' 0 300 1200 182 @(300, 632, 1000, 152)  # down to line 3 (the test army's odd corpse names below)
+Picture 'p_muster' 494 { param($g)
+  Draw-Cover $g 'shots\nxd_muster_box.png' 0 0 1200 300 @(215, 312, 1170, 268)  # below the overhead line of the code
+  Draw-Cover $g 'shots\nxd_muster_strict.png' 0 300 1200 146 @(300, 632, 1000, 122)  # the code and menu lines 1-2 (the shadows' lines carry the test corpses' odd epithets)
   HSeam $g 300
-  Fill $g 255 10 6 16 0 482 1200 48
-  Rule $g 0 600 482 'left'; Rule $g 600 1200 482 'right'
-  Caption $g 'MUSTER THE ARMY  ·  THE CODE OF THE HOST' 600 492 1100 24
+  Fill $g 255 10 6 16 0 446 1200 48
+  Rule $g 0 600 446 'left'; Rule $g 600 1200 446 'right'
+  Caption $g 'MUSTER THE ARMY  ·  THE CODE OF THE HOST' 600 456 1100 24
 }
 
 # A shadow merchant called out of the hero's shadow (left), his goods (right: only his side of the window – the

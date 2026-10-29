@@ -54,7 +54,21 @@ end
 -- zoom: mouse wheel steps to pull the camera in before the frame (optional; SHOT_ZOOM is the default)
 -- intest.sh clicks the game window at x, y (1600x900 client): to accept a message box, which Lua cannot close
 function Ctx:Click(x, y) self.clicks = (self.clicks or 0) + 1; Out("CLICK " .. self.clicks .. "_" .. x .. "_" .. y); self:Wait(2500) end
-function Ctx:Shot(name, zoom) Out("SHOT " .. name .. (zoom and (" " .. zoom) or "")); self:Wait(zoom and 6000 or 4000) end  -- intest.sh needs seconds to see the line and take the frame: the scene must stay as it is
+-- intest.sh needs seconds to see the line, zoom and take the frame (PowerShell starts, compiles its helper): the scene must
+-- stay as it is until the frame is written. A fixed wait was too short at times – the frames showed the NEXT step (the
+-- merchant's trade window on the frame of his talk, nx_* 2026-10-29): intest.sh writes the name into ShadowSovereign_ack.txt
+-- once the frame (or the recording) is there, and the test waits for it (at most 20 s – without intest.sh it goes on).
+local ACK_FILE = "ShadowSovereign_ack.txt"
+function Ctx:Ack(name, ms)
+    local ok = self:Soon(function() local okf, a = pcall(Ext.LoadFile, ACK_FILE) return okf and a ~= nil and string.find(a, "^" .. name .. "%s") ~= nil end, ms or 20000)
+    if not ok then Out("  .. no frame acknowledgement for " .. name) end
+end
+function Ctx:Shot(name, zoom) pcall(Ext.SaveFile, ACK_FILE, ""); Out("SHOT " .. name .. (zoom and (" " .. zoom) or "")); self:Ack(name) self:Wait(500) end
+-- Camera turn in the background (a middle-mouse drag of dx px in N steps of ~16 ms; ~600 px is half a turn).
+function Ctx:Orbit(dx, steps) self.rots = (self.rots or 0) + 1; Out("ROT " .. self.rots .. "_" .. dx .. "_" .. (steps or 200)) end
+-- Video request (Nexus gifs, tools/nexusgif.sh): intest.sh records shots/rec_<name>.mp4 of the game window for `secs`
+-- seconds (ffmpeg gdigrab, zoom first like t:Shot). Returns once the recording runs: act right after the call.
+function Ctx:Rec(name, secs, zoom) pcall(Ext.SaveFile, ACK_FILE, ""); Out("REC " .. name .. " " .. secs .. (zoom and (" " .. zoom) or "")); self:Ack("rec_" .. name) self:Wait(300) end
 -- Events recorded during the test: { kind, a, b, c } (kinds: status, attacked, turn)
 function Ctx:Events(kind, filter)
     local n = 0
@@ -5357,5 +5371,322 @@ T.Add("guides_read", function(t)
         t:Click(BOOK_CLOSE[1], BOOK_CLOSE[2])
         t:Wait(3500)
         Osi.ItemRemove(book)
+    end
+end)
+
+-- ---------- Nexus description media (English game; tools/nexusshots3.sh for frames, tools/nexusgif.sh for gifs) ----------
+-- Frames shots/test_nxd_*.png, recordings shots/rec_<name>.mp4. The camera looks north on the SMTest beach: "the camera
+-- side" is south (-z), like lineup_shot.
+local NX_FACE = { 0, -1 }
+-- The save's hero has a Russian custom name, shown in English dialogs and the trade window: neither
+-- Osi.CharacterSetCustomName nor PlayerCustomData.Name changed it (2026-10-29) – the pictures crop it away.
+-- A cast that does not depend on memory slots or Source (t:Cast casts like the hotbar: a skill that does not fit the
+-- memory is not memorised and was refused, nx_gif_ult 2026-10-29).
+local function NxCast(t, skill, target)
+    local h = t:Host()
+    local before = t:Events("cast", function(e) return e[2] == h and e[3] == skill end)
+    Osi.CharacterResetCooldowns(h)
+    Osi.CharacterAddActionPoints(h, 20)
+    Osi.CharacterUseSkill(h, skill, target or h, 1, 1, 1)
+    return t:Check(t:Soon(function() return t:Events("cast", function(e) return e[2] == h and e[3] == skill end) > before end, 8000), skill .. " is cast")
+end
+-- Someone on the camera side to look at (everyone turns to the camera), taken off stage after.
+local function NxFaceCamera(t, list)
+    local h = t:Host()
+    local x, y, z = Osi.GetPosition(h)
+    local looker = t:Spawn("7212fd4c-a5ec-42ef-b637-9b1d72da5656", { dist = 0 })
+    Osi.TeleportToPosition(looker, x + NX_FACE[1] * 14, y, z + NX_FACE[2] * 14, "", 0, 0)
+    t:Wait(800)
+    for _, g in ipairs(list) do pcall(Osi.CharacterLookAt, g, looker, 1) end
+    t:Wait(1500)
+    Osi.SetOnStage(looker, 0)
+end
+local function NxReady(t, lvl, spotOverride)
+    local h = t:Host()
+    t:Level(lvl or 13)
+    if Osi.CharacterGetAbility(h, "Summoning") < 8 then Osi.CharacterAddAbility(h, "Summoning", 8 - Osi.CharacterGetAbility(h, "Summoning")) end
+    for _, s in ipairs({ "Target_SM_Arise", "Shout_SM_Eclipse", "Target_SM_ShadowCollapse", "Shout_SM_CallMerchant" }) do
+        if Osi.CharacterHasSkill(h, s) == 0 then Osi.CharacterAddSkill(h, s, 0) end
+    end
+    pcall(Osi.CharacterSetFightMode, h, 0, 1)
+    t:Dismiss()
+    SM.Vars().Shadows[h] = {}
+    -- a merchant called by nx_merchant stays while the hero stands near: not in the next scene
+    local m = SM.Vars().CalledMerchant
+    if m and SM.Exists(m) then pcall(Osi.SetOnStage, m, 0) pcall(Osi.RemoveTemporaryCharacter, m) end
+    SM.Vars().CalledMerchant = nil
+    -- the stage: clean sand 11 m west of the save's spot (no old blood, no nest, no tree over the hero)
+    local spot = spotOverride or T.NxSpot or { 476, -26 }
+    if Osi.GetRegion(h) == "RC_Main" then
+        local x, y, z = Osi.GetPosition(h)
+        if math.abs(x - spot[1]) + math.abs(z - spot[2]) > 1.5 then
+            local px, py, pz = Osi.FindValidPosition(spot[1], y, spot[2], 3.0, h)
+            Osi.TeleportToPosition(h, px or spot[1], py or y, pz or spot[2], "", 0, 0)
+            t:Wait(2500)
+        end
+    end
+end
+-- One shadow of the kind `want` from LINEUP's templates (a corpse 14 m east, off screen).
+local function NxRaise(t, want, templates)
+    local h = t:Host()
+    for _, tpl in ipairs(templates) do
+        local before = {}
+        for _, g in ipairs(SM.LiveShadows(h)) do before[g] = true end
+        local corpse = t:Spawn(tpl, { level = 13, dist = 14, angle = 0 })
+        Osi.CharacterDie(corpse, 0, "Physical", h)
+        t:Until(function() return Osi.CharacterIsDead(corpse) == 1 end, 4000, "corpse " .. want)
+        SM.DebugArise(h, corpse)
+        local new = t:Soon(function() for _, g in ipairs(SM.LiveShadows(h)) do if not before[g] then return g end end end, 5000)
+        local role = new and SM.ShadowRole(new)
+        pcall(Osi.SetOnStage, corpse, 0)
+        if new and role and role.Type == want then return new end
+        t:Note(want .. ": " .. tpl .. " gave " .. tostring(role and role.Type))
+        if new then SM.Unsummon(new) end
+    end
+end
+
+-- Kinds of shadows: each kind alone in front of the camera (the hero hidden), one frame each (nxd_kind_<KIND>).
+T.Add("nx_kinds", function(t)
+    local h = t:Host()
+    NxReady(t)
+    local x, y, z = Osi.GetPosition(h)
+    Osi.SetVisible(h, 0)
+    t:AtEnd(function() Osi.SetVisible(h, 1) end)
+    local n = 0
+    for _, entry in ipairs(LINEUP) do
+        local g = (T.NxKinds == nil or T.NxKinds[entry[1]] == true) and NxRaise(t, entry[1], entry[2])  -- T.NxKinds = { SPAWN = true }: only these
+        if g == false then n = n + 1 elseif t:Check(g ~= nil, entry[1] .. " shadow") then
+            local px, py, pz = Osi.FindValidPosition(x + NX_FACE[1] * 1.2, y, z + NX_FACE[2] * 1.2, 1.0, g)
+            Osi.TeleportToPosition(g, px or x, py or y, pz or z, "", 0, 0)
+            t:Wait(1200)
+            Osi.SetVisible(h, 0)  -- seen back on a frame once (2026-10-29)
+            NxFaceCamera(t, { g })
+            t:Shot("nxd_kind_" .. entry[1], entry[1] == "SPAWN" and -500 or 1500)  -- the void spawn is tall: out from the close camera of the shot before
+            n = n + 1
+            SM.DismissOne(h, g)
+            t:Wait(1500)
+        end
+    end
+    t:Check(n == 8, "eight kinds shot (" .. n .. ")")
+end)
+
+-- The army in battle: eight kinds against six enemies, frames at the shadows' casts (focus fire on one target).
+T.Add("nx_battle", function(t)
+    local h = t:Host()
+    NxReady(t)
+    for _, entry in ipairs(LINEUP) do NxRaise(t, entry[1], entry[2]) end
+    t:Wait(2000)
+    t:Check(#SM.LiveShadows(h) >= 7, "the army stands (" .. #SM.LiveShadows(h) .. ")")
+    t:Shot("nxd_bat_army")
+    NxBattle(t, "nxd_bat_", 3)
+end)
+
+-- «Muster the Army» with the Code in the greeting, the Code's window, the menu with the other code.
+T.Add("nx_muster", function(t)
+    local h = t:Host()
+    KeepCode(t)
+    ArmyOf(t, 4)
+    local ros = SM.Vars().Shadows[h]
+    SM.SetUstav(h, "free")
+    if #SM.LiveShadows(h) == 0 then SM.SummonOne(h, ros[1]) t:Wait(1500) end
+    SM.OpenArmyMenu(h); t:Wait(3500)
+    t:Shot("nxd_muster_free")
+    t:Wait(1500)
+    SM.ArmyMenuPick("SM_ArmyPick_2")
+    pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
+    t:Wait(2000)
+    t:Shot("nxd_muster_box")
+    t:Wait(6000)
+    AcceptBox(t)
+    t:Wait(2000)
+    pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
+    t:Wait(1500)
+    SM.OpenArmyMenu(h); t:Wait(3500)
+    t:Shot("nxd_muster_strict")
+    t:Wait(6000)
+    pcall(Osi.DialogRequestStopForDialog, "SM_ArmyMenu", h)
+end)
+
+-- Puts on all pieces of set `key` (rolled from the tier tables); returns the items (to take off and remove).
+local function NxWearSet(t, key)
+    for _, set in ipairs(SM.Sets) do
+        if set.Key == key then
+            local items = {}
+            for i, p in ipairs(set.Pieces) do items[i] = t:Gear(p) end
+            for _, it in ipairs(items) do t:Equip(it) end
+            return items
+        end
+    end
+    t:Need(false, "set " .. key)
+end
+local function NxDropSet(t, items)
+    local h = t:Host()
+    for _, it in ipairs(items or {}) do pcall(Osi.CharacterUnequipItem, h, it) end
+    t:Wait(1500)
+    for _, it in ipairs(items or {}) do pcall(Osi.ItemRemove, it) end
+end
+
+-- The four armour sets on the hero, one frame each (nxd_set_<KEY>).
+T.Add("nx_sets", function(t)
+    local h = t:Host()
+    NxReady(t, 16)
+    local was = StripArmour(h)
+    t:AtEnd(function() for _, it in ipairs(was) do pcall(Osi.CharacterEquipItem, h, it) end end)
+    t:Wait(1500)
+    for _, key in ipairs({ "DUSK", "CRIMSON", "SWARM", "SOVEREIGN" }) do
+        local items = NxWearSet(t, key)
+        t:Wait(3000)
+        NxFaceCamera(t, { h })
+        t:Shot("nxd_set_" .. key, 1300)
+        NxDropSet(t, items)
+    end
+end)
+
+-- A shadow merchant called out of the hero's shadow, his talk and his goods.
+-- T.NxTradeClick = { x, y }: the «show me your goods» answer in the English dialog (1600x900 client).
+T.Add("nx_merchant", function(t)
+    local h = t:Host()
+    NxReady(t)
+    NxCast(t, "Shout_SM_CallMerchant", h)
+    local m = t:Until(function() return SM.Vars().CalledMerchant end, 5000, "the merchant came")
+    t:Wait(2500)
+    local x, y, z = Osi.GetPosition(h)
+    Osi.TeleportToPosition(m, x + 1.4, y, z + NX_FACE[2] * 1.0, "", 0, 0)
+    t:Wait(1000)
+    NxFaceCamera(t, { m, h })
+    t:Shot("nxd_merchant", 1400)
+    local d0 = t:Events("dialog")
+    Osi.Proc_StartDialog(0, "SM_ShadowMerchant", m, h)
+    t:Until(function() return t:Events("dialog") > d0 end, 5000, "the merchant's talk opens")
+    t:Wait(2500)
+    t:Shot("nxd_merchant_dlg")
+    t:Wait(4000)
+    local c = T.NxTradeClick or { 560, 718 }  -- answer 1 «Show me what you have.» (answer 3 hands over a shard)
+    t:Click(c[1], c[2])
+    t:Wait(4000)
+    t:Shot("nxd_trade")
+    t:Wait(6000)
+end)
+
+-- Oddo the Chronicler and Sir Kael Orven beside the hero, then a fight with frames at their skills.
+T.Add("nx_unique", function(t)
+    local h = t:Host()
+    NxReady(t)
+    local recs = {}
+    local function find(u) for _, e in ipairs(SM.ArmyList(h)) do if e.Rec.Unique == u then return e end end end
+    local added = {}
+    for _, u in ipairs({ { "ODDO", SM.OddoTemplate, "oddo", "NECRO" }, { "KAEL", SM.KaelTemplate, "kael", "KNIGHT" } }) do
+        if find(u[1]) == nil then
+            local rec = { Template = u[2], Name = SM.T(u[3]), Level = SM.Level(h), Type = u[4], Elite = true, Unique = u[1] }
+            SM.AddToRoster(h, rec)
+            added[#added + 1] = rec
+        end
+        recs[u[1]] = find(u[1]).Rec
+    end
+    t:AtEnd(function() for _, rec in ipairs(added) do pcall(SM.Banish, h, rec) end end)
+    for _, rec in pairs(recs) do SM.SummonOne(h, rec, true) end
+    t:Wait(3000)
+    local oddo, kael = find("ODDO").Summon, find("KAEL").Summon
+    t:Need(oddo ~= nil and kael ~= nil, "Oddo and Kael on the field")
+    local x, y, z = Osi.GetPosition(h)
+    Osi.TeleportToPosition(oddo, x - 1.6, y, z + NX_FACE[2] * 0.8, "", 0, 0)
+    Osi.TeleportToPosition(kael, x + 1.6, y, z + NX_FACE[2] * 0.8, "", 0, 0)
+    t:Wait(1500)
+    NxFaceCamera(t, { oddo, kael, h })
+    t:Shot("nxd_unique", 1200)
+    -- each alone, close (the hero hidden, the other one back in the shadow for the frame)
+    Osi.SetVisible(h, 0)
+    t:AtEnd(function() Osi.SetVisible(h, 1) end)
+    for _, pair in ipairs({ { "ODDO", "KAEL" }, { "KAEL", "ODDO" } }) do
+        local one, other = find(pair[1]), find(pair[2])
+        if other.Summon then SM.DismissOne(h, other.Summon) end
+        t:Wait(1500)
+        one = find(pair[1])
+        if one.Summon == nil then SM.SummonOne(h, one.Rec, true) t:Wait(2500) one = find(pair[1]) end
+        if t:Check(one.Summon ~= nil, pair[1] .. " on the field") then
+            Osi.TeleportToPosition(one.Summon, x, y, z - NX_FACE[2] * 0.3, "", 0, 0)  -- a step behind the hidden hero: the whole figure above the health bar
+            t:Wait(1500)
+            NxFaceCamera(t, { one.Summon })
+            t:Shot("nxd_uq_" .. string.sub(pair[1], 1, 1) .. "_alone", 1500)
+        end
+        SM.SummonOne(h, other.Rec, true)
+        t:Wait(2500)
+    end
+    Osi.SetVisible(h, 1)
+    oddo, kael = find("ODDO").Summon, find("KAEL").Summon
+    t:Need(oddo ~= nil and kael ~= nil, "Oddo and Kael back on the field")
+    Osi.CharacterSetHitpointsPercentage(h, 45)
+    local enemies = {}
+    for i = 1, 5 do enemies[i] = t:Spawn(i % 2 == 0 and "04866ad8-3d06-444c-8596-6bb609de0e50" or "7212fd4c-a5ec-42ef-b637-9b1d72da5656", { level = 13, dist = 8, angle = 90 + (i - 3) * 15, faction = "Evil NPC" }) end
+    cur.castShots = { prefix = "nxd_uq_", [oddo] = true, [kael] = true }
+    t.turnWait = 300000
+    t:Fight(enemies[1], 3, function(t) end)
+    cur.castShots = nil
+end)
+
+-- Gif: Bind Shadow – a shadow rises from a corpse.
+T.Add("nx_gif_bind", function(t)
+    local h = t:Host()
+    NxReady(t, 13, { 471, -21 })  -- the corpse leaves blood: not on the main stage
+    -- the camera of this save is turned ~80° from the map axes: angle 60 rose behind the hero, -100 is to the right of him
+    local corpse = t:Spawn("236e2630-fbc0-4d76-b0e7-93436dded5e9", { level = 13, dist = 2.6, angle = -100 })
+    Osi.CharacterDie(corpse, 0, "Physical", "NULL_00000000-0000-0000-0000-000000000000")
+    t:Until(function() return Osi.CharacterIsDead(corpse) == 1 end, 4000, "corpse")
+    t:Wait(3500)
+    Osi.CharacterLookAt(h, corpse, 1)
+    t:Wait(1000)
+    t:Rec("bind", 9, 1100)
+    t:Wait(500)
+    NxCast(t, "Target_SM_Arise", corpse)
+    t:Check(t:Soon(function() return #SM.LiveShadows(h) > 0 end, 6000), "a shadow rose")
+    t:Wait(6000)
+end)
+
+-- Gifs: Shadow Collapse on a group of enemies (turn 1), Eclipse (turn 2).
+T.Add("nx_gif_ult", function(t)
+    local h = t:Host()
+    NxReady(t)
+    ArmyOf(t, 4)
+    t:Wait(1500)
+    local enemies = {}
+    for i = 1, 6 do
+        enemies[i] = t:Spawn(i % 2 == 0 and "04866ad8-3d06-444c-8596-6bb609de0e50" or "7212fd4c-a5ec-42ef-b637-9b1d72da5656",
+            { level = 13, dist = 6 + (i % 3) * 1.2, angle = 90 + (i - 3.5) * 9, faction = "Evil NPC", immortal = true })
+    end
+    t.turnWait = 300000
+    local turn = 0
+    t:Fight(enemies[3], 2, function(t)
+        turn = turn + 1
+        if turn == 1 then
+            t:Rec("collapse", 9, -400)
+            t:Wait(800)
+            NxCast(t, "Target_SM_ShadowCollapse", enemies[3])
+            t:Wait(5000)
+        else
+            t:Rec("eclipse", 13, -400)  -- the night falls ~7 s after the cast
+            t:Wait(800)
+            NxCast(t, "Shout_SM_Eclipse", h)
+            t:Wait(11000)
+        end
+    end)
+    t:Check(turn == 2, "two hero turns (" .. turn .. ")")
+    for _, e in ipairs(enemies) do pcall(Osi.CharacterSetImmortal, e, 0) pcall(Osi.SetOnStage, e, 0) end
+end)
+
+-- Gif: the full set aura, camera close (Shadow Sovereign, then Crimson Knight).
+T.Add("nx_gif_aura", function(t)
+    local h = t:Host()
+    NxReady(t, 16)
+    local was = StripArmour(h)
+    t:AtEnd(function() for _, it in ipairs(was) do pcall(Osi.CharacterEquipItem, h, it) end end)
+    t:Wait(1500)
+    for _, key in ipairs({ "SOVEREIGN", "CRIMSON" }) do
+        local items = NxWearSet(t, key)
+        t:Wait(3000)
+        NxFaceCamera(t, { h })
+        t:Rec(key == "SOVEREIGN" and "aura_sovereign" or "aura_crimson", 8, 1700)
+        t:Orbit(360, 260)  -- a slow quarter turn around the hero while recording
+        t:Wait(8500)
+        NxDropSet(t, items)
     end
 end)

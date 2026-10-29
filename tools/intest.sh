@@ -25,7 +25,20 @@ running() { tasklist | grep -qi EoCApp; }
 shoot() { SO=$(ps1 tools/shot.ps1 "shots/test_$1.png" -Scale "${SHOT_SCALE:-0.5}" 2>&1) && return 0
   SHOTFAIL="$SHOTFAIL  FAIL shot $1: $(echo "$SO" | tr -d '\r' | tail -1)
 "; }
+# t:Shot / t:Rec wait for this: the frame is written, the recording runs (Tests.lua Ctx:Ack)
+ack() { printf '%s\n' "$1" > "$OD/ShadowSovereign_ack.txt"; }
 send() { printf '%s\n' "$1" > "$OD/ShadowSovereign_cmd.txt"; }
+# t:Rec(name, secs): ffmpeg records the game window's client area (on screen, window in front) to shots/rec_<name>.mp4
+# in the background; tools/nexusgif.sh makes the gif. FFMPEG – path to ffmpeg.exe.
+FFMPEG=${FFMPEG:-/c/Users/Daniil/ffmpeg/bin/ffmpeg.exe}
+record() { RR=$(ps1 tools/gamerect.ps1 | tr -d '\r'); RX=$(echo "$RR" | cut -d' ' -f1); RY=$(echo "$RR" | cut -d' ' -f2)
+  RW=$(echo "$RR" | cut -d' ' -f3); RH=$(echo "$RR" | cut -d' ' -f4)
+  [ -n "$RH" ] || { SHOTFAIL="$SHOTFAIL  FAIL rec $1: no game window ($RR)
+"; return; }
+  rm -f "shots/rec_$1.mp4"
+  "$FFMPEG" -nostdin -y -loglevel error -f gdigrab -framerate 15 -draw_mouse 0 -offset_x "$RX" -offset_y "$RY" \
+    -video_size "${RW}x${RH}" -t "$2" -i desktop -c:v libx264 -preset ultrafast -crf 14 -pix_fmt yuv420p \
+    "shots/rec_$1.mp4" </dev/null >"logs/rec_$1.txt" 2>&1 & }
 
 if [ -n "$BUILD" ]; then
   taskkill //IM EoCApp.exe //F >/dev/null 2>&1; sleep 3
@@ -56,16 +69,25 @@ FAILED=0
 for name in "$@"; do
   rm -f "$RES"
   send "test $name"
-  START=$(date +%s); SHOTS=""; CLICKS=""; SHOTFAIL=""; LSIZE=$(stat -c %s "$LOG" 2>/dev/null || echo 0); LCHG=$START
+  START=$(date +%s); SHOTS=""; RECS=""; CLICKS=""; SHOTFAIL=""; LSIZE=$(stat -c %s "$LOG" 2>/dev/null || echo 0); LCHG=$START
   while :; do
     sleep 1
     if [ -f "$RES" ]; then
       for s in $(grep -a "^SHOT " "$RES" | cut -d' ' -f2); do
-        case " $SHOTS " in *" $s "*) ;; *) SHOTS="$SHOTS $s"; ZW=$(grep -a "^SHOT $s " "$RES" | head -1 | cut -d' ' -f3); ZW=${ZW:-$SHOT_ZOOM}; [ -n "$ZW" ] && zoom; shoot "$s" ;; esac
+        case " $SHOTS " in *" $s "*) ;; *) SHOTS="$SHOTS $s"; ZW=$(grep -a "^SHOT $s " "$RES" | head -1 | cut -d' ' -f3); ZW=${ZW:-$SHOT_ZOOM}; [ -n "$ZW" ] && zoom; shoot "$s"; ack "$s" ;; esac
+      done
+      for r in $(grep -a "^REC " "$RES" | cut -d' ' -f2); do
+        case " $RECS " in *" $r "*) ;; *) RECS="$RECS $r"; RL=$(grep -a "^REC $r " "$RES" | head -1 | tr -d '\r')
+          ZW=$(echo "$RL" | cut -d' ' -f4); ZW=${ZW:-$SHOT_ZOOM}; [ -n "$ZW" ] && zoom; record "$r" "$(echo "$RL" | cut -d' ' -f3)"; sleep 0.5; ack "rec_$r" ;; esac
       done
       # t:Click: accept a message box (Lua cannot close it); "CLICK n_x_y", each line once
       for c in $(grep -a "^CLICK " "$RES" | cut -d' ' -f2 | tr -d '\r'); do
         xy=${c#*_}; case " $CLICKS " in *" $c "*) ;; *) CLICKS="$CLICKS $c"; ps1 tools/drive.ps1 focus "click ${xy%_*} ${xy#*_}" >/dev/null 2>&1 ;; esac
+      done
+      # t:Orbit: a slow camera turn in the background (gifs), "ROT n_dx_steps"; the cursor goes back to the minimap
+      for c in $(grep -a "^ROT " "$RES" | cut -d' ' -f2 | tr -d '\r'); do
+        ds=${c#*_}; case " $CLICKS " in *" r$c "*) ;; *) CLICKS="$CLICKS r$c"
+          (ps1 tools/camrot.ps1 -Dx "${ds%_*}" -Steps "${ds#*_}" >/dev/null 2>&1; ps1 tools/gamerect.ps1 >/dev/null 2>&1) & ;; esac
       done
       grep -aq "^END $name " "$RES" && break
     fi

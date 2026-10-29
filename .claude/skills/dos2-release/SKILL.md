@@ -19,7 +19,7 @@ cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch && sh tools/release.sh 1.5.1
 Делает: VERSION в build.js, дату в CHANGELOG, сборку с тестами (стоп при ошибке), `downloads/nexus/ShadowSovereign-X.Y.Z.zip`,
 коммит, тег, push, GitHub release с текстом из CHANGELOG. Потом – `dos2-handoff` «Сдать».
 
-## Тексты для Nexus (выдать пользователю, публикует он сам)
+## Тексты для Nexus (выдать пользователю, публикует он сам) – ВСЕ тексты целиком блоками кода в чате, не ссылками на файлы (замечание пользователя 2026-10-29)
 Писать по-английски, коротко, по CHANGELOG версии:
 1. **Описание файла** (Files → новый файл, версия X.Y.Z, категория Main): 1–2 строки + «Requires Script Extender».
 2. **Logs** (вкладка Logs → версия X.Y.Z): маркированный список изменений.

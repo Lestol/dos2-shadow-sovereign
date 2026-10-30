@@ -61,6 +61,7 @@ description: Кадры из игры для страницы Nexus мода Sha
   `ZOOM_STEP=25` (колесо по 25: одно движение 90+ прыгает до упора); у Eclipse камера со своим зумом отпрыгивает
   через ~0,6 с каста – его пишем без зума и обрезаем кропом. Тонкие баннеры 1200×90 – `SmallBanner`, витрина – `TopCover`.
   `ONLY="gif_bind2" sh tools/nexusgif.sh gif` – перегнать только эти.
+- **Справочник навыков:** `node tools/skillsheet.js out.html` (шаблон `tools/skillsheet.html`, данные из stats/en.json/иконок) → публикация Artifact по url https://claude.ai/artifact/KjvnjBTTKy5PQedKsZ9r9A (ссылка та же, описание не трогать). Числа урона – оценка.
 - **Текст:** `node tools/nexusdesc.js` – `nexus/description_media.bbcode` + `nexus/media_urls.json` (имя → URL, заполняет
   пользователь после загрузки в Images мода) → `nexus/description_media_filled.bbcode`; нет URL – предупреждение, строка
   с [img] выкидывается.

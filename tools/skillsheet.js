@@ -1,6 +1,7 @@
 // Skill sheet for the web reference: every Sovereign skill (order of the Skills section of the Nexus
 // description) as JSON with ru/en names, final descriptions, costs and the painted 64x64 icon as a data URL.
-// node tools/skillsheet.js [out.json]   (default: stdout). Reads only sources: stats, en.json, BOOK_LIST, src/Icons.
+// node tools/skillsheet.js [out.json|out.html]   (default: stdout; .html = page from tools/skillsheet.html, published as the
+// Artifact https://claude.ai/artifact/KjvnjBTTKy5PQedKsZ9r9A linked from the Nexus description). Reads only sources: stats, en.json, BOOK_LIST, src/Icons.
 // [1] (Damage) is filled with the expected damage at the level the book opens (vanilla AverageLevelDamge formula).
 const fs = require('fs');
 const path = require('path');
@@ -116,6 +117,10 @@ for (const s of out) {
   if (!s.level) errs.push(`${s.id}: no book level`);
 }
 const json = JSON.stringify(out, null, 1);
-if (process.argv[2]) fs.writeFileSync(process.argv[2], json, 'utf8'); else process.stdout.write(json + '\n');
+const outFile = process.argv[2];
+if (outFile && /\.html$/i.test(outFile)) {
+  const tpl = fs.readFileSync(path.join(__dirname, 'skillsheet.html'), 'utf8');
+  fs.writeFileSync(outFile, tpl.replace('__DATA__', () => JSON.stringify(out).replace(/<\//g, '<\\/')), 'utf8');
+} else if (outFile) fs.writeFileSync(outFile, json, 'utf8'); else process.stdout.write(json + '\n');
 console.error(`skills: ${out.length}, icons: ${out.filter((s) => s.icon).length}, missing icons: ${out.filter((s) => !s.icon).map((s) => s.id).join(', ') || 'none'}`);
 if (errs.length) { console.error(errs.join('\n')); process.exit(1); }

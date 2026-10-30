@@ -10,7 +10,7 @@ NEXUS=${NEXUS:-https://www.nexusmods.com/divinityoriginalsin2definitiveedition/m
 win() { cygpath -w "$1" 2>/dev/null || echo "$1"; }
 cd "$ROOT"
 node tools/skillsheet.js "$(win "$W/skills.html")"
-for p in item:items shadow:bestiary; do
+for p in item:items shadow:bestiary guide:guide change:changelog; do
   s=${p%%:*}; o=${p##*:}
   [ -f "tools/${s}sheet.js" ] && node "tools/${s}sheet.js" "$(win "$W/$o.html")"
 done

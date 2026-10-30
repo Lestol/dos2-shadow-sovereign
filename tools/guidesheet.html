@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shadow Sovereign Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+SC:wght@600;700&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap">
+<script src="nav.js" defer></script>
+<style>
+/* Layout: the four guide books of the Silent Host as one long read – contents, first steps, then book by book */
+:root{
+  --bg:#120e19; --panel:#1b1525; --panel2:#231b30; --line:#3a2e4c;
+  --fg:#e9e2f2; --muted:#a99cba; --gold:#d8b36a; --violet:#b57dff;
+  --display:"Cinzel","Cormorant SC",Georgia,"Times New Roman",serif;
+  --body:"Alegreya Sans","Segoe UI",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:17px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px;overflow-wrap:anywhere}
+.wrap{max-width:900px;margin:0 auto}
+.ssnav{max-width:900px!important}
+header.hero{padding-block:28px 20px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+.eyebrow{font-family:var(--display);color:var(--gold);letter-spacing:.18em;text-transform:uppercase;font-size:12px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,5vw,46px);line-height:1.1;margin:0;letter-spacing:.04em;text-wrap:balance}
+.lede{color:var(--muted);max-width:64ch;margin:0}
+.lang{display:flex;gap:6px;margin-top:6px}
+button.chip{font:inherit;font-size:14px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer}
+button.chip[aria-pressed="true"]{color:var(--bg);background:var(--gold);border-color:var(--gold);font-weight:700}
+button:focus-visible,a:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+nav.toc{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 18px}
+nav.toc h2{margin:0 0 8px;font-family:var(--display);font-size:15px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+nav.toc ol{margin:0;padding-left:1.3em;display:grid;gap:4px}
+nav.toc a{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
+nav.toc a:hover{color:var(--gold);border-bottom-color:var(--gold)}
+nav.toc ol ol{padding-left:1.1em;margin:4px 0 6px;display:flex;flex-wrap:wrap;gap:2px 14px;list-style:none;font-size:14px}
+nav.toc ol ol a{color:var(--muted);border-bottom:0}
+section.book{padding-top:34px}
+section.book>h2{font-family:var(--display);font-size:clamp(22px,4vw,28px);margin:0 0 6px;color:var(--gold);letter-spacing:.05em}
+.intro{margin:0 0 16px;color:var(--muted);font-style:italic}
+.part{border-left:3px solid var(--line);padding:4px 0 4px 16px;margin:0 0 18px}
+.part h3{margin:0 0 4px;font-family:var(--display);font-size:16px;letter-spacing:.08em;color:var(--fg)}
+.part h3 small{font-family:var(--body);font-size:14px;letter-spacing:0;color:var(--muted);font-weight:400;margin-left:6px}
+.part p{margin:0 0 6px}
+.part ul{margin:0;padding-left:1.2em;display:grid;gap:4px}
+.part b{color:var(--gold);font-weight:700}
+.see{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0}
+.see a{font-size:15px;color:var(--gold);text-decoration:none;border:1px solid var(--line);border-radius:4px;padding:5px 10px;background:var(--panel)}
+.see a:hover{border-color:var(--gold)}
+ol.first{margin:0;padding:0;list-style:none;counter-reset:f;display:grid;gap:10px}
+ol.first li{counter-increment:f;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 14px 10px 48px;position:relative}
+ol.first li::before{content:counter(f);position:absolute;left:14px;top:9px;font-family:var(--display);font-weight:700;color:var(--gold);font-size:18px}
+.top{display:inline-block;margin-top:2px;font-size:14px;color:var(--muted);text-decoration:none}
+.top:hover{color:var(--gold)}
+footer{margin-top:40px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+footer p{margin:0}
+html[lang="ru"] :is(h1,h2,h3,.eyebrow){font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero" id="top">
+  <div class="eyebrow" id="eyebrow"></div>
+  <h1 id="h1"></h1>
+  <p class="lede" id="lede"></p>
+  <div class="lang" id="lang"></div>
+</header>
+<nav class="toc" id="toc" aria-labelledby="toch"></nav>
+<main id="list"></main>
+<footer id="foot"></footer>
+</div>
+<script>
+const D = __DATA__;
+const T = {
+  en:{eyebrow:"Shadow Sovereign · DOS2 Definitive Edition",h1:"Guide of the Silent Host",
+    lede:"The four guide books every Sovereign gets in the game, on one page: binding and the host, orders, skills and breaking armour, gear and merchants.",
+    toc:"Contents",first:"First steps",see:"See also",top:"Back to top",
+    foot:"The text comes from the mod's guide books (version 1.5.9). The game shows the same books in your inventory and at every Shadow Merchant."},
+  ru:{eyebrow:"Повелитель Теней · DOS2 Definitive Edition",h1:"Наставления Безмолвной рати",
+    lede:"Четыре книги-наставления, которые каждый Повелитель получает в игре, на одной странице: пленение и войско, приказы, навыки и ломание брони, снаряжение и торговцы.",
+    toc:"Содержание",first:"Первые шаги",see:"См. также",top:"Наверх",
+    foot:"Текст взят из книг-наставлений мода (версия 1.5.9). Те же книги лежат в инвентаре и продаются у каждого теневого торговца."}
+};
+let lang="en";
+try{const s=localStorage.getItem("ss_lang");if(s==="ru"||s==="en")lang=s}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// book texts keep only <b>/<i>: escape everything, then give those two back
+const rich=s=>esc(s).replace(/&lt;(\/?[bi])&gt;/g,"<$1>");
+function chip(l){const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=l.toUpperCase();b.setAttribute("aria-pressed",lang===l);
+  b.onclick=()=>{lang=l;try{localStorage.setItem("ss_lang",l)}catch(e){}render()};return b}
+const pid=(b,i)=>`${b.id}-${i+1}`;
+function render(){
+  const t=T[lang];document.documentElement.lang=lang;
+  $("eyebrow").textContent=t.eyebrow;$("h1").textContent=t.h1;$("lede").textContent=t.lede;$("foot").innerHTML=`<p>${esc(t.foot)}</p>`;
+  $("lang").replaceChildren(chip("en"),chip("ru"));
+  $("toc").innerHTML=`<h2 id="toch">${t.toc}</h2><ol><li><a href="#first">${t.first}</a></li>${D.books.map(b=>
+    `<li><a href="#${b.id}">${esc(b.title[lang])}</a><ol>${b[lang].sections.map((s,i)=>`<li><a href="#${pid(b,i)}">${esc(s.title)}</a></li>`).join("")}</ol></li>`).join("")}</ol>`;
+  let html=`<section class="book" id="first"><h2>${t.first}</h2><ol class="first">${D.first.map(f=>`<li>${esc(f[lang])}</li>`).join("")}</ol></section>`;
+  for(const b of D.books){const B=b[lang];
+    html+=`<section class="book" id="${b.id}"><h2>${esc(b.title[lang])}</h2><p class="intro">${rich(B.intro)}</p>`+
+      B.sections.map((s,i)=>`<div class="part" id="${pid(b,i)}"><h3>${esc(s.title)}${s.note?`<small>${esc(s.note)}</small>`:""}</h3>`+
+        s.paras.map(p=>`<p>${rich(p)}</p>`).join("")+(s.list.length?`<ul>${s.list.map(x=>`<li>${rich(x)}</li>`).join("")}</ul>`:"")+`</div>`).join("")+
+      `<div class="see"><span class="intro" style="margin:0;align-self:center">${t.see}:</span>${b.see.map(s=>`<a href="${s.href}">${esc(s[lang])}</a>`).join("")}</div>`+
+      `<a class="top" href="#top">↑ ${t.top}</a></section>`;
+  }
+  $("list").innerHTML=html;
+}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shadow Sovereign Changelog</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+SC:wght@600;700&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap">
+<script src="nav.js" defer></script>
+<style>
+/* Layout: a chronicle – the release in progress on top, then one card per version, newest first */
+:root{
+  --bg:#120e19; --panel:#1b1525; --panel2:#231b30; --line:#3a2e4c;
+  --fg:#e9e2f2; --muted:#a99cba; --gold:#d8b36a; --violet:#b57dff; --green:#7ad19a; --crimson:#ff8a8a; --ink:#7fb1ff;
+  --display:"Cinzel","Cormorant SC",Georgia,"Times New Roman",serif;
+  --body:"Alegreya Sans","Segoe UI",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px;overflow-wrap:anywhere}
+.wrap{max-width:900px;margin:0 auto}
+.ssnav{max-width:900px!important}
+header.hero{padding-block:28px 20px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+.eyebrow{font-family:var(--display);color:var(--gold);letter-spacing:.18em;text-transform:uppercase;font-size:12px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,5vw,46px);line-height:1.1;margin:0;letter-spacing:.04em;text-wrap:balance}
+.lede{color:var(--muted);max-width:64ch;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding-block:12px;border-bottom:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.lang{margin-left:auto}
+button.chip{font:inherit;font-size:14px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer}
+button.chip[aria-pressed="true"]{color:var(--bg);background:var(--gold);border-color:var(--gold);font-weight:700}
+button:focus-visible,a:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.next{margin-top:22px;background:var(--panel2);border:1px dashed var(--gold);border-radius:6px;padding:14px 18px;display:grid;gap:8px}
+.next h2{margin:0;font-family:var(--display);font-size:19px;color:var(--gold);letter-spacing:.05em}
+.next p{margin:0;color:var(--muted)}
+.meter{display:flex;gap:6px}
+.meter i{flex:1;height:8px;border-radius:2px;background:var(--line)}
+.meter i.on{background:var(--gold)}
+main{display:grid;gap:14px;padding-top:22px}
+article.ver{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 18px}
+.vh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:8px}
+.vh h2{margin:0;font-family:var(--display);font-size:22px;letter-spacing:.04em}
+.vh time{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.vh .latest{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--bg);background:var(--gold);border-radius:3px;padding:1px 7px}
+ul.items{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+ul.items li{display:grid;grid-template-columns:86px 1fr;gap:10px;align-items:start}
+.k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;border:1px solid;border-radius:3px;padding:2px 0;text-align:center;margin-top:2px}
+.k.new{color:var(--green)}.k.change{color:var(--ink)}.k.balance{color:var(--gold)}.k.fix{color:var(--crimson)}
+.empty{color:var(--muted);padding:30px 0;text-align:center}
+footer{margin-top:40px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+footer p{margin:0}
+@media (max-width:480px){ul.items li{grid-template-columns:1fr;gap:3px}.k{justify-self:start;padding:1px 7px}.lang{margin-left:0}}
+html[lang="ru"] :is(h1,h2,h3,.eyebrow){font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <div class="eyebrow" id="eyebrow"></div>
+  <h1 id="h1"></h1>
+  <p class="lede" id="lede"></p>
+</header>
+<div class="bar" role="toolbar">
+  <div class="chips" id="kinds"></div>
+  <div class="chips lang" id="lang"></div>
+</div>
+<section class="next" id="next" aria-labelledby="nexth"></section>
+<main id="list"></main>
+<footer id="foot"></footer>
+</div>
+<script>
+const D = __DATA__;
+const T = {
+  en:{eyebrow:"Shadow Sovereign · DOS2 Definitive Edition",h1:"Chronicle of Versions",
+    lede:"What changed in each version of the mod, newest first.",
+    kinds:{all:"All",new:"New",change:"Changed",balance:"Balance",fix:"Fixed"},
+    next:v=>`In the works: ${v}`,
+    ready:(n,m)=>`${n} of ${m} changes ready. A new version comes out when ${m} are done.`,
+    none:"Nothing ready yet – watch for news on Nexus.",latest:"latest",empty:"No changes of this kind.",
+    foot:"Full logs for every file are also on the Nexus page of the mod (Logs tab)."},
+  ru:{eyebrow:"Повелитель Теней · DOS2 Definitive Edition",h1:"Летопись версий",
+    lede:"Что менялось в каждой версии мода, сначала новые.",
+    kinds:{all:"Все",new:"Новое",change:"Изменено",balance:"Баланс",fix:"Исправлено"},
+    next:v=>`В работе: ${v}`,
+    ready:(n,m)=>`Готово изменений: ${n} из ${m}. Новая версия выходит, когда готовы все ${m}.`,
+    none:"Пока ничего не готово – следите за новостями на Nexus.",latest:"последняя",empty:"Изменений такого вида нет.",
+    foot:"Полные списки изменений к каждому файлу есть и на странице мода на Nexus (вкладка Logs)."}
+};
+let lang="en",kind="all";
+try{const s=localStorage.getItem("ss_lang");if(s==="ru"||s==="en")lang=s}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function chip(label,pressed,on){const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=label;b.setAttribute("aria-pressed",pressed);b.onclick=on;return b}
+function setLang(l){lang=l;try{localStorage.setItem("ss_lang",l)}catch(e){}render()}
+function render(){
+  const t=T[lang];document.documentElement.lang=lang;
+  $("eyebrow").textContent=t.eyebrow;$("h1").textContent=t.h1;$("lede").textContent=t.lede;$("foot").innerHTML=`<p>${esc(t.foot)}</p>`;
+  $("kinds").replaceChildren(...Object.keys(t.kinds).map(k=>chip(t.kinds[k],kind===k,()=>{kind=k;render()})));
+  $("lang").replaceChildren(chip("EN",lang==="en",()=>setLang("en")),chip("RU",lang==="ru",()=>setLang("ru")));
+  const n=D.next;
+  $("next").hidden=!n;
+  if(n)$("next").innerHTML=`<h2 id="nexth">${esc(t.next(n.v))}</h2><div class="meter" role="img" aria-label="${n.done} / ${n.of}">${Array.from({length:n.of},(_,i)=>`<i${i<n.done?' class="on"':""}></i>`).join("")}</div><p>${esc(n.done?t.ready(n.done,n.of):t.none)}</p>`;
+  const html=D.versions.map((v,i)=>{const items=v.items.filter(it=>kind==="all"||it.k===kind);if(!items.length)return "";
+    return `<article class="ver" id="v${v.v}"><div class="vh"><h2>${esc(v.v)}</h2>${v.date?`<time datetime="${v.date}">${v.date}</time>`:""}${i===0?`<span class="latest">${t.latest}</span>`:""}</div>`+
+      `<ul class="items">${items.map(it=>`<li><span class="k ${it.k}">${t.kinds[it.k]}</span><span>${esc(it[lang])}</span></li>`).join("")}</ul></article>`}).join("");
+  $("list").innerHTML=html||`<p class="empty">${t.empty}</p>`;
+}
+render();
+</script>
+</body>
+</html>

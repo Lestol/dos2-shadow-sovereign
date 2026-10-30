@@ -110,7 +110,7 @@ if (out.length !== 29) errs.push(`${out.length} skills, expected 29`);
 for (const s of out) {
   for (const l of ['ru', 'en']) {
     if (!s.name[l] || !s.desc[l]) errs.push(`${s.id}: no ${l} text`);
-    if (/2014/.test(s.name[l] + s.desc[l])) errs.push(`${s.id}: em dash (${l})`);
+    if ((s.name[l] + s.desc[l]).includes(String.fromCharCode(0x2014))) errs.push(`${s.id}: em dash (${l})`);
     if (/\[\d\]|<|>/.test(s.desc[l])) errs.push(`${s.id}: placeholder/tag left (${l})`);
   }
   if (/\b(he|his|him)\b/i.test(s.name.en + ' ' + s.desc.en)) errs.push(`${s.id}: he/his/him in en`);

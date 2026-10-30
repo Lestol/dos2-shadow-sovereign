@@ -15,6 +15,7 @@ for p in item:items shadow:bestiary; do
   [ -f "tools/${s}sheet.js" ] && node "tools/${s}sheet.js" "$(win "$W/$o.html")"
 done
 sed "s#__NEXUS__#$NEXUS#g" tools/pagesindex.html > "$W/index.html"
+cp tools/pagesnav.js "$W/nav.js"
 : > "$W/.nojekyll"
 cd "$W"
 git add -A

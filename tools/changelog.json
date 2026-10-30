@@ -1,5 +1,6 @@
 {
- "_about": "Player-facing version history for changelog.html (tools/changesheet.js). Dates come from CHANGELOG.md; every version there needs an entry here. k: new | change | balance | fix. On release: add the version on top (ru + en, nothing internal: no tests, tools, IDs).",
+ "_about": "Player-facing version history for changelog.html (tools/changesheet.js). Dates come from CHANGELOG.md; every version there needs an entry here. k: new | change | balance | fix. next: the release in progress, one item per task in the HANDOFF score. On release: next.items move on top of versions as the new version (ru + en, nothing internal: no tests, tools, IDs), next goes to the following version.",
+ "next": {"v": "1.6.0", "items": []},
  "versions": [
   {"v": "1.5.9", "items": [
    {"k": "new", "ru": "«Устав» в «Смотре войска». «Вольный» оставляет всё как прежде. «Строгий» даёт элите и теням боссов больший вес в войске, направляет вражеских боссов на Повелителя и бережёт сильные приёмы теней до Метки или «Раскола брони». Новые игры начинаются со «Строгого», старые сейвы остаются «Вольными».",

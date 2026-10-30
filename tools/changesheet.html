@@ -100,7 +100,8 @@ function render(){
   $("lang").replaceChildren(chip("EN",lang==="en",()=>setLang("en")),chip("RU",lang==="ru",()=>setLang("ru")));
   const n=D.next;
   $("next").hidden=!n;
-  if(n)$("next").innerHTML=`<h2 id="nexth">${esc(t.next(n.v))}</h2><div class="meter" role="img" aria-label="${n.done} / ${n.of}">${Array.from({length:n.of},(_,i)=>`<i${i<n.done?' class="on"':""}></i>`).join("")}</div><p>${esc(n.done?t.ready(n.done,n.of):t.none)}</p>`;
+  if(n)$("next").innerHTML=`<h2 id="nexth">${esc(t.next(n.v))}</h2><div class="meter" role="img" aria-label="${n.done} / ${n.of}">${Array.from({length:n.of},(_,i)=>`<i${i<n.done?' class="on"':""}></i>`).join("")}</div><p>${esc(n.done?t.ready(n.done,n.of):t.none)}</p>`+
+    ((n.items||[]).length?`<ul class="items">${n.items.map(it=>`<li><span class="k ${it.k}">${t.kinds[it.k]}</span><span>${esc(it[lang])}</span></li>`).join("")}</ul>`:"");
   const html=D.versions.map((v,i)=>{const items=v.items.filter(it=>kind==="all"||it.k===kind);if(!items.length)return "";
     return `<article class="ver" id="v${v.v}"><div class="vh"><h2>${esc(v.v)}</h2>${v.date?`<time datetime="${v.date}">${v.date}</time>`:""}${i===0?`<span class="latest">${t.latest}</span>`:""}</div>`+
       `<ul class="items">${items.map(it=>`<li><span class="k ${it.k}">${t.kinds[it.k]}</span><span>${esc(it[lang])}</span></li>`).join("")}</ul></article>`}).join("");

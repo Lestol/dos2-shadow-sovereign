@@ -24,6 +24,8 @@ cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch && git pull -q; git status --short
    - законченное – удалять: оно уже в CHANGELOG (для игрока) и MODLOG (грабли).
 2. `CHANGELOG.md` – заметное игроку (раздел `[Unreleased]` до релиза). `MODLOG.md` – грабли движка/инструментов.
    Постоянные правила – в `CLAUDE.md`.
+   Задача засчитана в счёт релиза → пункт для игроков в `tools/changelog.json` `next.items` (`k`: new/change/balance/fix,
+   ru и en, без внутреннего, без «—», без he/his/him о Повелителе), затем `sh tools/pages.sh` (changesheet.js падает, если пунктов ≠ счёт).
 3. Коммит и push (почта и подпись – обязательно):
 ```bash
 git add -A && git -c user.email=100094002+Lestol@users.noreply.github.com commit -qm "<что сделано>

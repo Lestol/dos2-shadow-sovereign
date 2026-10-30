@@ -14,7 +14,7 @@ _Обновлено: 2026-10-27 (баг Nexus: тени застревают в 
 
 ## В процессе
 - Описание Nexus с медиа опубликовано пользователем 2026-10-30 (25 картинок, ссылки в nexus/media_urls.json, текст nexus/description_media_filled.bbcode; правка: description_media.bbcode → node tools/nexusdesc.js).
-- Сайт для игроков на GitHub Pages: https://lestol.github.io/shadow-sovereign/ (публичный репо Lestol/shadow-sovereign, только готовые html). Обновить все страницы: `sh tools/pages.sh`. Старая страница навыков на claude.ai (KjvnjBTTKy5PQedKsZ9r9A) – заменить ссылку в описании Nexus на Pages, потом можно удалить по решению пользователя.
+- Сайт для игроков на GitHub Pages: https://lestol.github.io/shadow-sovereign/ (публичный репо Lestol/shadow-sovereign, только готовые html). Обновить все страницы: `sh tools/pages.sh`. Описание Nexus ссылается на сайт; старая страница на claude.ai удалена 2026-10-30. Шрифты: Cinzel (en) + Forum (кириллица), текст Alegreya Sans.
 - hill_fight (редкий A>B>A) не повторился в 4 прогонах; вернётся – разбор по логу AI PATHS/HOLD (MODLOG 2026-10-25).
 
 ## Следующие шаги

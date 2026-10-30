@@ -5829,3 +5829,370 @@ T.Add("nx_gif_ult2", function(t)
     t:Check(turn == 2, "two hero turns (" .. turn .. ")")
     for _, e in ipairs(enemies) do pcall(Osi.CharacterSetImmortal, e, 0) pcall(Osi.SetOnStage, e, 0) end
 end)
+
+-- ---------- trailer v2 (docs/TRAILER.md, 60 s): scenes A–F in the graveyard yard T.NxDark, shots/rec_trl_*.mp4 ----------
+-- English game, ZOOM_STEP=25 (tools/trailer.sh cuts the pieces). The save's camera in the yard: angle 0 (+x) is toward
+-- the camera (bottom of the frame), 180 – the top, -90 – right, 90 – left (nx_trl_open, nx_trl_yard). Every t:Orbit is
+-- turned back after its recording with as many steps (mouse acceleration: other steps turn by another angle), so the
+-- next scene keeps these directions. The camera does not follow a hidden hero (SetVisible 0) who is teleported.
+local TRL_GRUNT, TRL_GUARD = "7212fd4c-a5ec-42ef-b637-9b1d72da5656", "f6859272-b01a-492c-9da5-e906dfa926e8"  -- the guard: sword, shield, plate
+local NULLG = "NULL_00000000-0000-0000-0000-000000000000"
+-- The hero at T.NxDark + (dx, dz): bodies leave blood, so each take gets its own patch of the yard.
+local function TrlStage(t, off)
+    off = off or { 0, 0 }
+    NxReady(t, 13, { T.NxDark[1] + off[1], T.NxDark[2] + off[2] })
+    NxQuiet(t)
+end
+-- A body `dist` m from the hero at `angle`, put there by hand (a body created on some spots lay at the map origin,
+-- nx_gif_bind2) and killed without a killer at once (a living hostile template would start a fight).
+local function TrlBody(t, tpl, dist, angle)
+    local h = t:Host()
+    local c = t:Spawn(tpl, { level = 13, dist = dist, angle = angle })
+    local hx, hy, hz = Osi.GetPosition(h)
+    local an = math.rad(angle)
+    local px, py, pz = Osi.FindValidPosition(hx + math.cos(an) * dist, hy, hz + math.sin(an) * dist, 1.5, c)
+    Osi.TeleportToPosition(c, px or hx + math.cos(an) * dist, py or hy, pz or hz + math.sin(an) * dist, "", 0, 0)
+    t:Wait(400)
+    Osi.CharacterDie(c, 0, "Physical", NULLG)
+    t:Until(function() return Osi.CharacterIsDead(c) == 1 end, 4000, "body " .. tpl)
+    local cx, _, cz = Osi.GetPosition(c)
+    t:Check(math.abs(cx - hx) + math.abs(cz - hz) < dist + 2.5, string.format("the body lies by the hero (%+.1f %+.1f)", cx - hx, cz - hz))
+    return c
+end
+-- The army of the trailer: these kinds of LINEUP (no Guardian: his Shadow Armour pops a status line over every shadow).
+local function TrlArmy(t, kinds)
+    local h = t:Host()
+    for _, k in ipairs(kinds) do
+        for _, entry in ipairs(LINEUP) do if entry[1] == k then NxRaise(t, k, entry[2]) end end
+    end
+    t:Wait(2000)
+    t:Check(#SM.LiveShadows(h) >= #kinds, "the army stands (" .. #SM.LiveShadows(h) .. "/" .. #kinds .. ")")
+end
+local TRL_SIX = { "WARRIOR", "HUNTER", "WARLOCK", "NECRO", "SPAWN", "BEAST" }
+local TRL_SEVEN = { "WARRIOR", "HUNTER", "WARLOCK", "NECRO", "SPAWN", "BEAST", "KNIGHT" }
+local function TrlEnemies(t, n, lvl, angle, immortal)
+    local out = {}
+    for i = 1, n do
+        out[i] = t:Spawn(i % 2 == 0 and "04866ad8-3d06-444c-8596-6bb609de0e50" or TRL_GRUNT,
+            { level = lvl, dist = 4.5 + (i % 3) * 1.0, angle = angle + (i - (n + 1) / 2) * 13, faction = "Evil NPC", immortal = immortal })
+    end
+    return out
+end
+-- Out of a fight the wheel adds up from test to test (nx_trl_kinds after nx_trl_open: the camera ended in a wall,
+-- 2026-10-30): all the way out first, then in by `zoom` – the composition frame `name`.
+local trlZ = 0
+local function TrlFrame(t, name, zoom)
+    trlZ = trlZ + 1
+    t:Shot("trl_zout" .. trlZ, -3000)
+    t:Shot(name, zoom)
+end
+-- The yard from above (all the way out) at T.TrlProbe points (offsets from T.NxDark): to place the takes.
+T.Add("nx_trl_yard", function(t)
+    local h = t:Host()
+    Osi.SetVisible(h, 0)
+    t:AtEnd(function() Osi.SetVisible(h, 1) end)
+    for i, p in ipairs(T.TrlProbe or { { 0, 0 } }) do
+        Osi.SetVisible(h, 1)
+        TrlStage(t, p)
+        Osi.SetVisible(h, 0)
+        local x, _, z = Osi.GetPosition(h)
+        t:Note("yard", i, string.format("%.1f %.1f", x, z))
+        t:Shot("trl_yard" .. i, i == 1 and -3000 or nil)
+    end
+end)
+local function TrlFree(list) for _, e in ipairs(list) do pcall(Osi.CharacterSetImmortal, e, 0) pcall(Osi.SetOnStage, e, 0) end end
+
+-- A (shots 2, 3): a dead warrior on the cobbles, nobody alive (a slow turn); then the Sovereign walks up to the body.
+T.Add("nx_trl_open", function(t)
+    local h = t:Host()
+    TrlStage(t, T.TrlOpenSpot or { -2, 2 })
+    local body = TrlBody(t, TRL_GRUNT, T.TrlOpenDist or 0.9, T.TrlOpenAngle or 0)
+    Osi.SetVisible(h, 0)
+    t:AtEnd(function() Osi.SetVisible(h, 1) end)
+    t:Wait(5000)  -- the first seconds a pool spreads under the body and goes (nx_trl_open 2026-10-30)
+    TrlFrame(t, "trl_open_pre", T.TrlOpenZoom or 1500)
+    if T.TrlPreOnly then return end
+    t:Rec("trl_open1", 8)  -- out of a fight the camera keeps the zoom of the frame
+    t:Orbit(300, 300)
+    t:Wait(8500)
+    t:Orbit(-300, 300)
+    t:Wait(1500)
+    -- take 2: the hero (hidden) goes 4 m to the side of the body (T.TrlOpenFrom, right of the frame), shows, walks up and
+    -- stops by it; the camera follows him
+    local bx, _, bz = Osi.GetPosition(body)
+    local _, hy, _ = Osi.GetPosition(h)
+    local fa = math.rad(T.TrlOpenFrom or -90)
+    local dx, dz, l = math.cos(fa), math.sin(fa), 1
+    local back = T.TrlOpenBack or 4.0
+    local sx, sy, sz = Osi.FindValidPosition(bx + dx / l * back, hy, bz + dz / l * back, 1.5, h)
+    Osi.TeleportToPosition(h, sx or bx + dx / l * back, sy or hy, sz or bz + dz / l * back, "", 0, 0)
+    t:Wait(2500)
+    Osi.CharacterLookAt(h, body, 1)
+    t:Wait(800)
+    Osi.SetVisible(h, 1)
+    t:Rec("trl_open2", 8)
+    t:Wait(800)
+    Osi.CharacterMoveToPosition(h, bx + dx / l * 0.9, hy, bz + dz / l * 0.9, 0, "SM_TrlArrived")
+    t:Wait(6500)
+    local ax, _, az = Osi.GetPosition(h)
+    t:Check(math.abs(ax - bx) + math.abs(az - bz) < 2.5, string.format("the hero came to the body (%.1f m)", math.abs(ax - bx) + math.abs(az - bz)))
+end)
+
+-- B (shots 8–11 + spare): each kind rises from its body by a real Bind Shadow cast (its effect), the hero hidden.
+-- T.TrlKinds = { "SPAWN", ... } – only these; T.TrlKindSpots – where each take stands (3 m apart: the blood stays).
+T.Add("nx_trl_kinds", function(t)
+    local h = t:Host()
+    local kinds = T.TrlKinds or { "SPAWN", "NECRO", "BEAST", "WARLOCK", "HUNTER", "KNIGHT" }
+    local spots = T.TrlKindSpots or { { 0, 0 }, { 0, -3 }, { 3, -3 }, { 3, 0 }, { 3, 3 }, { 0, 3 } }
+    t:AtEnd(function() Osi.SetVisible(h, 1) end)
+    local zoomed = false
+    for i, kind in ipairs(kinds) do
+        Osi.SetVisible(h, 1)  -- a hidden hero is teleported without the camera
+        TrlStage(t, spots[(i - 1) % #spots + 1])
+        t:Wait(1000)
+        Osi.SetVisible(h, 0)
+        local tpls
+        for _, entry in ipairs(LINEUP) do if entry[1] == kind then tpls = entry[2] end end
+        local got = nil
+        for _, tpl in ipairs(tpls or {}) do
+            local body = TrlBody(t, tpl, T.TrlKindDist or 1.4, T.TrlKindAngle or 180)
+            t:Wait(2000)
+            if zoomed then t:Shot("trl_kind_" .. kind .. "_pre") else TrlFrame(t, "trl_kind_" .. kind .. "_pre", T.TrlKindZoom or 1300) end
+            zoomed = true
+            if T.TrlPreOnly then break end
+            t:Rec("trl_kind_" .. kind, 10)
+            t:Wait(300)
+            local before = {}
+            for _, g in ipairs(SM.LiveShadows(h)) do before[g] = true end
+            NxCast(t, "Target_SM_Arise", body)
+            local new = t:Soon(function() for _, g in ipairs(SM.LiveShadows(h)) do if not before[g] then return g end end end, 8000)
+            local role = new and SM.ShadowRole(new)
+            t:Wait(7000)
+            if new and role and role.Type == kind then got = new break end
+            t:Note(kind .. ": " .. tpl .. " gave " .. tostring(role and role.Type))
+            if new then SM.DismissOne(h, new) end
+        end
+        if not T.TrlPreOnly then t:Check(got ~= nil, kind .. " rose") end
+        if got then SM.DismissOne(h, got) end
+        SM.Vars().Shadows[h] = {}
+        t:Wait(1500)
+    end
+end)
+
+-- C (shots 12, 13): «Shadow Army» calls seven shadows out of the hero's shadow at once; then the hero walks 6 m toward
+-- the camera, the army following, the camera turning.
+T.Add("nx_trl_army", function(t)
+    local h = t:Host()
+    TrlStage(t, T.TrlArmySpot or { 3, -2 })
+    TrlArmy(t, TRL_SEVEN)
+    t:Dismiss()  -- back into the shadow, the roster stays
+    t:Check(#(SM.Vars().Shadows[h] or {}) >= 7, "seven in the roster (" .. #(SM.Vars().Shadows[h] or {}) .. ")")
+    if Osi.CharacterHasSkill(h, "Shout_SM_ShadowArmy") == 0 then Osi.CharacterAddSkill(h, "Shout_SM_ShadowArmy", 0) end
+    t:Wait(2000)
+    TrlFrame(t, "trl_army_pre", T.TrlArmyZoom or 0)  -- the general camera: all the way out
+    if T.TrlPreOnly then return end
+    t:Rec("trl_army1", 9)
+    t:Wait(300)
+    NxCast(t, "Shout_SM_ShadowArmy", h)
+    t:Check(t:Soon(function() return #SM.LiveShadows(h) >= 7 end, 8000), "the army came (" .. #SM.LiveShadows(h) .. ")")
+    t:Wait(8000)
+    -- take 2: up the yard between the statue and the lion pillar (toward the camera it went under a dead tree,
+    -- 2026-10-30), the camera turning half round so the end comes toward it; a closer camera
+    t:Shot("trl_army2_pre", T.TrlArmy2Zoom or 600)
+    local x, y, z = Osi.GetPosition(h)
+    local wa = math.rad(T.TrlArmyWalk or 135)
+    local px, py, pz = Osi.FindValidPosition(x + math.cos(wa) * 6, y, z + math.sin(wa) * 6, 2.0, h)
+    t:Rec("trl_army2", 9)
+    t:Orbit(T.TrlArmyOrbit or 600, 400)
+    t:Wait(300)
+    Osi.CharacterMoveToPosition(h, px or x + math.cos(wa) * 6, py or y, pz or z + math.sin(wa) * 6, 0, "SM_TrlArrived")
+    t:Wait(9000)
+    t:Orbit(-(T.TrlArmyOrbit or 600), 400)
+    t:Wait(7500)
+end)
+
+-- D (shots 14–18): two plated guards that cannot join a fight (SetCanJoinCombat 0): out of combat the camera keeps its
+-- zoom (in a fight it jumped back out ~2 s into every cast and the next turn reset it, 2026-10-30). The guards stand left
+-- of the hero, the army comes only for its strike (the big shadows around the hero hid the casts). Armor Break, Crushing
+-- Grip, the Mark – a recording each; «Attack!» and four shadows striking the marked guard (attacks ordered by script:
+-- no fight); the Sovereign's Execution.
+T.Add("nx_trl_break", function(t)
+    local h = t:Host()
+    TrlStage(t, T.TrlBreakSpot or { 0, 0 })
+    for _, s in ipairs({ "Target_SM_ArmorBreak", "Target_SM_CrushingGrip", "Target_SM_MarkOfMonarch", "Shout_SM_Command", "Target_SM_Execute" }) do
+        if Osi.CharacterHasSkill(h, s) == 0 then Osi.CharacterAddSkill(h, s, 0) end
+    end
+    local a, d = T.TrlBreakAngle or 90, T.TrlBreakDist or 2.6
+    local g1 = t:Spawn(TRL_GUARD, { level = 13, dist = d, angle = a - 18, faction = "Evil NPC", immortal = true })
+    local g2 = t:Spawn(TRL_GUARD, { level = 13, dist = d + 0.8, angle = a + 18, faction = "Evil NPC", immortal = true })
+    for _, g in ipairs({ g1, g2 }) do Osi.SetCanJoinCombat(g, 0) Osi.CharacterLookAt(g, h, 1) end
+    t:AtEnd(function() TrlFree({ g1, g2 }) end)
+    local function armour(g) local c = Ext.GetCharacter(g) return c and c.Stats.CurrentArmor or -1 end
+    t:Wait(2000)
+    TrlFrame(t, "trl_brk_pre", T.TrlBreakZoom or 900)
+    if T.TrlPreOnly then return end
+    local function take(name, secs, skill, target, after)
+        t:Rec(name, secs)
+        t:Wait(300)
+        NxCast(t, skill, target)
+        t:Wait(after)
+        t:Check(Osi.CharacterIsInCombat(h) == 0, name .. ": still out of combat")
+    end
+    t:Note("armour before", armour(g1), armour(g2))
+    take("trl_brk1", 7, "Target_SM_ArmorBreak", g1, 6000)
+    t:Note("armour after the break", armour(g1))
+    take("trl_brk2", 6, "Target_SM_CrushingGrip", g2, 5000)
+    take("trl_brk3", 6, "Target_SM_MarkOfMonarch", g1, 5000)
+    -- the army, put round the far side of the marked guard (in view, not between it and the camera)
+    TrlArmy(t, { "WARRIOR", "BEAST", "SPAWN", "KNIGHT" })
+    local gx, gy, gz = Osi.GetPosition(g1)
+    for i, g in ipairs(SM.LiveShadows(h)) do
+        local an = math.rad(a + (i - 2.5) * 50)
+        local px, py, pz = Osi.FindValidPosition(gx + math.cos(an) * 1.5, gy, gz + math.sin(an) * 1.5, 1.0, g)
+        Osi.TeleportToPosition(g, px or gx, py or gy, pz or gz, "", 0, 0)
+        Osi.CharacterLookAt(g, g1, 1)
+    end
+    t:Wait(2500)
+    t:Shot("trl_brk_hit_pre")
+    local before = t:Events("dmg", function(e) return e[2] == g1 and e[3] ~= h end)
+    t:Rec("trl_brk_hit", 8)
+    t:Wait(300)
+    NxCast(t, "Shout_SM_Command", h)
+    t:Wait(1200)
+    for _, g in ipairs(SM.LiveShadows(h)) do Osi.CharacterAttack(g, g1) t:Wait(350) end
+    t:Wait(5000)
+    t:Check(t:Events("dmg", function(e) return e[2] == g1 and e[3] ~= h end) > before, "the shadows strike the marked guard")
+    t:Check(Osi.CharacterIsInCombat(h) == 0, "still out of combat")
+    Osi.CharacterSetImmortal(g1, 0)
+    Osi.CharacterSetHitpointsPercentage(g1, 15)
+    t:Rec("trl_brk4", 8)
+    t:Wait(300)
+    NxCast(t, "Target_SM_Execute", g1)
+    t:Check(t:Soon(function() return Osi.CharacterIsDead(g1) == 1 end, 7000), "the guard falls to the Execution")
+    t:Wait(6000)
+end)
+
+-- E (shots 22, 23): Eclipse (the cast recorded too, a spare for shots 20–21), then a still middle shot of the hero
+-- among the waiting shadows in the night; turn 2 – Awakening of the Army.
+T.Add("nx_trl_awaken", function(t)
+    local h = t:Host()
+    TrlStage(t, T.TrlAwakenSpot or { 0, 0 })
+    if Osi.CharacterHasSkill(h, "Shout_SM_Awakening") == 0 then Osi.CharacterAddSkill(h, "Shout_SM_Awakening", 0) end
+    TrlArmy(t, TRL_SIX)
+    local enemies = TrlEnemies(t, 6, 13, T.TrlAwakenAngle or 180, true)
+    t:AtEnd(function() TrlFree(enemies) end)
+    local zoom = T.TrlAwakenZoom or 175
+    t.turnWait = 300000
+    local turn = 0
+    t:Fight(enemies[3], 2, function(t)
+        turn = turn + 1
+        if T.TrlPreOnly then t:Shot("trl_awk_pre" .. turn, zoom) return end
+        if turn == 1 then
+            t:Rec("trl_ecl", 13)
+            t:Wait(600)
+            NxCast(t, "Shout_SM_Eclipse", h)
+            t:Wait(12500)
+            t:Rec("trl_awk1", 7, zoom)
+            t:Orbit(200, 300)
+            t:Wait(7500)
+            t:Orbit(-200, 300)
+            t:Wait(5000)
+        else
+            t:Wait(3500)
+            t:Rec("trl_awk2", 7, zoom)
+            t:Wait(600)
+            NxCast(t, "Shout_SM_Awakening", h)
+            t:Wait(6000)
+        end
+    end)
+    t:Check(turn == 2, "two hero turns (" .. turn .. ")")
+end)
+
+-- F (shots 24–29): seven shadows against seven enemies, Awakening on the first turn, whole rounds recorded (the AI plays
+-- itself, the camera follows whoever acts); the last enemy falls to the Execution and a new shadow rises from the body.
+T.Add("nx_trl_battle", function(t)
+    local h = t:Host()
+    TrlStage(t, T.TrlBattleSpot or { 0, 0 })
+    for _, s in ipairs({ "Shout_SM_Awakening", "Target_SM_Execute" }) do
+        if Osi.CharacterHasSkill(h, s) == 0 then Osi.CharacterAddSkill(h, s, 0) end
+    end
+    TrlArmy(t, TRL_SEVEN)
+    local enemies = TrlEnemies(t, T.TrlBattleN or 7, T.TrlBattleLvl or 12, T.TrlBattleAngle or 180, false)
+    local zoom = T.TrlBattleZoom or 175
+    local roundSecs = T.TrlRoundSecs or 40
+    t.turnWait = 300000
+    local turn, last = 0, nil
+    local function alive() local l = {} for _, e in ipairs(enemies) do if Osi.CharacterIsDead(e) == 0 then l[#l + 1] = e end end return l end
+    t:Fight(enemies[1], 6, function(t)
+        turn = turn + 1
+        if last then return end
+        local live = alive()
+        t:Note("turn", turn, "enemies alive", #live)
+        if T.TrlPreOnly then t:Shot("trl_bat_pre" .. turn, zoom) return end
+        if turn == 1 then
+            t:Rec("trl_bat_awk", 7, zoom)
+            t:Wait(600)
+            NxCast(t, "Shout_SM_Awakening", h)
+            t:Wait(5000)
+        end
+        if #live <= 1 or turn >= (T.TrlBattleTurns or 4) then
+            -- the end: the nearest living enemy is kept for the finale, the rest (if any) quietly leave; off stage it
+            -- leaves the fight too (in a fight the close camera jumps back out at a cast)
+            local hx, _, hz = Osi.GetPosition(h)
+            table.sort(live, function(a, b)
+                local ax, _, az = Osi.GetPosition(a)
+                local bx, _, bz = Osi.GetPosition(b)
+                return (ax - hx) ^ 2 + (az - hz) ^ 2 < (bx - hx) ^ 2 + (bz - hz) ^ 2
+            end)
+            last = live[1] or false
+            for _, e in ipairs(live) do pcall(Osi.SetOnStage, e, 0) end
+            return
+        end
+        t:Wait(turn == 1 and 1000 or 3000)
+        t:Rec("trl_bat" .. turn, roundSecs)  -- the round of the shadows and enemies after this turn
+        if turn == 2 then t:Orbit(300, 200) t:Wait(4000) t:Orbit(-300, 200) end
+    end)
+    if T.TrlPreOnly then return end
+    t:Check(t:Soon(function() return Osi.CharacterIsInCombat(h) == 0 end, 12000), "the fight is over")
+    t:Wait(1500)
+    if last then
+        Osi.SetOnStage(last, 1)
+    else  -- the shadows killed them all in their round: one more for the finale, 3 m from the hero
+        last = t:Spawn(TRL_GRUNT, { level = 12, dist = 3, angle = T.TrlBattleAngle or 180, faction = "Evil NPC" })
+    end
+    Osi.SetCanJoinCombat(last, 0)
+    Osi.CharacterSetHitpointsPercentage(last, 10)
+    -- shot 28: the last enemy falls, 2.6 m left of the hero, the army to the right and behind (around the hero it hid
+    -- the kill, 2026-10-30); a close camera
+    do
+        local hx, hy, hz = Osi.GetPosition(h)
+        local an = math.rad(90)
+        local px, py, pz = Osi.FindValidPosition(hx + math.cos(an) * 2.6, hy, hz + math.sin(an) * 2.6, 1.0, last)
+        Osi.TeleportToPosition(last, px or hx, py or hy, pz or hz, "", 0, 0)
+        for i, g in ipairs(SM.LiveShadows(h)) do
+            local sa = math.rad(-160 + (i - 1) * 22)
+            local r = 2.2 + (i % 2) * 1.1
+            local sx, sy, sz = Osi.FindValidPosition(hx + math.cos(sa) * r, hy, hz + math.sin(sa) * r, 1.0, g)
+            Osi.TeleportToPosition(g, sx or hx, sy or hy, sz or hz, "", 0, 0)
+        end
+    end
+    t:Wait(2500)
+    Osi.CharacterLookAt(last, h, 1)
+    Osi.CharacterLookAt(h, last, 1)
+    t:Wait(800)
+    TrlFrame(t, "trl_last_pre", T.TrlLastZoom or 1000)
+    t:Rec("trl_last", 8)
+    t:Wait(300)
+    NxCast(t, "Target_SM_Execute", last)
+    t:Need(t:Soon(function() return Osi.CharacterIsDead(last) == 1 end, 7000), "the last enemy falls")
+    t:Wait(5000)
+    -- shot 29, the rhyme of shots 2–7: a close camera, a new shadow rises from the body and steps into the ranks (the hero
+    -- stays: a step would pull the army after him)
+    TrlFrame(t, "trl_rise_pre", T.TrlRiseZoom or 1300)
+    t:Rec("trl_rise", 12)
+    t:Wait(300)
+    local n0 = #SM.LiveShadows(h)
+    NxCast(t, "Target_SM_Arise", last)
+    t:Check(t:Soon(function() return #SM.LiveShadows(h) > n0 end, 8000), "a new shadow rose")
+    t:Wait(9000)
+end)

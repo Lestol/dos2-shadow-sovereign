@@ -1,5 +1,5 @@
 # CLAUDE_HANDOFF.md – где мы остановились
-_Обновлено: 2026-10-30 (трейлер на 1 минуту: сценарий)_
+_Обновлено: 2026-10-30 (трейлер 60 с смонтирован, ждёт музыку)_
 
 Держать ≤ 60 строк. Порядок работы – навыки `.claude/skills/dos2-*` (handoff, map, test, bugfix, release, gotchas, assets).
 Выпущенное – в CHANGELOG, грабли – в MODLOG, старые записи HANDOFF – docs/HANDOFF_ARCHIVE.md и git log.
@@ -13,7 +13,7 @@ _Обновлено: 2026-10-30 (трейлер на 1 минуту: сцена�
 - Стенд: сейв SMTest чистый (QuickSave на Берегу Жнеца, 25 м к западу от гнезда); засорился – `BUILD=1 CLOSE=1 sh tools/cleansave.sh`.
 
 ## В процессе
-- **Трейлер 60 с** (запрос пользователя 2026-10-30): черновик 31 с собран из старых записей (sh tools/trailer.sh → downloads/nexus/trailer.mp4, лист shots/trailer_sheet.png) – пользователь: часть кадров плохие, надо много доснять. Сценарий, шот-лист и бриф музыки – docs/TRAILER.md (готов: 7 актов, 96 BPM, 30 шотов: 6 есть, 21 доснять в сценариях nx_trl_* A–F, двор кладбища T.NxDark; ЖДЁТ «да» пользователя). Порядок: показать пользователю акты и список досъёмки → после «да» ss-dev со стендом снимает сцены (t:Rec в Tests.lua, записи shots/rec_*.mp4) → таблица SEGS в trailer.sh под 60 с → лист глазами → музыка через fal (цену назвать, ждать согласия) → MUSIC=трек sh tools/trailer.sh.
+- **Трейлер 60 с СМОНТИРОВАН, ждёт музыку** (2026-10-30, сценарий docs/TRAILER.md утверждён): сцены сняты тестами nx_trl_open/kinds/army/break/awaken/battle (+ nx_trl_yard – разведка двора) в Tests.lua, двор T.NxDark, английская игра, `ZOOM_STEP=25 SHOT_SCALE=1 sh tools/intest.sh nx_trl_...`; записи shots/rec_trl_*_v1.mp4 и rec_trl_*.mp4 (не коммитятся). Монтаж `sh tools/trailer.sh` по таблице SHOTS (30 шотов, жёсткие склейки по долям 96 BPM, 24 к/с, титры CAPS по общему времени, карточка) → downloads/nexus/trailer.mp4 (60,0 с, 1920x1080, ~65 МБ, немой), лист shots/trailer_sheet.png, полные кадры `sh tools/trailer.sh frames`. Слабые места: шоты 28–29 (большие тени у героя закрывают), 24–27 мелкие (общий план боя), шот 17 – общая камера боя. Дальше: музыка через fal по брифу docs/TRAILER.md раздел 4 – ТОЛЬКО с ценой и согласием пользователя → `MUSIC=трек sh tools/trailer.sh` → если удары трека уплыли от сетки – сдвинуть длины в SHOTS.
 - Описание Nexus с медиа опубликовано пользователем 2026-10-30 (25 картинок, ссылки в nexus/media_urls.json, текст nexus/description_media_filled.bbcode; правка: description_media.bbcode → node tools/nexusdesc.js).
 - Сайт для игроков на GitHub Pages: https://lestol.github.io/shadow-sovereign/ (публичный репо Lestol/shadow-sovereign, только готовые html). Обновить все страницы: `sh tools/pages.sh`. Описание Nexus ссылается на сайт; старая страница на claude.ai удалена 2026-10-30. Шрифты: Cinzel (en) + Cormorant SC 700 (кириллица; Forum был слишком тонким), текст Alegreya Sans.
 - hill_fight (редкий A>B>A) не повторился в 4 прогонах; вернётся – разбор по логу AI PATHS/HOLD (MODLOG 2026-10-25).

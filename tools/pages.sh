@@ -16,6 +16,9 @@ for p in item:items shadow:bestiary guide:guide change:changelog; do
 done
 sed "s#__NEXUS__#$NEXUS#g" tools/pagesindex.html > "$W/index.html"
 cp tools/pagesnav.js "$W/nav.js"
+# cache-bust: browsers keep nav.js, so every page asks for nav.js?v=<hash of its content>
+NAVV=$(git hash-object tools/pagesnav.js | cut -c1-8)
+for f in "$W"/*.html; do sed -i "s|src=\"nav.js[^\"]*\"|src=\"nav.js?v=$NAVV\"|" "$f"; done
 : > "$W/.nojekyll"
 cd "$W"
 git add -A

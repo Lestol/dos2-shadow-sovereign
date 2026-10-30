@@ -5,7 +5,7 @@
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 W=${PAGES_DIR:-$ROOT/../shadow-sovereign-pages}
-NEXUS=${NEXUS:-https://www.nexusmods.com/divinityoriginalsin2definitiveedition/mods/}
+NEXUS=${NEXUS:-https://www.nexusmods.com/divinityoriginalsin2definitiveedition/mods/557}
 [ -d "$W/.git" ] || { git clone -q https://github.com/Lestol/shadow-sovereign.git "$W"; git -C "$W" config user.name "$(git -C "$ROOT" config user.name)"; git -C "$W" config user.email "$(git -C "$ROOT" config user.email)"; }
 win() { cygpath -w "$1" 2>/dev/null || echo "$1"; }
 cd "$ROOT"

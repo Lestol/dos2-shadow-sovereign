@@ -113,8 +113,14 @@ The Divinity Engine 2\DivinityEngine2.exe` (Steam appid 664400). До 2026-10-14
   Окна: `tools/shot.ps1 … -Proc DivinityEngine2`, `tools/popup.ps1` (диалоги/меню: список, -Shot, -Key, -Click "x,y"),
   WinDrive `-Proc DivinityEngine2` (координаты – относительно ТЕКУЩЕГО активного окна процесса).
 
-## Universal Modder (плагин Claude Code)
-- Навыки плагина: mod-any-game, game-automation (управление окном игры), reverse-engineering, fal-assets и др.
+## Universal Modder (набор навыков из github.com/rehan-remade/universal-modder)
+- Установлен в проект командой `npx skills add https://github.com/rehan-remade/universal-modder` (2026-11-01):
+  13 навыков лежат в `.claude/skills/` рядом с dos2-*, зеркало в `.dsh/skills`, версии – в `skills-lock.json`.
+- Навыки: mod-any-game, game-recon, game-automation (управление окном игры), game-research-websearch,
+  reverse-engineering, asset-pipeline, fal-assets, port-a-mod, mashup-mods, publish-mod, share-field-notes,
+  showcase-video, blitz3d-decomp. Уточнить версии и обновить: `skills list` / `skills update -p` (npx skills).
+- Наши правила главнее: dos2-* и AGENTS.md важнее общих советов этих навыков (стенд один, тесты через Tests.lua,
+  релизы по 5 изменений, fal – платно только с согласием).
 - `um` CLI требует Python (не установлен) – используем свои скрипты: `tools/drive.ps1` (клики/клавиши через
   WinDrive.ps1 плагина), `tools/shot.ps1` (скриншот окна).
 - fal – платно, только с ценой и согласием пользователя (навык dos2-assets).

@@ -5,13 +5,25 @@
 #   CLOSE=1  close the game and restore the user's settings afterwards (tools/testenv.ps1 off)
 #   TEST_TIMEOUT=600  seconds per test
 #   STALL_SECS=90     watchdog: no new line in the dev log this long while a test runs -> frame + evidence, exit 3
-# Exit code: 0 all passed, 1 a check failed or a test timed out, 2 the game or the build did not come up, 3 a test stalled.
+#   STAND_FORCE=1     take the stand lock even if another run holds it (only after a killed run left it)
+# Exit code: 0 all passed, 1 a check failed or a test timed out, 2 the game or the build did not come up,
+#            3 a test stalled, 5 the stand is taken by another agent (tools/stand.ps1).
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
 OD="$USERPROFILE/Documents/Larian Studios/Divinity Original Sin 2 Definitive Edition/Osiris Data"
 LOG="$OD/ShadowSovereign_log.txt"
 RES="$OD/ShadowSovereign_test.txt"
 BIN="/c/Program Files (x86)/Steam/steamapps/common/Divinity Original Sin 2/DefEd/bin"
 ps1() { powershell -NoProfile -ExecutionPolicy Bypass -File "$@"; }
+# Стенд (игра и тестовый профиль SMTest) один: замок work/stand.lock, чтобы два агента не запускали игру и не
+# правили профиль одновременно. Снимается сам при выходе; после прерванного прогона его снимает STAND_FORCE=1.
+STAND_OWNER=$$
+[ "$STAND_FORCE" = "1" ] && ps1 tools/stand.ps1 force >/dev/null 2>&1
+if ! ps1 tools/stand.ps1 acquire -OwnerPid "$STAND_OWNER" -Note "intest: $*" >/dev/null 2>&1; then
+  ps1 tools/stand.ps1 status >&2
+  echo "СТЕНД ЗАНЯТ: второй тест не запускаем; осознанно обойти замок: STAND_FORCE=1" >&2
+  exit 5
+fi
+trap 'ps1 tools/stand.ps1 release -OwnerPid "$STAND_OWNER" >/dev/null 2>&1' EXIT
 # SHOT_ZOOM=<wheel>: pull the camera in before each shot (the game resets it when the turn passes); t:Shot(name, wheel) sets it per shot.
 # ZOOM_STEP=25: the wheel in small steps (one big turn of 90+ jumped the combat camera all the way in, 25 x 5 gave a
 # middle zoom, 2026-10-30); unset – one turn as before.

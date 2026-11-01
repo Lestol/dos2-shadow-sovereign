@@ -56,8 +56,25 @@ node tools/dshagents.js list       # роли и их инструменты
 `C:\Users\Daniil\Desktop\DOS2_ShadowMonarch\.dsh\bundle`. После установки пресеты появляются в панели агентов.
 
 Важно: DSH грузит навыки из `.dsh/skills`, а не из `.claude/skills`; проект использует `.claude/skills`, и их видят
-только пресеты ss-* (через `customSkillDirs`). В обычной сессии GUI навыки dos2-* не подгружаются – правила берутся
-из CLAUDE.md, AGENTS.md и docs/.
+пресеты ss-* (через `customSkillDirs`). Чтобы навыки dos2-* видела и обычная сессия GUI, `.dsh/skills` держится
+зеркалом (сгенерировано, руками не править):
+
+```powershell
+node tools/dshskills.js build   # .claude/skills -> .dsh/skills (после правки навыка)
+node tools/dshskills.js check   # зеркало совпадает с источниками
+node tools/dshskills.js list    # какие навыки видит обычная сессия
+```
+
+## Если что-то не видно или не работает
+
+| Симптом | Что делать |
+|---|---|
+| нужен файл внутри DSH (app.asar) | `node tools/asar.js list, read, find, extract` (свой архив – через `DSH_ASAR`) |
+| правка клиентского кода плагина не видна | страница перезагрузится сама: host отдаёт хеш `client.js`; host-половина (`index.js`) требует перезапуска приложения |
+| правка роли не видна | `.dsh/agents/*.md` → `node tools/dshagents.js build`, затем переустановить бандл и начать сессию с пресетом |
+| `.dsh/bundle` или `.dsh/skills` разъехались | `node tools/dshagents.js check`, `node tools/dshskills.js check`; `node tests/run.js` проверяет оба |
+| два агента запустили тест | `tools/stand.ps1 status`; второй прогон выходит с кодом 5; осознанно – `STAND_FORCE=1` |
+| окно агентов молчит | `GET /ss-agents/state` на 127.0.0.1:63344 – JSON со списком агентов |
 
 ## Практика в этом проекте
 

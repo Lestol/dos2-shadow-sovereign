@@ -3,6 +3,16 @@
 # every few seconds until the mod's log (rewritten when a save loads) says the level is in. Does nothing if the game
 # already runs.   sh tools/gamestart.sh   -> prints "ready <level> in <s>s"
 cd /c/Users/Daniil/Desktop/DOS2_ShadowMonarch
+# Стенд один: пока идёт тест (замок work/stand.lock), второй прогон игру не запускает и не трогает.
+ps1() { powershell -NoProfile -ExecutionPolicy Bypass -File "$@"; }
+STAND_OWNER=$(cat /proc/$$/winpid 2>/dev/null || echo $$)
+[ "$STAND_FORCE" = "1" ] && ps1 tools/stand.ps1 force >/dev/null 2>&1
+if ! ps1 tools/stand.ps1 acquire -OwnerPid "$STAND_OWNER" -Note "gamestart" >/dev/null 2>&1; then
+  ps1 tools/stand.ps1 status >&2
+  echo "СТЕНД ЗАНЯТ: игру сейчас держит другой прогон (осознанно обойти: STAND_FORCE=1)" >&2
+  exit 5
+fi
+trap 'ps1 tools/stand.ps1 release -OwnerPid "$STAND_OWNER" >/dev/null 2>&1' EXIT
 L="$USERPROFILE/Documents/Larian Studios/Divinity Original Sin 2 Definitive Edition/Osiris Data/ShadowSovereign_log.txt"
 # "Already running" only if the bridge answers: a game that is closing (or hung) must not pass for a live one.
 if tasklist | grep -qi EoCApp; then

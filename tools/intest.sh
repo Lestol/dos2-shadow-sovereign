@@ -16,7 +16,8 @@ BIN="/c/Program Files (x86)/Steam/steamapps/common/Divinity Original Sin 2/DefEd
 ps1() { powershell -NoProfile -ExecutionPolicy Bypass -File "$@"; }
 # Стенд (игра и тестовый профиль SMTest) один: замок work/stand.lock, чтобы два агента не запускали игру и не
 # правили профиль одновременно. Снимается сам при выходе; после прерванного прогона его снимает STAND_FORCE=1.
-STAND_OWNER=$$
+# $$ в Git Bash – это MSYS-номер, а Windows-процессы ищутся по winpid, иначе замок сразу считался бы брошенным.
+STAND_OWNER=$(cat /proc/$$/winpid 2>/dev/null || echo $$)
 [ "$STAND_FORCE" = "1" ] && ps1 tools/stand.ps1 force >/dev/null 2>&1
 if ! ps1 tools/stand.ps1 acquire -OwnerPid "$STAND_OWNER" -Note "intest: $*" >/dev/null 2>&1; then
   ps1 tools/stand.ps1 status >&2

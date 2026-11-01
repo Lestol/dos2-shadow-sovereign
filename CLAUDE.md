@@ -96,7 +96,7 @@ The Divinity Engine 2\DivinityEngine2.exe` (Steam appid 664400). До 2026-10-14
 - Брать для: своих эффектов частиц (Effect Editor с предпросмотром), диалогов (Dialog Editor), root templates
   персонажей/предметов с предпросмотром модели и материала, размещения объектов на уровнях, проверки данных мода.
 - Не брать для: Lua-логики, stats, баланса (текст + build.js быстрее), иконок/арта (редактор не рисует).
-- GUI без CLI → управлять скриншотами/кликами (навык computer-use или game-automation, `tools/drive.ps1`).
+- GUI без CLI → управлять скриншотами/кликами (`tools/drive.ps1`, `tools/shot.ps1`).
 - Ресурсы, сделанные в редакторе, встраивать в сборку явно (копия в `src/`, учёт в build.js), чтобы build.js и
   проект редактора не перезаписывали друг друга. Перед работой в редакторе – бэкап его папок проекта мода.
   Находки по работе с редактором – в MODLOG.
@@ -113,21 +113,6 @@ The Divinity Engine 2\DivinityEngine2.exe` (Steam appid 664400). До 2026-10-14
   Окна: `tools/shot.ps1 … -Proc DivinityEngine2`, `tools/popup.ps1` (диалоги/меню: список, -Shot, -Key, -Click "x,y"),
   WinDrive `-Proc DivinityEngine2` (координаты – относительно ТЕКУЩЕГО активного окна процесса).
 
-## Universal Modder (набор навыков из github.com/rehan-remade/universal-modder)
-- Установлен в проект командой `npx skills add https://github.com/rehan-remade/universal-modder` (2026-11-01):
-  13 навыков лежат в `.claude/skills/` рядом с dos2-*, зеркало в `.dsh/skills`, версии – в `skills-lock.json`.
-- Навыки: mod-any-game, game-recon, game-automation (управление окном игры), game-research-websearch,
-  reverse-engineering, asset-pipeline, fal-assets, port-a-mod, mashup-mods, publish-mod, share-field-notes,
-  showcase-video, blitz3d-decomp. Уточнить версии и обновить: `skills list` / `skills update -p` (npx skills).
-- Наши правила главнее: dos2-* и AGENTS.md важнее общих советов этих навыков (стенд один, тесты через Tests.lua,
-  релизы по 5 изменений, fal – платно только с согласием).
-- `um` CLI требует Python (не установлен) – используем свои скрипты: `tools/drive.ps1` (клики/клавиши через
-  WinDrive.ps1 плагина), `tools/shot.ps1` (скриншот окна).
-- fal – платно, только с ценой и согласием пользователя (навык dos2-assets).
-- Тест-мост: создать `Documents\...\Osiris Data\ShadowSovereign_dev.txt`, писать команды в `ShadowSovereign_cmd.txt`,
-  читать `ShadowSovereign_log.txt` (команды: learn, corpse, arise, army, dump, pos, fight, units, trader, reward, inv, lua).
-- Игра для теста: окно 1600x900 (graphicSettings.lsx), после теста вернуть полноэкранный из бэкапа и удалить dev-файл.
-
 ## Команда субагентов (`.claude/agents`)
 **Главный агент любой сессии – оркестратор (решение пользователя 2026-10-28):** даже без `--agent` работу делают ss-* агенты, сам – план, раздача, короткий итог; инлайн – только мелочь вроде строки в HANDOFF.
 **Автономно (решение пользователя 2026-10-21):** задача доводится до конца без вопросов – код, тесты в игре на настоящем
@@ -142,12 +127,3 @@ The Divinity Engine 2\DivinityEngine2.exe` (Steam appid 664400). До 2026-10-14
 Порядок для новой фичи: ss-scout → ss-dev со стендом (параллельно ss-lore для текстов) → ss-qa → коммит.
 Вызов: `@agent-ss-qa` или словами «пусть ss-qa проверит». **Стенд один (решение пользователя 2026-10-21):** игру держит один агент за раз – тот, кому оркестратор выдал «стенд твой»; каждый кадр теста смотрят глазами.
 Лимит расходуется быстрее при нескольких агентах: для мелкой правки не звать цепочку, достаточно главного агента.
-
-### Те же роли в DeepSeek Harness (DSH)
-Роли продублированы для DSH: `.dsh/agents/*.md` (тела ролей, источник правды) → генератор `tools/dshagents.js` →
-бандл `.dsh/bundle` → плагин `@local/dsh-ss-agents` с пресетами `preset-ss-*` (в панели агентов DSH).
-Пересборка после правки роли: `node tools/dshagents.js build`, затем установка бандла в DSH инструментом агента
-`plugin_manager install_bundle` (target = `.dsh/bundle`), проверка `node tools/dshagents.js check` и `sync`.
-Внутри DSH агент запускает роль инструментом `subagent` со строкой «Прочитай .dsh/agents/<роль>.md и работай по ней».
-Навыки `.claude/skills` пресеты видят через `customSkillDirs`; обычная сессия DSH грузит только `.dsh/skills`.
-Подробности: `docs/DSH.md`. Сгенерированное в `.dsh/bundle/` руками не править, менять `.dsh/agents/`.

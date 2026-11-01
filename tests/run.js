@@ -185,20 +185,6 @@ check('class gear is not Unique', Object.entries(entries)
   check('armour has visuals for every race', problems);
 }
 
-// 12. Generated DSH artifacts must not lag behind their sources: .dsh/bundle comes from .dsh/agents,
-//     .dsh/skills is a mirror of .claude/skills (a stale copy means a session runs old rules).
-{
-  const { spawnSync } = require('child_process');
-  const problems = [];
-  for (const [label, tool] of [['dsh-агенты', 'tools/dshagents.js'], ['dsh-навыки', 'tools/dshskills.js']]) {
-    const run = spawnSync(process.execPath, [path.join(ROOT, tool), 'check'], { cwd: ROOT, encoding: 'utf8' });
-    if (run.status === 0) continue;
-    const text = `${run.stdout || ''}${run.stderr || ''}`.trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ');
-    problems.push(`${label}: ${text || (run.error && run.error.message) || 'check failed'}`);
-  }
-  check('DSH roles and skills are in sync', problems);
-}
-
 // User decision (2026-10-17): no long dashes anywhere in the mod's texts – only "–" or "-".
 {
   const problems = [];

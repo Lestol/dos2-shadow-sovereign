@@ -70,7 +70,7 @@ node tools/dshskills.js list    # какие навыки видит обычн�
 | Симптом | Что делать |
 |---|---|
 | нужен файл внутри DSH (app.asar) | `node tools/asar.js list, read, find, extract` (свой архив – через `DSH_ASAR`) |
-| правка клиентского кода плагина не видна | страница перезагрузится сама: host отдаёт хеш `client.js`; host-половина (`index.js`) требует перезапуска приложения |
+| правка клиентского кода плагина не видна | страница перезагрузится сама: host отдаёт время правки `client.js`; host-половина (`index.js`) требует перезапуска приложения |
 | правка роли не видна | `.dsh/agents/*.md` → `node tools/dshagents.js build`, затем переустановить бандл и начать сессию с пресетом |
 | `.dsh/bundle` или `.dsh/skills` разъехались | `node tools/dshagents.js check`, `node tools/dshskills.js check`; `node tests/run.js` проверяет оба |
 | два агента запустили тест | `tools/stand.ps1 status`; второй прогон выходит с кодом 5; осознанно – `STAND_FORCE=1` |

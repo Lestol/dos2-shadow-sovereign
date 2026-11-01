@@ -62,7 +62,7 @@ src/ClassPresets, src/Public/Stats, src/Lua, src/i18n
 | Место | Симптом | Лечение |
 |---|---|---|
 | DSH внутри app.asar | shell/glob/rg не видят файлы | `node tools/asar.js list, read, find, extract` |
-| клиент плагина агентов | правка не видна в браузере | host отдаёт хеш client.js, страница перезагружается сама |
+| клиент плагина агентов | правка не видна в браузере | host отдаёт время правки client.js, страница перезагружается сама |
 | host плагина агентов | правка не видна | перезапуск приложения DSH (hot reload только для клиента) |
 | `.dsh/bundle` | бандл отстал от ролей | `node tools/dshagents.js check`, падает `tests/run.js` |
 | `.dsh/skills` | навыки не видны в обычной сессии | `node tools/dshskills.js build`, падает `tests/run.js` |

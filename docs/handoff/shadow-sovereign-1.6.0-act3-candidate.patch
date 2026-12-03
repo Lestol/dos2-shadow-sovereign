@@ -1,0 +1,1290 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index a4ed7c7..b833c2b 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,15 @@
+ # Changelog
+ 
++## [Unreleased]
++### Добавлено
++- Акт 3: «Выжженная светом». Встретьте Мейру Сол на Безымянном острове, погасите светочи Дозора и решите судьбу капитана. Исход истории Корвина меняет разговор. Можно принять Мейру в рать или отпустить её и получить Око дозора.
++- В «Смотре войска» тень можно оставить в резерве: она остаётся в коллекции и доступна для ручного призыва, но «Войско теней» её больше не призывает автоматически.
++
++### Исправлено
++- Некроманты и Оддо не выбирают для прямого лечения нежить и союзников с «Разложением».
++- В кооперативе обычный диалог другого игрока больше не блокирует «Смотр войска». Ограничение для участника диалога и Зала Отголосков сохранено.
++- Корвин может сдаться при 20% здоровья, даже если у него осталась физическая броня: фонарь разбивается при сдаче.
++
+ ## [1.5.9] – 2026-10-29
+ ### Добавлено
+ - «Устав» – переключатель сложности в «Смотре войска»: «Вольный» оставляет всё как прежде, «Строгий» даёт элите и
+diff --git a/src/Lore/lore.js b/src/Lore/lore.js
+index 0ca10ed..6ff49e6 100644
+--- a/src/Lore/lore.js
++++ b/src/Lore/lore.js
+@@ -277,8 +277,12 @@ const ACT2 = require('./act2.js');
+ Object.assign(JOURNAL.OBJECTIVES, ACT2.JOURNAL.OBJECTIVES);
+ JOURNAL.QUESTS.push(...ACT2.JOURNAL.QUESTS);
+ 
++const ACT3 = require('./act3.js');
++Object.assign(JOURNAL.OBJECTIVES, ACT3.JOURNAL.OBJECTIVES);
++JOURNAL.QUESTS.push(...ACT3.JOURNAL.QUESTS);
++
+ const RELICS = require('./relics.js');
+ Object.assign(JOURNAL.OBJECTIVES, RELICS.JOURNAL.OBJECTIVES);
+ JOURNAL.QUESTS.push(...RELICS.JOURNAL.QUESTS);
+ 
+-module.exports = { GREETINGS, TALK, BOOKS, SHARDS, KAEL, RANKS, JOURNAL, ACT1, ACT2, RELICS };
++module.exports = { GREETINGS, TALK, BOOKS, SHARDS, KAEL, RANKS, JOURNAL, ACT1, ACT2, ACT3, RELICS };
+diff --git a/src/Lua/BootstrapServer.lua b/src/Lua/BootstrapServer.lua
+index f7b235a..d32aa41 100644
+--- a/src/Lua/BootstrapServer.lua
++++ b/src/Lua/BootstrapServer.lua
+@@ -16,6 +16,7 @@ Ext.Require("Server/Ranks.lua")
+ Ext.Require("Server/ShadowQuest.lua")
+ Ext.Require("Server/Act1.lua")
+ Ext.Require("Server/Act2.lua")
++Ext.Require("Server/Act3.lua")
+ Ext.Require("Server/Relics.lua")
+ Ext.Require("Server/Keep.lua")
+ Ext.Require("Server/Guides.lua")
+diff --git a/src/Lua/Server/Act1.lua b/src/Lua/Server/Act1.lua
+index 82c4275..6104b27 100644
+--- a/src/Lua/Server/Act1.lua
++++ b/src/Lua/Server/Act1.lua
+@@ -281,8 +281,12 @@ local function Poll()
+     local k = v.Korvin
+     if owner == nil or not Alive(k) then return end
+     local ch = Ext.GetCharacter(k)
++    local stats = ch and ch.Stats
++    local pct = stats and stats.MaxVitality > 0 and stats.CurrentVitality * 100 / stats.MaxVitality or 100
++    -- Armour overhauls can let health reach the yield threshold without ever breaking armour.
++    if v.Lantern and pct <= 20 and stats.CurrentArmor > 0 then BreakLantern(owner) end
+     -- after a flare the next break waits for his turn (v.Warded): the armour stays broken, the blows reach his body
+-    if v.Lantern and not v.Warded and ch and ch.Stats and ch.Stats.CurrentArmor <= 0 then
++    if v.Lantern and not v.Warded and stats and stats.CurrentArmor <= 0 then
+         -- the lantern flares: his armour comes back and it snatches a shadow – the third break bursts it
+         v.Flares = (v.Flares or 1) - 1
+         if v.Flares > 0 then
+@@ -298,7 +302,6 @@ local function Poll()
+             BreakLantern(owner)
+         end
+     end
+-    local pct = ch and ch.Stats and ch.Stats.MaxVitality > 0 and ch.Stats.CurrentVitality * 100 / ch.Stats.MaxVitality or 100
+     if not v.Yielded and not v.Lantern and pct <= 20 then Yield(owner) end  -- the lantern first: he yields only after it bursts
+     if v.Yielded and Osi.CharacterIsInCombat(owner) == 0 then
+         Osi.Proc_StartDialog(0, "SM_KorvinYield", k, owner)
+diff --git a/src/Lua/Server/ArmyMenu.lua b/src/Lua/Server/ArmyMenu.lua
+index a053410..10f54d7 100644
+--- a/src/Lua/Server/ArmyMenu.lua
++++ b/src/Lua/Server/ArmyMenu.lua
+@@ -7,7 +7,7 @@
+ --             code, SM.CodeInfo), then the shadows (from menu.first); «call all» / «dismiss all». What the code does
+ --             is told in the greeting above the lines (a numbered hint line looked like something to pick – user's
+ --             note 2026-10-28)
+---   shadow  – call / return, vanguard on/off, banish, back
++--   shadow  – call / return, vanguard on/off, reserve on/off, banish, back
+ --   confirm – yes, banish forever / no
+ local SKILL_MENU = "Shout_SM_ArmyMenu"
+ local REOPEN_TIMER = "SM_ArmyMenuReopen"
+@@ -42,7 +42,7 @@ local GOLD = "#D9B15C"
+ local function Color(c, s) return "<font color='" .. c .. "'>" .. s .. "</font>" end
+ local function Bold(s) return "<b>" .. s .. "</b>" end
+ 
+--- "{name} – {power}, {kills}{vanguard}{places}{field}": the order and the words of a shadow's line live in the texts
++-- "{name} – {power}, {kills}{vanguard}{reserve}{places}{field}": the order and the words of a shadow's line live in the texts
+ -- (army_entry, army_entry_story); an empty part is "" (the tags carry their own leading ", ").
+ local function Fill(text, parts) return (string.gsub(text, "{(%w+)}", function(k) return parts[k] or "" end)) end
+ 
+@@ -53,7 +53,8 @@ local function EntryText(e)
+         name = SM.ShadowTitle(e.Rec),
+         power = SM.T("army_power", SM.ShadowPower(e.Rec)),
+         kills = SM.T("army_kills", e.Rec.Kills or 0),
+-        vanguard = e.Rec.Vanguard and SM.T("army_vanguard") or "",
++        vanguard = e.Rec.Vanguard and not e.Rec.Reserve and SM.T("army_vanguard") or "",
++        reserve = e.Rec.Reserve and SM.T("army_reserve") or "",
+         places = w > 1 and SM.T("army_places", w) or "",  -- the strict code: an elite 2, a boss 3
+         field = e.Summon ~= nil and Bold(SM.T("army_field")) or "",
+     }
+@@ -112,6 +113,7 @@ local function Open(owner)
+             if e.Rec.Unique == "KAEL" then add(SM.T("kael_nobanish"), "shadow")
+             elseif e.Rec.Unique ~= nil then add(SM.T("unique_nobanish", SM.ShadowTitle(e.Rec)), "shadow")
+             else add(SM.T("act_banish"), "banish") end
++            add(SM.T(e.Rec.Reserve and "act_reserve_off" or "act_reserve_on"), "reserve")
+             add(SM.T("act_back"), "back")
+         else
+             add(SM.T("banish_yes", SM.ShadowTitle(e.Rec)), "banish_yes")
+@@ -152,6 +154,8 @@ local function ShadowAction(owner, act)
+         Osi.CharacterStatusText(owner, SM.T(e.Rec.Manual and "manual_on" or "manual_off", SM.ShadowTitle(e.Rec)))
+     elseif act == "vanguard" then
+         e.Rec.Vanguard = (not e.Rec.Vanguard) or nil
++    elseif act == "reserve" then
++        e.Rec.Reserve = (not e.Rec.Reserve) or nil
+     elseif act == "banish" then
+         menu.mode = "confirm"
+     elseif act == "banish_yes" then
+@@ -201,6 +205,7 @@ local function Pick(flag)
+         if act == nil then return end
+         ShadowAction(owner, act)
+     end
++    menu.reopenOwner = owner
+     Osi.TimerLaunch(REOPEN_TIMER, 400)
+ end
+ SM.ArmyMenuPick = Pick  -- tests
+@@ -212,25 +217,36 @@ Ext.RegisterOsirisListener("GlobalFlagSet", 1, "after", function(flag)
+     if not ok then SM.Log("army menu error:", err) end
+ end)
+ 
+-Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
+-    if timer ~= REOPEN_TIMER or menu.owner == nil then return end
+-    if Osi.CharacterIsInCombat(menu.owner) == 1 then return end
+-    local ok, err = pcall(Open, menu.owner)
+-    if not ok then SM.Log("army menu error:", err) end
+-end)
+-
+--- Not in the middle of a story scene: our dialog opened over the Hall of Echoes scene (the gods on the tree) left its
+--- purple lighting on for the rest of the game – every shadow on the ground of act 2 tinted purple (Nexus 1.5.8,
+--- not reproduced: the scene's script did not get to switch it back). region: tests.
+-local SCENE_REGIONS = { LV_HoE_Main = true }  -- the Hall of Echoes
++-- Keep the scene-sensitive Hall of Echoes blocked. Elsewhere only a dialogue the caster is in matters.
++local SCENE_REGIONS = { LV_HoE_Main = true }
+ local function SceneOn(owner, region)
+     if SCENE_REGIONS[region or Osi.GetRegion(owner) or ""] then return true end
+     local ok, rows = pcall(function() return Osi.DB_DialogPlayers:Get(nil, nil, nil) end)
+-    return ok and rows ~= nil and #rows > 0  -- any dialog going on in the party (a story scene is one)
++    if ok then
++        for _, row in ipairs(rows or {}) do
++            if SM.Guid(row[2]) == SM.Guid(owner) then return true end
++        end
++    end
++    return false
++end
++
++-- All characters use the same menu slots, flags and pick handler. Never start a second Muster over the first.
++local function MusterOpen()
++    local ok, rows = pcall(function() return Osi.DB_DialogName:Get(SM.ArmyMenu.Dialog, nil) end)
++    return ok and rows ~= nil and #rows > 0
+ end
+ SM.ArmyMenuSceneOn = SceneOn
+ SM.ArmyMenuSceneRegions = SCENE_REGIONS  -- tests: the refusal shown where the hero stands
+ 
++Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
++    if timer ~= REOPEN_TIMER then return end
++    local owner = menu.reopenOwner
++    menu.reopenOwner = nil
++    if owner == nil or not SM.IsAlive(owner) or Osi.CharacterIsInCombat(owner) == 1 or SceneOn(owner) or MusterOpen() then return end
++    local ok, err = pcall(Open, owner)
++    if not ok then SM.Log("army menu error:", err) end
++end)
++
+ Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
+     if skill ~= SKILL_MENU then return end
+     local owner = SM.Guid(char)
+@@ -238,7 +254,7 @@ Ext.RegisterOsirisListener("SkillCast", 4, "after", function(char, skill)
+         Osi.CharacterStatusText(owner, SM.T("notInCombat"))
+         return
+     end
+-    if SceneOn(owner) then
++    if SceneOn(owner) or MusterOpen() or menu.reopenOwner ~= nil then
+         Osi.CharacterStatusText(owner, SM.T("notInScene"))
+         return
+     end
+diff --git a/src/Lua/Server/ShadowAI.lua b/src/Lua/Server/ShadowAI.lua
+index b4b11c4..537ad17 100644
+--- a/src/Lua/Server/ShadowAI.lua
++++ b/src/Lua/Server/ShadowAI.lua
+@@ -211,11 +211,20 @@ local function Pick(list, score)
+     return best
+ end
+ 
++-- Both the necromancer and Oddo use direct healing, which can harm these allies.
++function SM.CanReceiveShadowHealing(g)
++    local ch = g and Ext.GetCharacter(g)
++    if ch == nil or ch.Stats == nil then return false end
++    return not ch.Stats.TALENT_Zombie and Osi.IsTagged(g, "UNDEAD") ~= 1
++        and ch:GetStatusByType("DECAYING_TOUCH") == nil
++end
++
+ local function ChooseTarget(shadow, role, skill, owner)
+     local range = RANGE[skill]
+     if role == "NECRO" then
+         local allies = Around(shadow, range, false)
+         return Pick(allies, function(g)
++            if not SM.CanReceiveShadowHealing(g) then return nil end
+             local hp = HpPct(g)
+             if hp >= 60 then return nil end
+             return (100 - hp) + (g == owner and 50 or 0)
+@@ -865,7 +874,8 @@ Act = function(shadow, moved)
+             local best, worst = nil, 101
+             for _, a in ipairs(Around(shadow, 10, false)) do
+                 local hp = HpPct(a)
+-                if (hp < 60 or SM.HasAffliction(a)) and hp < worst and Osi.CharacterIsAlly(shadow, a) == 1 then best, worst = a, hp end
++                if hp < worst and SM.CanReceiveShadowHealing(a) and (hp < 60 or SM.HasAffliction(a))
++                    and Osi.CharacterIsAlly(shadow, a) == 1 then best, worst = a, hp end
+             end
+             if best then
+                 Osi.CharacterUseSkill(shadow, "Target_SMS_OddoRewrite", best, 0, 0, 0)
+@@ -875,6 +885,16 @@ Act = function(shadow, moved)
+         end
+         skill = "Target_SMS_OddoFootnote"
+     end
++    if key.Unique == "MEIRA" and not moved and SkillReady(shadow, "Target_SMS_MeiraLight") then
++        local target = Pick(Around(shadow, 10, true), function(g)
++            if Osi.HasActiveStatus(g, "BLIND") == 1 then return nil end
++            return Value(g, owner) + (Osi.IsTagged(g, "VOIDWOKEN") == 1 and 150 or 0)
++        end)
++        if target and ChooseTarget(shadow, "NECRO", "Target_SMS_Mend", owner) == nil then
++            Osi.CharacterUseSkill(shadow, "Target_SMS_MeiraLight", target, 0, 0, 0)
++            return
++        end
++    end
+     if key.Unique == "KAEL" then
+         -- Sir Kael: «Ни шагу назад» when the Sovereign is hurt and enemies are near; «Знамя Иссара» when the army is
+         -- around him and the enemy in sight; otherwise «Алый удар».
+@@ -1025,7 +1045,7 @@ local spent = {}         -- [shadow] = { [skill] = true }: cast in this fight (o
+ local KEPT = {}
+ for _, s in pairs(SKILL_BY_ROLE) do KEPT[s] = true end
+ for _, s in ipairs(MOVE_SKILLS) do KEPT[s] = true end
+-for _, s in ipairs({ "Target_SMS_OddoFootnote", "Target_SMS_OddoRewrite", "Target_SMS_KaelStrike" }) do KEPT[s] = true end
++for _, s in ipairs({ "Target_SMS_OddoFootnote", "Target_SMS_OddoRewrite", "Target_SMS_KaelStrike", "Target_SMS_MeiraLight" }) do KEPT[s] = true end
+ local function Kept(s)
+     return KEPT[s] or string.find(s, "_SM_", 1, true) ~= nil or string.find(s, "_SMS_", 1, true) ~= nil
+ end
+diff --git a/src/Lua/Server/Shadows.lua b/src/Lua/Server/Shadows.lua
+index 9e55ad4..f379270 100644
+--- a/src/Lua/Server/Shadows.lua
++++ b/src/Lua/Server/Shadows.lua
+@@ -599,6 +599,11 @@ local function RevealNext()
+     if #revealQueue > 0 then Osi.TimerLaunch(REVEAL_TIMER, REVEAL_STEP) end
+ end
+ 
++-- Reserve only excludes a record from the mass summon. Manual and scripted story summons still work.
++function SM.CanAutoSummonShadow(rec)
++    return not rec.Lantern and not rec.Reserve
++end
++
+ -- room: places free on the field (the weight of the strict code; under the free code a count). A heavy shadow that
+ -- does not fit is passed over and a lighter one after it may still rise.
+ local function SummonFromRoster(caster, room, x, y, z)
+@@ -610,7 +615,7 @@ local function SummonFromRoster(caster, room, x, y, z)
+     for _, rec in ipairs(SM.CallOrder(roster)) do
+         if used >= room then break end
+         local w = Weight(rec, caster)
+-        if not onField[RecKey(rec)] and not rec.Lantern and used + w <= room then  -- rec.Lantern: held in Korvin's lantern (Act1.lua)
++        if not onField[RecKey(rec)] and SM.CanAutoSummonShadow(rec) and used + w <= room then
+             local angle = (placed / math.max(room, 1)) * 2 * math.pi
+             Summon(caster, rec, x + math.cos(angle) * 2.5, y, z + math.sin(angle) * 2.5, FX_EMERGE)
+             placed = placed + 1
+@@ -659,7 +664,7 @@ local function OnArmy(caster)
+     for g, key in pairs(map) do if SM.IsAlive(g) then onField[key] = g end end
+     local waiting = 0  -- the weight of the vanguard still in the shadow
+     for _, rec in ipairs(roster) do
+-        if rec.Vanguard and not rec.Lantern and onField[RecKey(rec)] == nil then waiting = waiting + Weight(rec, caster) end
++        if rec.Vanguard and SM.CanAutoSummonShadow(rec) and onField[RecKey(rec)] == nil then waiting = waiting + Weight(rec, caster) end
+     end
+     local over = waiting - (ArmyCap(caster) - FieldWeight(caster))
+     if over > 0 then
+@@ -1138,6 +1143,7 @@ end
+ function SM.ShadowTitle(rec)
+     if rec.Unique == "KAEL" then return SM.KaelName and SM.KaelName() or SM.T("kael") end
+     if rec.Unique == "ODDO" then return SM.T("oddo") end
++    if rec.Unique == "MEIRA" then return SM.T("watch_meira") end
+     local base = TypeName(rec.Type)
+     -- Ranks (Ranks.lua): a named shadow is called by its past-life name, a veteran gets the mark.
+     if rec.Rank == 2 and SM.RankName then
+diff --git a/src/Lua/Server/Tests.lua b/src/Lua/Server/Tests.lua
+index eb658f8..b770d58 100644
+--- a/src/Lua/Server/Tests.lua
++++ b/src/Lua/Server/Tests.lua
+@@ -1044,7 +1044,16 @@ T.Add("army_menu_options", function(t)
+     t:Check(SM.ArmyCap(h) == 2, "army size set to 2 (max " .. max .. ")")
+     -- B: the last (weakest-listed) shadow to the vanguard: main line = SM.ArmyMenuFirst() + list index - 1, then action 3
+     local target = roster[4]
+-    pick(SM.ArmyMenuFirst() + 3); pick(3); pick(5)  -- open shadow 4, vanguard on, back
++    pick(SM.ArmyMenuFirst() + 3); pick(3); pick(5); pick(6)  -- open shadow 4, vanguard on, reserve on, back
++    t:Check(target.Reserve == true, "shadow marked as reserve")
++    SM.Army(h)
++    t:Wait(2000)
++    local excluded = true
++    for _, e in ipairs(SM.ArmyList(h)) do if e.Rec == target and e.Summon then excluded = false end end
++    t:Check(excluded, "mass summon skips a reserve shadow even in the vanguard")
++    t:Dismiss()
++    pick(SM.ArmyMenuFirst() + 3); pick(5); pick(6)  -- reserve off, back
++    t:Check(not target.Reserve, "reserve can be toggled off")
+     t:Check(target.Vanguard == true, "shadow marked as vanguard")
+     Osi.CharacterUseSkill(h, "Shout_SM_ShadowArmy", h, 1, 1, 1)
+     t:Until(function() return #SM.LiveShadows(h) > 0 end, 8000, "army called")
+@@ -3472,7 +3481,7 @@ end)
+ -- (D) Nexus request 1.5.7: favourites and veterans in «Войско теней». The vanguard always rises (within the cap), the
+ -- others by power; victories add power (+1 per 10); the menu shows the power and the victories.
+ -- Bug Nexus 1.5.8: «Смотр войска» opened over the Hall of Echoes scene left its purple light on for the rest of the
+--- game. Now it is refused there and while any dialog is going on.
++-- game. It must still be refused there and while the acting character is in a dialog.
+ T.Add("muster_scene", function(t)
+     local h = t:Host()
+     t:Check(not SM.ArmyMenuSceneOn(h), "free here (" .. tostring(Osi.GetRegion(h)) .. ")")
+@@ -6196,3 +6205,35 @@ T.Add("nx_trl_battle", function(t)
+     t:Check(t:Soon(function() return #SM.LiveShadows(h) > n0 end, 8000), "a new shadow rose")
+     t:Wait(9000)
+ end)
++
++-- Run only on a disposable SMTest save already on the Nameless Isle, on dry land away from the ship.
++-- This drives the real game quest; tests/act3_runtime.lua is the separate engine-free check.
++T.Add("watch_combat", function(t)
++    local h = t:Host()
++    t:Need(Osi.GetRegion(h) == "CoS_Main", "SMTest save on the Nameless Isle")
++    t:Need(Osi.CharacterIsInCombat(h) == 0, "test starts out of combat")
++    local boss = SM.SpawnMeira(h)
++    local s = SM.Vars().DuskWatch
++    t:Need(boss ~= nil and s.Phase == "waiting", "Meira starts unchallenged on dry land")
++    t:Check(Osi.IsTagged(boss, "SM_EXTRACT_LOCKED") == 1, "generic Bind Shadow cannot take the captain")
++    t:Shot("watch_before_fight")
++    Osi.GlobalSetFlag("SM_MeiraChallenge")
++    t:Until(function() return s.Phase == "light" and Osi.CharacterIsInCombat(boss) == 1 end, 9000, "fight starts")
++    t:Need(#s.Beacons == 3, "three walkable light sources")
++    Osi.CharacterSetHitpointsPercentage(boss, 59)
++    t:Until(function() return s.Phase == "ward" end, 6500, "ward phase at 60 percent")
++    t:Check(Osi.HasActiveStatus(boss, "INVULNERABLE") == 1, "beacons protect Meira")
++    t:Shot("watch_ward")
++    local bx, by, bz = Osi.GetPosition(boss)
++    local x, y, z = Osi.FindValidPosition(bx + 3.0, by, bz, 4.0, h)
++    t:Need(x ~= nil, "can enter Eclipse radius")
++    Osi.TeleportToPosition(h, x, y, z, "", 0, 0)
++    local casters = t:Events("cast", function(e) return e[2] == h and e[3] == "Shout_SM_Eclipse" end)
++    Osi.CharacterUseSkill(h, "Shout_SM_Eclipse", h, 1, 1, 1)
++    t:Until(function() return s.Phase == "exposed" end, 9000, "Eclipse removes the ward")
++    t:Check(t:Events("cast", function(e) return e[2] == h and e[3] == "Shout_SM_Eclipse" end) > casters, "the heir cast Eclipse")
++    t:Check(Osi.HasActiveStatus(boss, "INVULNERABLE") == 0, "Meira can be damaged again")
++    Osi.CharacterSetHitpointsPercentage(boss, 20)
++    t:Until(function() return s.Phase == "choice" end, 6500, "Meira yields")
++    t:Check(Osi.GlobalGetFlag("SM_MeiraYieldReady") == 1, "the dialogue switches to the three choices")
++end)
+diff --git a/src/Public/Stats/Generated/Data/Armor.txt b/src/Public/Stats/Generated/Data/Armor.txt
+index 98e9812..98e5bc9 100644
+--- a/src/Public/Stats/Generated/Data/Armor.txt
++++ b/src/Public/Stats/Generated/Data/Armor.txt
+@@ -364,6 +364,17 @@ data "Summoning" "1"
+ data "Initiative" "2"
+ data "ConstitutionBoost" "1"
+ 
++new entry "ARM_SM_WatchEye"
++type "Armor"
++using "_Amulets"
++data "ItemGroup" "ARM_SM_WatchEye"
++data "Act part" "1"
++data "MinLevel" "1"
++data "Value" "34"
++data "Requirements" "Constitution 0"
++data "Leadership" "1"
++data "Initiative" "2"
++
+ new entry "ARM_SM_ChitinCrown"
+ type "Armor"
+ using "_LightHelmet"
+diff --git a/src/Public/Stats/Generated/Data/ItemProgressionNames.txt b/src/Public/Stats/Generated/Data/ItemProgressionNames.txt
+index e5bea26..1c966ed 100644
+--- a/src/Public/Stats/Generated/Data/ItemProgressionNames.txt
++++ b/src/Public/Stats/Generated/Data/ItemProgressionNames.txt
+@@ -175,6 +175,9 @@ add name "Фонарь дозора","Разбитый фонарь Корвин
+ new namegroup "WPN_SM_KorvinStaff"
+ add name "Посох брата Корвина","Посох магистра с крюком для фонаря на навершии. Крюк пуст. На древке – зарубки, по одной на год службы. Их четыреста восемь."
+ 
++new namegroup "ARM_SM_WatchEye"
++add name "Око дозора","Амулет капитана Сол. Когда Повелитель носит его, он чу́ет неподалёку врагов с осколками или страницами Устава."
++
+ new namegroup "ARM_SM_ChitinCrown"
+ add name "Хитиновый венец","Голова Матки гнезда, сросшаяся в венец. Пока он на вас, тени Повелителя затягивают раны каждым убийством. Если прислушаться, внутри кто-то шепчет. Если прислушаться дольше – просит."
+ 
+diff --git a/src/Public/Stats/Generated/Data/ItemProgressionVisuals.txt b/src/Public/Stats/Generated/Data/ItemProgressionVisuals.txt
+index 74fdb30..f71d683 100644
+--- a/src/Public/Stats/Generated/Data/ItemProgressionVisuals.txt
++++ b/src/Public/Stats/Generated/Data/ItemProgressionVisuals.txt
+@@ -352,6 +352,12 @@ add levelgroup 0,0,"All"
+ add rootgroup "14ecb80a-152b-40e1-8603-49239a035b6d",""
+ add namegroup "WPN_SM_KorvinStaff","","Item_WPN_Humans_Staff_2H_A"
+ 
++new itemgroup "ARM_SM_WatchEye"
++
++add levelgroup 0,0,"All"
++add rootgroup "33f061a5-8fec-4a27-a9a2-86651e6fcfa4",""
++add namegroup "ARM_SM_WatchEye","","Item_LOOT_EerieEye_Amulet_A"
++
+ new itemgroup "ARM_SM_ChitinCrown"
+ 
+ add levelgroup 0,0,"All"
+diff --git a/src/Public/Stats/Generated/Data/Skill_Target.txt b/src/Public/Stats/Generated/Data/Skill_Target.txt
+index 48dc6ed..573dea5 100644
+--- a/src/Public/Stats/Generated/Data/Skill_Target.txt
++++ b/src/Public/Stats/Generated/Data/Skill_Target.txt
+@@ -510,7 +510,7 @@ data "AddWeaponRange" "No"
+ data "CanTargetCharacters" "Yes"
+ data "CanTargetItems" "No"
+ data "CanTargetTerrain" "No"
+-data "TargetConditions" "Character;Ally;!Dead"
++data "TargetConditions" "Character;Ally;!Dead;!Undead;!DamagedOnHeal"
+ data "UseCharacterStats" "No"
+ data "UseWeaponDamage" "No"
+ data "UseWeaponProperties" "No"
+@@ -524,7 +524,7 @@ data "DescriptionRef" "Тень-некромант латает союзника
+ data "CastAnimation" "skill_cast_aoe_voodoo_01_cast"
+ data "CastTextEvent" "cast"
+ data "TargetEffect" "SM_FX_Absorb:root:cast"
+-data "CycleConditions" "Ally;!Dead"
++data "CycleConditions" "Ally;!Dead;!Undead;!DamagedOnHeal"
+ data "PrepareAnimationInit" "skill_prepare_voodoo_01_start"
+ data "PrepareAnimationLoop" "skill_prepare_voodoo_01_loop"
+ data "PrepareEffect" "RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Root_01,KeepRot;RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Hand_01:Dummy_R_HandFX,Dummy_L_HandFX"
+@@ -699,7 +699,7 @@ data "AddWeaponRange" "No"
+ data "CanTargetCharacters" "Yes"
+ data "CanTargetItems" "No"
+ data "CanTargetTerrain" "No"
+-data "TargetConditions" "Character;Ally;!Dead"
++data "TargetConditions" "Character;Ally;!Dead;!Undead;!DamagedOnHeal"
+ data "UseCharacterStats" "No"
+ data "UseWeaponDamage" "No"
+ data "UseWeaponProperties" "No"
+@@ -713,8 +713,47 @@ data "DescriptionRef" "Оддо переписывает союзника без
+ data "CastAnimation" "skill_cast_aoe_voodoo_01_cast"
+ data "CastTextEvent" "cast"
+ data "TargetEffect" "SM_FX_OddoStrike:root:cast"
+-data "CycleConditions" "Ally;!Dead"
++data "CycleConditions" "Ally;!Dead;!Undead;!DamagedOnHeal"
+ data "PrepareAnimationInit" "skill_prepare_voodoo_01_start"
+ data "PrepareAnimationLoop" "skill_prepare_voodoo_01_loop"
+ data "PrepareEffect" "SM_FX_OddoPrepare,KeepRot"
+ data "CastEffect" "SM_FX_OddoCast:Dummy_Root"
++
++new entry "Target_SMS_MeiraLight"
++type "SkillData"
++data "SkillType" "Target"
++data "ForGameMaster" "No"
++data "IsEnemySkill" "Yes"
++data "ActionPoints" "2"
++data "Cooldown" "3"
++data "Damage" "AverageLevelDamge"
++data "Damage Multiplier" "60"
++data "Damage Range" "10"
++data "DamageType" "Air"
++data "SkillProperties" "BLIND,100,1"
++data "TargetRadius" "10"
++data "AddWeaponRange" "No"
++data "DeathType" "Piercing"
++data "CanTargetCharacters" "Yes"
++data "CanTargetItems" "No"
++data "CanTargetTerrain" "No"
++data "TargetConditions" "Character;NonSelf;!Ally"
++data "UseCharacterStats" "No"
++data "UseWeaponDamage" "No"
++data "UseWeaponProperties" "No"
++data "Memory Cost" "0"
++data "Magic Cost" "0"
++data "Icon" "Skill_Ranger_PiercingShot"
++data "DisplayName" "Target_SMS_MeiraLight_DisplayName"
++data "DisplayNameRef" "Луч дозора"
++data "Description" "Target_SMS_MeiraLight_Description"
++data "DescriptionRef" "Мейра направляет луч в противника: [1] и ослепление на 1 ход."
++data "StatsDescriptionParams" "Damage"
++data "CastAnimation" "skill_cast_shout_01_cast"
++data "CastTextEvent" "cast"
++data "TargetEffect" "RS3_FX_Skills_Voodoo_Curse_Impact_01:root:cast"
++data "CycleConditions" "Enemy;!Dead"
++data "PrepareAnimationInit" "skill_prepare_voodoo_01_start"
++data "PrepareAnimationLoop" "skill_prepare_voodoo_01_loop"
++data "PrepareEffect" "RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Root_01,KeepRot;RS3_FX_Skills_Voodoo_Prepare_Voodoo_Purple_Hand_01:Dummy_R_HandFX,Dummy_L_HandFX"
++data "CastEffect" "RS3_FX_Skills_Voodoo_Cast_Aoe_Voodoo_Purple_Root_01:Dummy_Root;RS3_FX_Skills_Voodoo_Cast_Aoe_Voodoo_Purple_Hand_01:Dummy_CastFX"
+diff --git a/src/i18n/en.json b/src/i18n/en.json
+index d716881..d6b45ed 100644
+--- a/src/i18n/en.json
++++ b/src/i18n/en.json
+@@ -31,10 +31,15 @@
+   "dlg:army_slot_18": "–",
+   "lua:army_size": "*Shadows on the field: %s of %s* (change)",
+   "lua:army_vanguard": ", vanguard",
++  "lua:army_reserve": ", reserve",
++  "Target_SMS_MeiraLight_DisplayName": "Watchlight",
++  "Target_SMS_MeiraLight_Description": "Meira shines a beam at an enemy: [1] and Blind for 1 turn.",
+   "lua:act_summon": "*Call.*",
+   "lua:act_return": "*Return to the shadow.*",
+   "lua:act_vanguard_on": "*To the vanguard – call first.*",
+   "lua:act_vanguard_off": "*Remove from the vanguard.*",
++  "lua:act_reserve_on": "*Bench – skip automatic summons.*",
++  "lua:act_reserve_off": "*Allow automatic summons again.*",
+   "lua:act_banish": "*Banish from the army forever.*",
+   "lua:act_back": "*Back.*",
+   "lua:banish_yes": "*Yes, banish forever: %s.*",
+@@ -43,8 +48,8 @@
+   "lua:army_limit": "Army on the field: at most %d",
+   "lua:army_size_w": "*Places taken: %s of %s* (change)",
+   "lua:army_places": ", %d places",
+-  "lua:army_entry": "{name} – {power}, {kills}{vanguard}{places}{field}",
+-  "lua:army_entry_story": "{name} – {power}{vanguard}{places}{field}",
++  "lua:army_entry": "{name} – {power}, {kills}{vanguard}{reserve}{places}{field}",
++  "lua:army_entry_story": "{name} – {power}{vanguard}{reserve}{places}{field}",
+   "lua:code_title_strict": "Strict Code",
+   "lua:code_title_free": "Lenient Code",
+   "lua:code_info_strict": "Elite: 2 places, boss: 3; the excess goes to reserve.<br>Enemy bosses come straight for the Sovereign.<br>Strong moves only on a target marked this round with Sovereign's Mark or Armour Break.",
+diff --git a/tools/build.js b/tools/build.js
+index 265b7a3..4f85c9a 100644
+--- a/tools/build.js
++++ b/tools/build.js
+@@ -346,15 +346,16 @@ const LUA_TEXT = {
+   notInCombat: 'Не в бою', notInScene: 'Не во время сцены', shadow: 'Тень', elite: 'Элита: %s', resist: 'Тень сопротивляется (%d/%d)', lost: 'Тень рассеялась...',
+   rise: 'Поднимись!', riseAll: 'Поднимитесь!', joins: '%s вступает в войско', armyEmpty: 'Войско пусто', allHere: 'Все тени уже здесь',
+   army_field: ', на поле', level_short: 'ур. %d', armyFull: 'Войско полно', armyNone: 'Войско пусто – пленяйте тени павших',
+-  army_size: '*Войско на поле: %s из %s* (изменить)', army_vanguard: ', авангард',
++  army_size: '*Войско на поле: %s из %s* (изменить)', army_vanguard: ', авангард', army_reserve: ', резерв',
+   act_summon: '*Призвать.*', act_return: '*Вернуть в тень.*', act_vanguard_on: '*В авангард – призывать первой.*',
+-  act_vanguard_off: '*Убрать из авангарда.*', act_banish: '*Изгнать из войска навсегда.*', act_back: '*Назад.*',
++  act_vanguard_off: '*Убрать из авангарда.*',
++  act_reserve_on: '*В резерв – не призывать автоматически.*', act_reserve_off: '*Снова призывать автоматически.*', act_banish: '*Изгнать из войска навсегда.*', act_back: '*Назад.*',
+   banish_yes: '*Да, изгнать навсегда: %s.*', banish_no: '*Нет, оставить.*', banished: '%s покидает войско навсегда',
+   army_limit: 'Войско на поле: не больше %d',
+   // «Устав» (ArmyMenu.lua, Shadows.lua SetUstav): the difficulty code
+   army_size_w: '*Мест занято: %s из %s* (изменить)', army_places: ', %d места',
+   // a shadow's line in the menu: {name} {power} {kills} {vanguard} {places} {field} (ArmyMenu.lua EntryText)
+-  army_entry: '{name} – {power}, {kills}{vanguard}{places}{field}', army_entry_story: '{name} – {power}{vanguard}{places}{field}',
++  army_entry: '{name} – {power}, {kills}{vanguard}{reserve}{places}{field}', army_entry_story: '{name} – {power}{vanguard}{reserve}{places}{field}',
+   code_menu: '*Устав рати: %s* (переписать)', code_free: 'Вольный', code_strict: 'Строгий',
+   // the window shown when the code is switched (ArmyMenu.lua SM.CodeInfo): the title + 4 lines at most, the box does
+   // not scroll (and a long text crashed the game on «Accept»)
+@@ -399,6 +400,7 @@ LUA_TEXT.korvin_helper = 'Магистр';  // his two helpers (their template h
+ // Act 2 (act2.js): barks, names, the merchant's hint (English via the en block below).
+ for (const [k, t] of Object.entries(LORE.ACT2.BARKS)) LUA_TEXT[k] = t[0];
+ LUA_TEXT.nest_queen = LORE.ACT2.NAMES.queen[0]; LUA_TEXT.nest_larva = LORE.ACT2.NAMES.larva[0];
++for (const [k, t] of Object.entries(LORE.ACT3.BARKS)) LUA_TEXT[k] = t[0];
+ LUA_TEXT.nest_note = 'Теневой торговец морщится: «Чуете? Здесь пропадают трупы. Ксар-Вохт ел мёртвых – и кто-то доедает за ним. Ищите на южной оконечности берега, у самого моря»';
+ // Relics of the host (relics.js → Relics.lua): rel_intro, rel_done, rel_<KEY>_hint<n>, rel_<KEY>_open<n>.
+ LUA_TEXT.rel_intro = LORE.RELICS.TALK.intro[0];
+@@ -487,6 +489,20 @@ const npcTemplate = (key, base, nameRu, dialog, icon, edit) => {
+ };
+ const KORVIN_TEMPLATE = npcTemplate('korvin', '7212fd4c-a5ec-42ef-b637-9b1d72da5656', LORE.ACT1.KORVIN.name[0], 'SM_Korvin');
+ const ODDO_TEMPLATE = npcTemplate('oddo', MERCHANT_BASE, LORE.ACT1.ODDO.name[0], 'SM_Oddo');
++// Prefer an armoured human female root, then an ordinary human female root. No map-specific story template.
++const MEIRA_BASE = (() => {
++  const candidates = vanillaRT.split('<node id="GameObjects">').slice(1).map((part) => {
++    const n = cutNode('<node id="GameObjects">' + part);
++    return { key: n.match(/<attribute id="MapKey"[^>]*value="([a-f0-9-]{36})"/i)?.[1],
++      name: n.match(/<attribute id="Name"[^>]*value="(Humans_Female_[^"]+)"/i)?.[1] };
++  }).filter((part) => part.key && part.name);
++  const preferred = candidates.find((x) => /Armor.*(Paladin|Magister)/i.test(x.name))
++    || candidates.find((x) => /Armor/i.test(x.name)) || candidates[0];
++  if (!preferred) throw new Error('Meira: no human female root template in shared_merged.lsx');
++  return preferred.key;
++})();
++const MEIRA_TEMPLATE = npcTemplate('meira', MEIRA_BASE, LORE.ACT3.name[0], 'SM_Meira');
++const MEIRA_SHADOW_TEMPLATE = npcTemplate('meirashadow', MEIRA_BASE, LORE.ACT3.name[0], 'SM_MeiraShadow');
+ // Act 2: the voices of the eaten speak from the last egg of the dead nest (Act2.lua spawns it after the fight) – a man
+ // model, even shadow-skinned, did not read as «voices from the chitin» (user 2026-10-21).
+ const NEST_VOICE_TEMPLATE = npcTemplate('nestvoice', '67507ec5-97ee-4c90-a629-a751a8238bfb', LORE.ACT2.VOICES.name[0], 'SM_NestVoices', 'Portrait_Env_Egg_Spider_A', (n) => dropScript(n, VOIDEGG_SCRIPT));
+@@ -681,6 +697,8 @@ if (Object.values(require('./weaponforge.js').MODELS).some((m) => m.enabled)) {
+   makeDialog('SM_KorvinYield', KORVIN_TEMPLATE, LORE.ACT1.KORVIN.yield);
+   makeDialog('SM_Oddo', ODDO_TEMPLATE, LORE.ACT1.ODDO.dialog);
+   makeDialog('SM_NestVoices', NEST_VOICE_TEMPLATE, LORE.ACT2.VOICES.dialog);
++  makeDialog('SM_Meira', MEIRA_TEMPLATE, LORE.ACT3.ENCOUNTER);
++  makeDialog('SM_MeiraShadow', MEIRA_SHADOW_TEMPLATE, LORE.ACT3.FOLLOWER);
+   // Page hand-in lines in Oddo's dialog are added the same way (one question + Oddo's reply per page).
+ }
+ 
+@@ -878,6 +896,8 @@ for (const [k, t] of Object.entries(LORE.ACT2.BARKS)) en['lua:' + k] = t[1];
+ en['lua:nest_queen'] = LORE.ACT2.NAMES.queen[1]; en['lua:nest_larva'] = LORE.ACT2.NAMES.larva[1];
+ en['lua:nest_note'] = 'The shadow merchant wrinkles his nose: "Smell that? Corpses vanish here. Xar-Vokht ate the dead – and someone is finishing his meal. Look on the southern tip of the coast, by the sea"';
+ en['nestvoice:name'] = LORE.ACT2.VOICES.name[1];
++for (const [k, t] of Object.entries(LORE.ACT3.BARKS)) en['lua:' + k] = t[1];
++en['meira:name'] = LORE.ACT3.name[1]; en['meirashadow:name'] = LORE.ACT3.name[1];
+ en['SM_NEST_BURN_DisplayName'] = LORE.ACT2.GIFT[1]; en['SM_NEST_BURN_Description'] = LORE.ACT2.GIFT[3];
+ {
+   const J = LORE.JOURNAL;
+@@ -960,6 +980,7 @@ write(path.join(MODS, 'Story', 'RawFiles', 'Lua', 'Server', 'Generated.lua'), '-
+   `SM.ArmyMenu = { Dialog = "${ARMY_DIALOG}", Greeting = "${handleFrom('dlg:army_menu')}", Slots = { ${Array.from({ length: ARMY_SLOTS }, (_, i) => '"' + handleFrom('dlg:army_slot_' + (i + 1)) + '"').join(', ')} } }\n` +
+   `SM.KaelTemplate = "${KAEL_TEMPLATE}"\n` +
+   `SM.KorvinTemplate = "${KORVIN_TEMPLATE}"\nSM.OddoTemplate = "${ODDO_TEMPLATE}"\n` +
++  `SM.MeiraTemplate = "${MEIRA_TEMPLATE}"\nSM.MeiraShadowTemplate = "${MEIRA_SHADOW_TEMPLATE}"\n` +
+   `SM.NestVoiceTemplate = "${NEST_VOICE_TEMPLATE}"\nSM.NestEggTemplate = "${NEST_EGG_TEMPLATE}"\nSM.CrownHeal = ${LORE.ACT2.CROWN_HEAL}  -- Act2.lua\n` +
+   `SM.PageTemplates = { ${LORE.ACT1.PAGES.map((p) => '"' + uuidFrom('lore:Page' + p.n) + '"').join(', ')} }  -- act 1 quest items\n` +
+   'SM.DlgHandles = {\n' + Object.entries(DLG_DYNAMIC).map(([k, h]) => `    ${k} = "${h}",`).join('\n') + '\n}\n' +
+diff --git a/tools/gengear.js b/tools/gengear.js
+index 1272618..2f60c55 100644
+--- a/tools/gengear.js
++++ b/tools/gengear.js
+@@ -214,6 +214,9 @@ const ITEMS = [
+     'Посох магистра с крюком для фонаря на навершии. Крюк пуст. На древке – зарубки, по одной на год службы. Их четыреста восемь.',
+     { 'Damage Type': 'Physical', Summoning: 1, Leadership: 1, MemoryBoost: 1 }],
+   // Act 2 (Act2.lua): the Brood Mother's head grown into a crown – the heir's shadows heal on every kill (SM.CrownHeal).
++  ['ARM_SM_WatchEye', 'Armor', '_Amulets', 1, 'Q', 1150, '33f061a5-8fec-4a27-a9a2-86651e6fcfa4', 'Item_LOOT_EerieEye_Amulet_A', 'Око дозора',
++    'Амулет капитана Сол. Когда Повелитель носит его, он чу́ет неподалёку врагов с осколками или страницами Устава.',
++    { Leadership: 1, Initiative: 2 }],
+   ['ARM_SM_ChitinCrown', 'Armor', '_LightHelmet', 1, 'Q', 1500, 'b33cfc65-c121-4804-b60b-6aa82517a46e', 'Item_EQ_Armor_Leather_A_Helmet_B', 'Хитиновый венец',
+     'Голова Матки гнезда, сросшаяся в венец. Пока он на вас, тени Повелителя затягивают раны каждым убийством. Если прислушаться, внутри кто-то шепчет. Если прислушаться дольше – просит.',
+     { Summoning: 1, Initiative: 2, ConstitutionBoost: 1 }],
+@@ -316,6 +319,7 @@ const EN_ITEMS = {
+   WPN_SM_DragonStaff: ['Staff of Draconic Fury', "A staff of the bone of an ancient dragon who refused to serve both the Seven and the Eternals. Grants the skill “Shadow Burst”."],
+   WPN_SM_DragonFang: ['Fang of the Ancient Dragon', "The fang of a dragon before which whole armies fell. The host did not fall: it had nothing left to fall with."],
+   ARM_SM_WatchLantern: ['The Watch\'s Lantern', 'Korvin\'s broken lantern on a chain. The glass is cracked, but the little flame inside does not go out – Brother Korvin said it is not supposed to: "Watch the dark until it blinks."'],
++  ARM_SM_WatchEye: ['Eye of the Watch', 'Captain Sol’s amulet. While wearing it, the Sovereign senses nearby enemies carrying shards or pages of the Code.'],
+   ARM_SM_ChitinCrown: ['The Chitin Crown', "The Brood Mother's head grown into a crown. While you wear it, the Sovereign's shadows close their wounds with every kill. Listen closely and someone is whispering inside. Listen longer and they are begging."],
+   WPN_SM_KorvinStaff: ['Brother Korvin\'s Staff', 'A magister\'s staff with a lantern hook on its head. The hook is empty. Notches on the shaft, one for each year of service. There are four hundred and eight.'],
+   WPN_SM_OddoQuill: ['The Chronicler\'s Quill', "A thin stiletto sharpened like a quill. Oddo insists he writes with it. Oddo lies: he stabs with it. On the grip – someone else's initials, worn almost smooth. The first letter looks like an \"A\"."],
+diff --git a/docs/RELEASE_160_QA.md b/docs/RELEASE_160_QA.md
+new file mode 100644
+index 0000000..66d52cc
+--- /dev/null
++++ b/docs/RELEASE_160_QA.md
+@@ -0,0 +1,14 @@
++# Shadow Sovereign 1.6.0 · release candidate checks
++
++## Verified off-engine
++- Run `node tests/act3_dialogue.js` from the repository root.
++- Run `lua tests/act3_runtime.lua` and `lua tests/release_candidate.lua` with Lua 5.4. They exercise game logic with a stubbed engine, not a real DOS2 session.
++- Do not use the test package on the main campaign; work from a disposable SMTest profile and copied saves.
++
++## Windows gate before release
++1. Restore DOS2 Definitive Edition, Script Extender, LSLib and unpacked vanilla references, and a disposable SMTest save. Build with `node tools/build.js --no-install`; use the regular project scripts to load the candidate in SMTest. Record the game build, Script Extender version and both mod versions.
++2. On dry land on the Nameless Isle, run `sh tools/intest.sh watch_combat` in a disposable copy. In the actual client, exercise each route through the ward: move allied shadows to all three beacons and, on a fresh copy, cast Eclipse within range. Read the Russian and English dialogue and journal; verify the positions and lighting visually.
++3. On fresh copies, bind Meira, let her go, and execute her. For each, save and reload after choosing. Verify no second boss or reward, recruitment survives reload, the Eye of the Watch does not duplicate, and an executed Meira is not recruitable. Verify dialogue variants on the three Korvin outcomes.
++4. Use a matched Fort Joy save for Korvin: 1.5.9 plus Divinity Unleashed, candidate without Unleashed, and candidate plus Unleashed. Confirm the normal armour route and confirm that the candidate with Unleashed breaks the lantern and reaches the surrender dialogue with physical armour still present. Do not claim compatibility unless this last case passes.
++5. Check native healing and Oddo's healing on living, Undead and Decaying allies; run the existing `army_menu_options` and `muster_scene` checks. On two clients, test Muster with only a co-op partner in dialogue plus a simultaneous request to open a second shared menu. On an old save confirm the default reserve state does not change summons.
++6. Only after the checks, finalize version metadata, build the release archive and check release notes. Do not push an unverified candidate or publish it as a Nexus release.
+diff --git a/src/Lore/act3.js b/src/Lore/act3.js
+new file mode 100644
+index 0000000..e08166d
+--- /dev/null
++++ b/src/Lore/act3.js
+@@ -0,0 +1,80 @@
++// Act 3: «Выжженная светом» / Scorched by Light. See docs/UNIQUE_SHADOWS.md.
++const name = ['Мейра Сол', 'Meira Sol'];
++const dialogue = (roots, nodes) => ({ roots, nodes });
++const q = (ru, en, next) => ({ s: 1, t: [ru, en], next });
++const a = (ru, en, next) => ({ s: 0, t: [ru, en], next });
++const end = (ru, en, flag) => ({ s: 0, t: [ru, en], end: true, ...(flag ? { set: [[flag, true]] } : {}) });
++const korvin = [
++  ['ms_spared', 'SM_KorvinSpared', 'Корвин жив. Он сказал, что я ещё услышу имя Сол.','Korvin lives. He said I would hear the name Sol again.'],
++  ['ms_bound', 'SM_KorvinBound', 'Корвин мёртв. Его тень служит мне.','Korvin is dead. His shadow serves me.'],
++  ['ms_executed', 'SM_KorvinExecuted', 'Я казнил Корвина. Тень его не держу.','I executed Korvin. I did not keep his shadow.'],
++];
++const response = {
++  ms_spared: ['Он всегда умел выжить, когда подводил меня. *Мейра опускает руку, которой прикрывала лицо.* Что ж. Сегодня я не попрошу тебя о таком же одолжении.',
++    'He always survived letting me down. *Meira lowers the hand that shielded her face.* Well. I will not ask you for the same favour today.'],
++  ms_bound: ['Значит, он и теперь на посту. Только приказ принадлежит тебе. *Она смотрит туда, где стоят твои тени.* Мне будет о чём подумать, если ты оставишь мне время.',
++    'So he is still on watch. Only the orders are yours. *She looks towards your shadows.* I will have something to think about, if you leave me the time.'],
++  ms_executed: ['Ты хотя бы не заставил его носить свой собственный фонарь после смерти. *Мейра смотрит на тебя чуть дольше обычного.* Если дойдёт до этого, и мне не оставляй цепи.',
++    'At least you did not make him carry his own lantern after death. *Meira holds your gaze a little longer than before.* If it comes to that, do not leave me in chains either.'],
++};
++const choices = ['ms_bind', 'ms_release', 'ms_execute'];
++const introChoices = [...korvin.map(([id]) => id), 'ms_fight', 'ms_leave'];
++
++const INTRO = dialogue(['ms_intro'], {
++  ms_intro: { ...a('Корвин говорил, что свет выдаёт тень. *Мейра указывает на собственные ноги: под ней тоже лежит тень.* Далеко мы с этим зашли. Ты видел моего брата по Дозору?',
++    'Korvin said light gives a shadow away. *Meira points at her own feet. Something dark lies beneath them too.* We got far on that advice. Did you meet my brother of the Watch?', introChoices), check: [['SM_MeiraYieldReady', false]] },
++  ...Object.fromEntries(korvin.flatMap(([id, flag, ru, en]) => [
++    [id, { ...q(ru, en, [id + '_answer']), check: [[flag, true]] }],
++    [id + '_answer', a(...response[id], ['ms_fight', 'ms_leave'])],
++  ])),
++  ms_fight: q('Я пришёл узнать, как Дозор нашёл Безмолвную рать.', 'I came to learn how the Watch found the Silent Host.', ['ms_fight_answer']),
++  ms_fight_answer: end('Тогда подойди. Не хочу, чтобы ты принял свет за милость.', 'Come closer, then. I would hate for you to mistake light for mercy.', 'SM_MeiraChallenge'),
++  ms_leave: { s: 1, t: ['*Уйти.*', '*Leave.*'], end: true },
++});
++
++const YIELD = dialogue(['ms_yield'], {
++  ms_yield: { ...a('Посмотри на меня. Я оберегала свет и умерла от него. Дозор знал, где спит рать. Нам сказал один из вас. Имени не знаю. *Она расжимает пальцы, словно впервые за много лет выпустила оружие.* Что ты теперь сделаешь?',
++    'Look at me. I kept the light and died of it. The Watch knew where the Host slept. One of yours told us. I do not know the name. *She uncurls her fingers like someone setting down a weapon for the first time in years.* What will you do now?', choices), check: [['SM_MeiraYieldReady', true]] },
++  ms_bind: q('Встань в мою рать. Я не стану гасить твой свет.', 'Stand with my Host. I will not put out your light.', ['ms_bind_answer']),
++  ms_bind_answer: end('Одно условие. Если я скажу, что приказ дурной, ты хотя бы выслушаешь.', 'One condition. If I tell you an order is rotten, you will at least hear me out.', 'SM_MeiraBound'),
++  ms_release: q('Дозор окончен. Иди с миром.', 'The watch is over. Go in peace.', ['ms_release_answer']),
++  ms_release_answer: end('Око носила я, пока умела отличать след от догадки. Возьми. Мне больше нечего высматривать.', 'I wore the Eye when I still knew a trail from a guess. Take it. I have nothing left to look for.', 'SM_MeiraReleased'),
++  ms_execute: q('Тебе больше не стоять на дозоре.', 'You will stand watch no more.', ['ms_execute_answer']),
++  ms_execute_answer: end('Тогда не отворачивайся.', 'Then do not look away.', 'SM_MeiraExecuted'),
++});
++
++const FOLLOWER = dialogue(['ms_joined'], {
++  ms_joined: a('Я помню, кому присягала. Просто теперь прежде чем поднять фонарь, смотрю, кто рядом.', 'I remember who I swore to. I just look who is standing beside me before lifting the lantern now.', ['ms_history','ms_leave_host']),
++  ms_history: q('Что ты помнишь о предателе?', 'What do you remember about the traitor?', ['ms_history_answer']),
++  ms_history_answer: end('Никто в Дозоре не умел так читать строй рати. Кто бы он ни был, он не однажды стоял рядом с вами.', 'No one in the Watch could read the Host’s ranks like that. Whoever he was, he stood among you more than once.'),
++  ms_leave_host: { s: 1, t: ['*Закончить разговор.*', '*End the conversation.*'], end: true },
++});
++
++const BARKS = {
++  watch_clear: ['Выйди с корабля на остров. Сумеречный дозор ждёт на суше.', 'Leave the ship for the island. The Dusk Watch waits on dry land.'],
++  watch_hailer: ['Свет выдаст тебя?! Нет. Выдаст то, кого ты оставишь в нём.', 'Think the light will give you away? No. It will show who you leave in it.'],
++  watch_ward: ['Три светоча держат щит. Подведите к ним тени или накройте Мейру «Затмением».', 'Three beacons hold her ward. Send your shadows to the lights or cover Meira with Eclipse.'],
++  watch_spent: ['Светоч погас. Осталось: %d.', 'A beacon went out. Remaining: %d.'],
++  watch_unwarded: ['Щит Сумеречного дозора рассеялся.', 'The Dusk Watch ward has fallen.'],
++  watch_glint: ['Отблеск Дозора', 'Watch Afterimage'],
++  watch_sight: ['Присмотрись. У этого кто-то оставил след рати.', 'Look closer. Someone left the Host’s mark on that one.'],
++  watch_meira: name,
++};
++
++const JOURNAL = {
++  OBJECTIVES: {
++    SM_Obj_WatchMeet: ['Найдите Мейру Сол на Безымянном острове.', 'Find Meira Sol on the Nameless Isle.'],
++    SM_Obj_WatchFight: ['Победите Мейру Сол. Погасите светочи тенями или примените «Затмение».', 'Defeat Meira Sol. Quench the beacons with shadows or cast Eclipse.'],
++    SM_Obj_WatchChoice: ['Поговорите с Мейрой и решите её судьбу.', 'Speak to Meira and decide her fate.'],
++  },
++  QUESTS: [{ id: 'SM_DuskWatch', title: ['Выжженная светом', 'Scorched by Light'], states: [
++    { id: 'SM_Watch_Met', objective: 'SM_Obj_WatchMeet', text: ['На Безымянном острове осталась тень капитана Сумеречного дозора, Мейры Сол.', 'The shadow of Meira Sol, captain of the Dusk Watch, remains on the Nameless Isle.'] },
++    { id: 'SM_Watch_Fight', objective: 'SM_Obj_WatchFight', text: ['Мейра подняла оружие. Свет Дозора жжёт тени и укрывает её.', 'Meira drew her weapon. The light of the Watch burns shadows and protects her.'] },
++    { id: 'SM_Watch_Yield', objective: 'SM_Obj_WatchChoice', text: ['Мейра призналась: дорогу к спящей рати Дозору показал один из своих.', 'Meira admitted that someone from the Host showed the Watch where it slept.'] },
++    { id: 'SM_Watch_Bound', objective: 'COMPLETION', text: ['Мейра встала в рать. Она сохранила свой свет и право спорить с приказом.', 'Meira joined the Host. She kept her light and the right to question an order.'] },
++    { id: 'SM_Watch_Released', objective: 'COMPLETION', text: ['Я отпустил Мейру. Она оставила Око дозора.', 'I let Meira go. She left the Eye of the Watch.'] },
++    { id: 'SM_Watch_Executed', objective: 'COMPLETION', text: ['Я казнил Мейру. Её тень не встала.', 'I executed Meira. Her shadow did not rise.'] },
++  ] }],
++};
++const ENCOUNTER = dialogue([...YIELD.roots, ...INTRO.roots], { ...YIELD.nodes, ...INTRO.nodes });
++module.exports = { name, ENCOUNTER, FOLLOWER, BARKS, JOURNAL };
+diff --git a/src/Lua/Server/Act3.lua b/src/Lua/Server/Act3.lua
+new file mode 100644
+index 0000000..6d214a7
+--- /dev/null
++++ b/src/Lua/Server/Act3.lua
+@@ -0,0 +1,294 @@
++-- Scorched by Light: Meira Sol and the Dusk Watch on the Nameless Isle.
++local MAP, QUEST = "CoS_Main", "SM_DuskWatch"
++local TICK, START, FINISH = "SM_WatchTick", "SM_WatchStart", "SM_WatchFinish"
++local BEACON_FX = "RS3_FX_GP_Status_Blessed_01"
++local GLINT = "7212fd4c-a5ec-42ef-b637-9b1d72da5656"  -- base magister, not a story NPC
++local ECLIPSE = "Shout_SM_Eclipse"
++local BEACON_RADIUS, BEACON_RANGE = 2.8, 7
++local CHALLENGE = "SM_MeiraChallenge"
++local CHOICES = { SM_MeiraBound = "Bound", SM_MeiraReleased = "Released", SM_MeiraExecuted = "Executed" }
++
++local function V()
++    local vars = SM.Vars()
++    vars.DuskWatch = vars.DuskWatch or {}
++    return vars.DuskWatch
++end
++local function Alive(g) return g ~= nil and SM.IsAlive(g) end
++local function OnIsland(g) return Alive(g) and Osi.GetRegion(g) == MAP end
++local function Bark(g, key, ...) if Alive(g) then Osi.CharacterStatusText(g, SM.T(key, ...)) end end
++local function State(n, done) SM.Quest(QUEST, "SM_Watch_" .. n, done) end
++local function Clear(s)
++    for _, g in ipairs(s.Helpers or {}) do
++        if Alive(g) then pcall(Osi.SetCanJoinCombat, g, 0); pcall(Osi.SetOnStage, g, 0) end
++    end
++    s.Helpers = {}
++end
++
++-- Engine-snapped positions, not absolute boss coordinates. Do not start encounters on the ship or on a ledge.
++local function Flat(g, x, y, z, range)
++    local ax, ay, az = Osi.FindValidPosition(x, y, z, range, g)
++    if ax == nil or math.abs(y - ay) > 2.0 then return nil end
++    return { ax, ay, az }
++end
++local function Around(p, angle, r) return p[1] + math.cos(angle) * r, p[2], p[3] + math.sin(angle) * r end
++local function Dist(g, p)
++    local x, y, z = Osi.GetPosition(g)
++    if x == nil or math.abs(y - p[2]) > 2.5 then return math.huge end
++    return ((x - p[1]) ^ 2 + (z - p[3]) ^ 2) ^ 0.5
++end
++local function BeaconPositions(boss)
++    local x, y, z = Osi.GetPosition(boss)
++    if x == nil then return {} end
++    local p, lamps = { x, y, z }, {}
++    for i = 1, 3 do
++        local bx, by, bz = Around(p, i * 2 * math.pi / 3, BEACON_RANGE)
++        local at = Flat(boss, bx, by, bz, 2.0)
++        if at then lamps[#lamps + 1] = { Pos = at, Lit = true } end
++    end
++    return lamps
++end
++local function Lights(s)
++    local n = 0
++    for _, lamp in ipairs(s.Beacons or {}) do if lamp.Lit then n = n + 1 end end
++    return n
++end
++local function OpenWard(s)
++    if s.Phase ~= "ward" then return end
++    s.Phase = "exposed"
++    for _, lamp in ipairs(s.Beacons or {}) do lamp.Lit = false end
++    Osi.RemoveStatus(s.Boss, "INVULNERABLE")
++    Bark(s.Boss, "watch_unwarded")
++end
++
++local function AddAfterimages(s, owner)
++    local x, y, z = Osi.GetPosition(s.Boss)
++    if x == nil then return end
++    for i = 1, 2 do
++        local nx, ny, nz = Around({ x, y, z }, math.pi * i, 4)
++        local at = Flat(s.Boss, nx, ny, nz, 2)
++        if at then
++            local g = SM.Guid(Osi.CharacterCreateAtPosition(at[1], at[2], at[3], GLINT, 0))
++            if g then
++                s.Helpers[#s.Helpers + 1] = g
++                Osi.SetTag(g, "SM_EXTRACT_LOCKED")
++                Osi.CharacterLevelUpTo(g, math.max(1, SM.Level(owner) - 1))
++                pcall(Osi.CharacterSetCustomName, g, SM.T("watch_glint"))
++                Osi.SetFaction(g, "Evil NPC")
++                Osi.EnterCombat(g, owner)
++            end
++        end
++    end
++end
++
++function SM.SpawnMeira(owner)
++    local s = V()
++    if not OnIsland(owner) or s.Phase == "done" then return nil end
++    if Alive(s.Boss) then return s.Boss end
++    if Osi.CharacterIsInCombat(owner) == 1 then return nil end
++    -- Wait until the heir leaves the known ship/merchant hub. Never spawn automatically beside the party on the ship.
++    local hub = SM.MerchantSpots and SM.MerchantSpots[MAP] and SM.MerchantSpots[MAP][1]
++    local x, y, z = Osi.GetPosition(owner)
++    if not hub or x == nil or ((x - hub[1]) ^ 2 + (z - hub[3]) ^ 2) < 55 ^ 2 then return nil end
++    local p
++    for i = 1, 4 do
++        local nx, ny, nz = Around({ x, y, z }, math.pi * i / 2, 12)
++        p = Flat(owner, nx, ny, nz, 3)
++        if p then break end
++    end
++    if not p then return nil end
++    local boss = SM.Guid(Osi.CharacterCreateAtPosition(p[1], p[2], p[3], SM.MeiraTemplate, 0))
++    if boss == nil then return nil end
++    local finishedFight = s.Phase == "choice"
++    s.Boss, s.Owner, s.Phase = boss, owner, finishedFight and "choice" or "waiting"
++    if not finishedFight then Clear(s); s.Beacons = nil end
++    if finishedFight then Osi.GlobalSetFlag("SM_MeiraYieldReady")
++    else Osi.GlobalClearFlag("SM_MeiraYieldReady") end
++    Osi.SetTag(boss, "SM_EXTRACT_LOCKED")
++    Osi.CharacterDisableAllCrimes(boss)
++    Osi.SetCanJoinCombat(boss, 0)
++    Osi.CharacterSetImmortal(boss, 1)
++    Osi.SetFaction(boss, "Neutral NPC")
++    Osi.CharacterLevelUpTo(boss, math.max(1, SM.Level(owner)))
++    State("Met")
++    return boss
++end
++
++local function StartFight(s)
++    local owner, boss = s.Owner, s.Boss
++    if s.Phase ~= "waiting" or not OnIsland(owner) or not OnIsland(boss) or Osi.CharacterIsInCombat(owner) == 1 then return end
++    s.Phase, s.Helpers = "light", {}
++    s.Beacons = BeaconPositions(boss)
++    Osi.CharacterLevelUpTo(boss, math.max(1, SM.Level(owner) + 1))
++    Osi.SetCanJoinCombat(boss, 1)
++    Osi.SetFaction(boss, "Evil NPC")
++    Osi.EnterCombat(boss, owner)
++    AddAfterimages(s, owner)
++    Bark(boss, "watch_hailer")
++    State("Fight")
++end
++
++local function Yield(s)
++    s.Phase = "choice"
++    Clear(s)
++    if Alive(s.Boss) then
++        Osi.RemoveStatus(s.Boss, "INVULNERABLE")
++        Osi.SetFaction(s.Boss, "Neutral NPC")
++        Osi.SetCanJoinCombat(s.Boss, 0)
++    end
++    Osi.GlobalSetFlag("SM_MeiraYieldReady")
++    State("Yield")
++end
++local function FightTick(s)
++    local ch = Ext.GetCharacter(s.Boss)
++    local stats = ch and ch.Stats
++    if not stats or stats.MaxVitality <= 0 then return end
++    local hp = stats.CurrentVitality * 100 / stats.MaxVitality
++    if s.Phase == "light" and hp <= 60 then
++        s.Phase = "ward"
++        if Lights(s) > 0 then
++            Osi.ApplyStatus(s.Boss, "INVULNERABLE", -1.0, 1, s.Boss)
++            Bark(s.Owner, "watch_ward")
++        else OpenWard(s) end
++    end
++    if s.Phase == "ward" then
++        for _, lamp in ipairs(s.Beacons or {}) do
++            if lamp.Lit then
++                for _, shadow in ipairs(SM.LiveShadows(s.Owner)) do
++                    if Alive(shadow) and Dist(shadow, lamp.Pos) <= BEACON_RADIUS then
++                        lamp.Lit = false
++                        Bark(s.Owner, "watch_spent", Lights(s))
++                        break
++                    end
++                end
++            end
++        end
++        if Lights(s) == 0 then OpenWard(s) end
++    end
++    if s.Phase == "exposed" and hp <= 20 then Yield(s) end
++end
++
++local function LightTurn(s)
++    if s.Phase ~= "light" and s.Phase ~= "ward" then return end
++    local hit = {}
++    for _, lamp in ipairs(s.Beacons or {}) do
++        if lamp.Lit then
++            local p = lamp.Pos
++            Osi.PlayEffectAtPosition(BEACON_FX, p[1], p[2], p[3])
++            for _, shadow in ipairs(SM.LiveShadows(s.Owner)) do
++                if Alive(shadow) and not hit[shadow] and Dist(shadow, p) < BEACON_RADIUS then
++                    hit[shadow] = true
++                    Osi.RemoveStatus(shadow, "INVISIBLE")
++                    SM.HurtPct(shadow, 12, 5, BEACON_FX)
++                end
++            end
++        end
++    end
++end
++
++local function Resolve(s)
++    if s.Phase ~= "choice" or not s.Pending or not OnIsland(s.Owner) then return end
++    local outcome = s.Pending
++    if outcome == "Bound" then
++        local roster = SM.Vars().Shadows[s.Owner] or {}
++        local exists = false
++        for _, r in ipairs(roster) do if r.Unique == "MEIRA" then exists = true break end end
++        if not exists then
++            local rec = { Template = SM.MeiraShadowTemplate, Name = SM.T("watch_meira"), Level = SM.Level(s.Owner),
++                Type = "NECRO", Elite = true, Unique = "MEIRA", Skills = { "Target_SMS_MeiraLight" } }
++            SM.AddToRoster(s.Owner, rec)
++            -- Honour the same cap as manual summon. She stays in the roster when there is no room.
++            SM.SummonOne(s.Owner, rec)
++        end
++    elseif outcome == "Released" then
++        if not s.Rewarded then SM.GiveGoods(s.Owner, "ST_SM_WatchEye", SM.Level(s.Owner)); s.Rewarded = true end
++    end
++    s.Outcome, s.Phase, s.Pending = outcome, "done", nil
++    Osi.GlobalClearFlag("SM_MeiraYieldReady")
++    if Alive(s.Boss) then
++        Osi.PlayEffect(s.Boss, "SM_FX_Emerge", "")
++        pcall(Osi.SetOnStage, s.Boss, 0)
++    end
++    State(outcome, true)
++end
++
++local function HasWatchEye(owner)
++    local ok, it = pcall(Osi.CharacterGetEquippedItem, owner, "Amulet")
++    if not ok or not it then return false end
++    local item = Ext.GetItem(it)
++    return item and item.StatsId == "ARM_SM_WatchEye"
++end
++local function HasClue(g)
++    if Osi.IsTagged(g, "SM_NEST_QUEEN") == 1 then return true end -- the second shard has a scripted drop
++    if not Osi.ItemTemplateIsInInventory then return false end
++    for _, ids in ipairs({ SM.ShardTemplates or {}, SM.PageTemplates or {} }) do
++        for _, id in ipairs(ids) do
++            local ok, count = pcall(Osi.ItemTemplateIsInInventory, g, id)
++            if ok and count and count > 0 then return true end
++        end
++    end
++    return false
++end
++
++local function Sight(s, owner)
++    if Osi.CharacterIsInCombat(owner) == 1 then return end
++    local scout
++    for _, e in ipairs(SM.ArmyList(owner)) do
++        if e.Rec.Unique == "MEIRA" and Alive(e.Summon) then scout = e.Summon break end
++    end
++    if not scout and not HasWatchEye(owner) then return end
++    s.Seen = s.Seen or {}
++    local x, y, z = Osi.GetPosition(owner)
++    if x == nil then return end
++    for _, obj in ipairs(Ext.GetAllCharacters()) do
++        local g = SM.Guid(obj)
++        if g and g ~= owner and not s.Seen[g] and Alive(g) and SM.OnStage(g)
++            and Osi.CharacterIsEnemy(owner, g) == 1 and Dist(g, { x, y, z }) <= 14 and HasClue(g) then
++            s.Seen[g] = true
++            Bark(scout or owner, "watch_sight")
++            return
++        end
++    end
++end
++
++Ext.RegisterOsirisListener("GameStarted", 2, "after", function() Osi.TimerLaunch(TICK, 1600) end)
++Ext.RegisterOsirisListener("GlobalFlagSet", 1, "after", function(flag)
++    if flag ~= CHALLENGE and not CHOICES[flag] then return end
++    Osi.GlobalClearFlag(flag)
++    local s = V()
++    if flag == CHALLENGE and s.Phase == "waiting" then Osi.TimerLaunch(START, 900)
++    elseif CHOICES[flag] and s.Phase == "choice" and not s.Pending then
++        s.Pending = CHOICES[flag]
++        Osi.TimerLaunch(FINISH, 900)
++    end
++end)
++Ext.RegisterOsirisListener("TimerFinished", 1, "after", function(timer)
++    if timer ~= TICK and timer ~= START and timer ~= FINISH then return end
++    local s = V()
++    if timer == START then StartFight(s); return end
++    if timer == FINISH then Resolve(s); return end
++    Osi.TimerLaunch(TICK, 2100)
++    local owner = s.Owner or SM.Monarch()
++    if not Alive(owner) then return end
++    if s.Phase == "done" then Sight(s, owner); return end
++    if not OnIsland(owner) then return end
++    if not Alive(s.Boss) then SM.SpawnMeira(owner); return end
++    if s.Phase == "choice" then
++        if s.Pending then Resolve(s)
++        elseif Osi.CharacterIsInCombat(owner) == 0 and not s.Offered then
++            s.Offered = true
++            Osi.Proc_StartDialog(0, "SM_Meira", s.Boss, owner)
++        end
++    elseif s.Phase == "light" or s.Phase == "ward" or s.Phase == "exposed" then
++        FightTick(s)
++    end
++end)
++Ext.RegisterOsirisListener("ObjectTurnStarted", 1, "after", function(g)
++    local s = SM.Vars().DuskWatch
++    if s and s.Boss == SM.Guid(g) then LightTurn(s) end
++end)
++Ext.RegisterOsirisListener("SkillCast", 4, "after", function(g, skill)
++    local s = SM.Vars().DuskWatch
++    if skill ~= ECLIPSE or not s or s.Phase ~= "ward" or SM.Guid(g) ~= s.Owner or not Alive(s.Boss) then return end
++    local distance = SM.PosDist(s.Owner, s.Boss)
++    if distance and distance <= 13 then OpenWard(s) end
++end)
+diff --git a/tests/act3_dialogue.js b/tests/act3_dialogue.js
+new file mode 100644
+index 0000000..9bf6688
+--- /dev/null
++++ b/tests/act3_dialogue.js
+@@ -0,0 +1,38 @@
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const lore = require('../src/Lore/lore.js');
++const { ACT3 } = lore;
++
++const keys = new Set();
++const consumer = fs.readFileSync('src/Lua/Server/Act3.lua','utf8');
++for (const d of [ACT3.ENCOUNTER, ACT3.FOLLOWER]) {
++  const reachable = new Set();
++  const visit = (k) => {
++    assert(Object.hasOwn(d.nodes,k), 'missing dialogue node '+k);
++    if (reachable.has(k)) return;
++    reachable.add(k);
++    const n = d.nodes[k];
++    assert(n.t.length===2 && n.t.every(x=>typeof x==='string' && x.length && !x.includes('\u2014')), k);
++    assert(n.s===0 || n.s===1, 'speaker for '+k);
++    if (n.end) assert(!n.next?.length, 'terminal with children '+k);
++    else assert(n.next?.length, 'nonterminal without children '+k);
++    for(const child of n.next || []) visit(child);
++  };
++  d.roots.forEach(visit);
++  assert.equal(reachable.size,Object.keys(d.nodes).length,'all nodes reachable');
++  for(const [k,n] of Object.entries(d.nodes)) {
++    assert(!keys.has(k),'duplicate stable key '+k);keys.add(k);
++    for(const [flag] of n.set || []) assert(consumer.includes(flag),'orphan output flag '+flag);
++  }
++}
++assert.deepEqual(ACT3.ENCOUNTER.roots,['ms_yield','ms_intro']);
++const decisions = ['Bound','Released','Executed'];
++for(const u of decisions) assert(consumer.includes('SM_Meira'+u));
++const journal=lore.JOURNAL.QUESTS.find(q=>q.id==='SM_DuskWatch');
++assert(journal);
++assert.equal(journal.states.length,6);
++for(const s of journal.states) assert(s.objective==='COMPLETION'||lore.JOURNAL.OBJECTIVES[s.objective],s.id);
++const en=JSON.parse(fs.readFileSync('src/i18n/en.json','utf8'));
++assert(en.Target_SMS_MeiraLight_DisplayName && en.Target_SMS_MeiraLight_Description);
++assert(require('../tools/gengear.js').QUEST.includes('ARM_SM_WatchEye'));
++console.log('Act 3: dialogue reachability, stable keys, flags, journal and bilingual gear/skill links passed');
+diff --git a/tests/act3_runtime.lua b/tests/act3_runtime.lua
+new file mode 100644
+index 0000000..e087a1f
+--- /dev/null
++++ b/tests/act3_runtime.lua
+@@ -0,0 +1,98 @@
++-- Run from repo root in Lua 5.4. This exercises the real Act3.lua against a mocked engine.
++local function noop() end
++local vars, flags, chars, events, talks, grants, journal, roster, shadow = {}, {}, {}, {}, {}, {}, {}, {}, {}
++local owner = "owner"
++local function actor(g,x,y,z,hp)
++    chars[g]={x=x,y=y,z=z,Stats={CurrentVitality=hp or 100,MaxVitality=100},alive=true}
++    return g
++end
++actor(owner,0,0,90)
++Ext = {
++    RegisterOsirisListener=function(name,_,when,fn) events[name..":"..when]=fn end,
++    GetCharacter=function(g) return chars[g] end,
++    GetAllCharacters=function() return {} end,
++}
++local summons, region = 0, "CoS_Main"
++local assigned = {}
++Osi = {
++    GetRegion=function() return region end,
++    CharacterIsInCombat=function() return 0 end,
++    GetPosition=function(g) local p=chars[g];if p then return p.x,p.y,p.z end end,
++    FindValidPosition=function(x,y,z) return x,y,z end,
++    CharacterCreateAtPosition=function(x,y,z) summons=summons+1 return actor("actor"..summons,x,y,z) end,
++    CharacterSetImmortal=noop, CharacterLevelUpTo=noop, SetTag=noop, PlayEffect=noop,
++    CharacterDisableAllCrimes=noop, SetCanJoinCombat=noop, SetFaction=noop, EnterCombat=noop, CharacterStatusText=noop,
++    CharacterSetCustomName=noop, TimerLaunch=noop,
++    ApplyStatus=function(g,k) assigned[g..k]=true end,
++    RemoveStatus=function(g,k) assigned[g..k]=nil end,
++    SetOnStage=function(g,v) chars[g].onstage=v end,
++    Proc_StartDialog=function(_,d) talks[#talks+1]=d end,
++    GlobalSetFlag=function(k) flags[k]=true end,
++    GlobalClearFlag=function(k) flags[k]=nil end,
++}
++SM = {
++    Vars=function() return vars end,
++    MeiraTemplate="boss", MeiraShadowTemplate="follower", MerchantSpots={CoS_Main={{0,0,0}}},
++    Monarch=function() return owner end, Level=function() return 16 end, Guid=function(g) return g end,
++    IsAlive=function(g) return chars[g] and chars[g].alive end, T=function(k) return k end,
++    Quest=function(_,state,done) journal[#journal+1]={state,done} end,
++    LiveShadows=function() return shadow end,
++    ArmyList=function() return {} end,
++    PosDist=function(a,b)
++        local p,q=chars[a],chars[b];if not p or not q then return nil end
++        return ((p.x-q.x)^2+(p.y-q.y)^2+(p.z-q.z)^2)^0.5
++    end,
++    AddToRoster=function(g,r) assert(g==owner);roster[#roster+1]=r end,
++    SummonOne=function() return true end,
++    GiveGoods=function(g,t) assert(g==owner);grants[#grants+1]=t end,
++}
++vars.Shadows = { [owner]=roster }
++dofile("src/Lua/Server/Act3.lua")
++local function timer(k) events["TimerFinished:after"](k) end
++local function flag(k) events["GlobalFlagSet:after"](k) end
++local function cast(g,id) events["SkillCast:after"](g,id) end
++local n=0
++local function check(ok,label) assert(ok,label);n=n+1;print("ok  "..label) end
++region="RC_Main"
++timer("SM_WatchTick")
++check(not vars.DuskWatch.Phase,"not started on Reaper's Coast")
++region="CoS_Main"
++chars[owner].z=20
++timer("SM_WatchTick")
++check(summons==0,"no boss by the ship")
++chars[owner].z=90
++timer("SM_WatchTick");timer("SM_WatchTick")
++local s=vars.DuskWatch
++check(s.Phase=="waiting" and summons==1 and s.Boss,"one encounter, gated by island and walkable positions")
++flag("SM_MeiraChallenge");timer("SM_WatchStart")
++check(s.Phase=="light" and #s.Beacons==3 and #s.Helpers==2,"fight starts with three beacons and two afterimages")
++chars[s.Boss].Stats.CurrentVitality=60;timer("SM_WatchTick")
++check(s.Phase=="ward" and assigned[s.Boss.."INVULNERABLE"],"second phase applies the ward")
++cast("other","Shout_SM_Eclipse")
++check(s.Phase=="ward","a different caster cannot bypass the ward")
++local p=s.Beacons[1].Pos
++shadow[1]=actor("shadow",p[1],p[2],p[3])
++timer("SM_WatchTick")
++check(not s.Beacons[1].Lit and s.Beacons[2].Lit and s.Phase=="ward","shadow at one beacon extinguishes only that beacon")
++for i=2,3 do local q=s.Beacons[i].Pos;shadow[i]=actor("shadow"..i,q[1],q[2],q[3]) end
++timer("SM_WatchTick")
++check(s.Phase=="exposed" and not assigned[s.Boss.."INVULNERABLE"],"all extinguished beacons remove the ward")
++local function ready(phase)
++    s.Phase=phase
++    s.Pending=nil
++end
++ready("ward")
++cast(owner,"Shout_SM_Eclipse")
++check(s.Phase=="exposed","in-range Eclipse provides the alternative route")
++chars[s.Boss].Stats.CurrentVitality=20
++timer("SM_WatchTick");timer("SM_WatchTick")
++check(s.Phase=="choice" and flags.SM_MeiraYieldReady and talks[#talks]=="SM_Meira","yield switches the talk to the outcome dialogue")
++flag("SM_MeiraReleased");timer("SM_WatchFinish");timer("SM_WatchFinish")
++check(s.Phase=="done" and grants[1]=="ST_SM_WatchEye" and #grants==1,"release gives the Eye once")
++ready("choice")
++flag("SM_MeiraBound");timer("SM_WatchFinish");timer("SM_WatchFinish")
++check(s.Outcome=="Bound" and #roster==1 and roster[1].Unique=="MEIRA","confirmed bond adds one distinct roster record")
++ready("choice")
++flag("SM_MeiraExecuted");timer("SM_WatchFinish")
++check(s.Outcome=="Executed" and #roster==1 and #grants==1 and journal[#journal][2],"execution closes the quest without a reward")
++print(string.format("%d/%d Act 3 checks passed (mocked engine)",n,n))
+diff --git a/tests/release_candidate.lua b/tests/release_candidate.lua
+new file mode 100644
+index 0000000..f782eeb
+--- /dev/null
++++ b/tests/release_candidate.lua
+@@ -0,0 +1,104 @@
++-- Run from the repository root with Lua 5.4. The engine is stubbed; see Tests.lua for in-game checks.
++local function noop() end
++local function yes() return 1 end
++local function zero() return 0 end
++local function empty() return {} end
++
++local triggers, chars, players, menuOpen, started = {}, {}, {}, false, {}
++local owner = "00000000-0000-0000-0000-000000000001"
++local partner = "00000000-0000-0000-0000-000000000002"
++PersistentVars = {}
++Ext = {
++    RegisterListener = noop,
++    RegisterOsirisListener = function(event, _, phase, fn)
++        local k = event .. ":" .. phase
++        triggers[k] = triggers[k] or {}
++        table.insert(triggers[k], fn)
++    end,
++    GetCharacter = function(g) return chars[g] end,
++    GetAllCharacters = empty, Print = noop, SaveFile = noop,
++    L10N = { CreateTranslatedStringHandle = noop },
++}
++Osi = {
++    ObjectExists = yes, ObjectIsOnStage = yes, CharacterIsDead = zero,
++    CharacterIsEnemy = zero, CharacterIsInCombat = zero, CharacterGetHostCharacter = function() return owner end,
++    IsTagged = function(g, tag) return tag == "UNDEAD" and chars[g] and chars[g].undead and 1 or 0 end,
++    DB_DialogPlayers = { Get = function() return players end },
++    DB_DialogName = { Get = function(_, name) return menuOpen and name == "SM_ArmyMenu" and {{name, 8}} or {} end },
++    GetRegion = function() return "FJ_FortJoy_Main" end,
++    Proc_StartDialog = function(_, dialog) started[#started + 1] = dialog end,
++    CharacterStatusText = noop, CharacterHasSkill = zero, TimerLaunch = noop,
++    RemoveStatus = noop, PlayEffect = noop, GlobalGetFlag = yes, SetFaction = noop,
++}
++SM = { KorvinTemplate = "test-korvin", ArmyMenu = { Dialog = "SM_ArmyMenu" } }
++for _, name in ipairs({ "Common", "ShadowAI", "Shadows", "ArmyMenu", "Act1" }) do
++    dofile("src/Lua/Server/" .. name .. ".lua")
++end
++
++local function character(id, hp, armour, zombie, undead, decay)
++    chars[id] = {
++        Stats = { MaxVitality = 100, CurrentVitality = hp, CurrentArmor = armour, TALENT_Zombie = zombie },
++        undead = undead,
++        GetStatusByType = function(_, kind) return decay and kind == "DECAYING_TOUCH" and {} or nil end,
++    }
++end
++local function fire(event, phase, ...)
++    for _, fn in ipairs(triggers[event .. ":" .. phase] or {}) do fn(...) end
++end
++local n = 0
++local function check(ok, label)
++    assert(ok, label)
++    n = n + 1
++    print("ok  " .. label)
++end
++
++character(owner, 35, 40, false, false, false)
++character("undead", 20, 0, true, false, false)
++character("tagged", 20, 0, false, true, false)
++character("decaying", 25, 0, false, false, true)
++check(SM.CanReceiveShadowHealing(owner), "living ally can receive direct healing")
++check(not SM.CanReceiveShadowHealing("undead"), "undead talent is rejected without the tag")
++check(not SM.CanReceiveShadowHealing("tagged"), "undead tag is rejected without the talent")
++check(not SM.CanReceiveShadowHealing("decaying"), "decay status type is rejected")
++check(not SM.CanReceiveShadowHealing("missing"), "missing target is rejected")
++local skillFile = assert(io.open("src/Public/Stats/Generated/Data/Skill_Target.txt", "r"))
++local skillText = skillFile:read("*a") .. "\nnew entry "
++skillFile:close()
++for _, skill in ipairs({ "Target_SMS_Mend", "Target_SMS_OddoRewrite" }) do
++    local entry = assert(skillText:match('new entry "' .. skill .. '"(.-)\nnew entry '))
++    check(entry:find('data "TargetConditions" "Character;Ally;!Dead;!Undead;!DamagedOnHeal"', 1, true)
++        and entry:find('data "CycleConditions" "Ally;!Dead;!Undead;!DamagedOnHeal"', 1, true), skill .. " uses engine targeting guards")
++end
++
++check(SM.CanAutoSummonShadow({}), "old roster entries still auto-summon")
++check(not SM.CanAutoSummonShadow({ Reserve = true, Vanguard = true }), "reserve overrides auto-summon even in the vanguard")
++check(not SM.CanAutoSummonShadow({ Lantern = true }), "lantern still prevents auto-summon")
++SM.OpenArmyMenu = function() started[#started + 1] = "Muster" end
++players = {{2, "Companion_" .. partner, 1}}
++fire("SkillCast", "after", owner, "Shout_SM_ArmyMenu")
++check(started[#started] == "Muster", "unrelated co-op dialogue does not block Muster")
++local before = #started
++players = {{3, "Sovereign_" .. owner, 1}}
++fire("SkillCast", "after", owner, "Shout_SM_ArmyMenu")
++check(#started == before, "caster's own dialogue blocks Muster")
++players = {}
++menuOpen = true
++fire("SkillCast", "after", owner, "Shout_SM_ArmyMenu")
++check(#started == before, "a second Muster cannot overwrite the shared menu")
++menuOpen = false
++check(SM.ArmyMenuSceneOn(owner, "LV_HoE_Main"), "Hall of Echoes remains blocked")
++
++local function korvin(hp, armour, flares)
++    PersistentVars.Act1 = { Korvin = "korvin", Lantern = true, Flares = flares }
++    character("korvin", hp, armour, false, false, false)
++    fire("TimerFinished", "after", "SM_KorvinPoll")
++    return PersistentVars.Act1
++end
++local later = korvin(21, 100, 3)
++check(later.Lantern and not later.Yielded, "Korvin keeps the lantern above 20 percent with armour left")
++local vanilla = korvin(75, 0, 1)
++check(not vanilla.Lantern and not vanilla.Yielded, "vanilla armour-break route still breaks the lantern")
++local compat = korvin(20, 100, 3)
++check(not compat.Lantern and compat.Yielded and started[#started] == "SM_KorvinYield",
++    "compatibility route breaks the lantern and reaches surrender with armour left")
++print(string.format("%d/%d checks passed (mocked engine)", n, n))
